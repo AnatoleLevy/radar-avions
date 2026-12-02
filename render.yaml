@@ -1,0 +1,13 @@
+# Configuration pour l'hébergeur gratuit Render (https://render.com)
+# Render lit ce fichier tout seul : « New » > « Blueprint » > choisir ce dépôt.
+services:
+  - type: web
+    name: radar-avions
+    runtime: node
+    plan: free
+    buildCommand: echo "Aucune dépendance à installer"
+    startCommand: node server.js
+    envVars:
+      # Code d'accès demandé une seule fois par appareil (Render vous le fera saisir)
+      - key: ACCESS_CODE
+        sync: false

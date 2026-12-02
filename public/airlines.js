@@ -1,0 +1,57 @@
+// Préfixes OACI (3 lettres au début de l'indicatif) -> nom de la compagnie.
+// Liste volontairement courte (compagnies fréquentes en Europe et grandes
+// compagnies mondiales). Ajoute une ligne si une compagnie te manque.
+window.AIRLINES = {
+  AFR: 'Air France', HOP: 'Air France Hop', TVF: 'Transavia France', TRA: 'Transavia',
+  EZY: 'easyJet', EJU: 'easyJet Europe', EZS: 'easyJet Switzerland', RYR: 'Ryanair',
+  RUK: 'Ryanair UK', MAY: 'Malta Air (Ryanair)', LDM: 'Lauda Europe', BAW: 'British Airways',
+  SHT: 'British Airways Shuttle', VIR: 'Virgin Atlantic', DLH: 'Lufthansa', CLH: 'Lufthansa CityLine',
+  EWG: 'Eurowings', GWI: 'Germanwings', CFG: 'Condor', TUI: 'TUI Airways', TFL: 'TUI fly Netherlands',
+  TUB: 'TUI fly Belgium', KLM: 'KLM', KLC: 'KLM Cityhopper', SWR: 'Swiss', EDW: 'Edelweiss Air',
+  AUA: 'Austrian Airlines', BEL: 'Brussels Airlines', IBE: 'Iberia', IBS: 'Iberia Express',
+  VLG: 'Vueling', AEA: 'Air Europa', ITY: 'ITA Airways', TAP: 'TAP Air Portugal', SAS: 'SAS',
+  FIN: 'Finnair', NAX: 'Norwegian', NOZ: 'Norwegian', NSZ: 'Norwegian Air Sweden', ICE: 'Icelandair',
+  EIN: 'Aer Lingus', LOT: 'LOT Polish Airlines', CSA: 'Czech Airlines', WZZ: 'Wizz Air',
+  WUK: 'Wizz Air UK', WMT: 'Wizz Air Malta', AEE: 'Aegean Airlines', THY: 'Turkish Airlines',
+  PGT: 'Pegasus', SXS: 'SunExpress', CAI: 'Corendon', ROT: 'Tarom', BCS: 'European Air Transport (DHL)',
+  DHK: 'DHL Air UK', BOX: 'AeroLogic', FDX: 'FedEx', UPS: 'UPS Airlines', CLX: 'Cargolux',
+  GEC: 'Lufthansa Cargo', ABR: 'ASL Airlines Ireland', FPO: 'ASL Airlines France', TAY: 'ASL Airlines Belgium',
+  CRL: 'Corsair', FAF: 'Armée de l\'air française', CTM: 'COTAM (Armée française)',
+  XLF: 'Air Caraïbes', FWI: 'Air Caraïbes', REU: 'Air Austral', ASL: 'Air Serbia', BTI: 'airBaltic',
+  CCM: 'Air Corsica', VOE: 'Volotea', BEE: 'Flybe', LOG: 'Loganair', EXS: 'Jet2', AMC: 'Air Malta',
+  KMM: 'KM Malta Airlines', LGL: 'Luxair', DAH: 'Air Algérie', RAM: 'Royal Air Maroc', TAR: 'Tunisair',
+  MSR: 'EgyptAir', ETH: 'Ethiopian Airlines', KQA: 'Kenya Airways', SAA: 'South African Airways',
+  UAE: 'Emirates', QTR: 'Qatar Airways', ETD: 'Etihad', SVA: 'Saudia', GFA: 'Gulf Air', OMA: 'Oman Air',
+  ELY: 'El Al', RJA: 'Royal Jordanian', MEA: 'Middle East Airlines', AAL: 'American Airlines',
+  DAL: 'Delta Air Lines', UAL: 'United Airlines', ACA: 'Air Canada', TSC: 'Air Transat',
+  WJA: 'WestJet', JBU: 'JetBlue', AMX: 'Aeroméxico', AVA: 'Avianca', LAN: 'LATAM', TAM: 'LATAM Brasil',
+  AZU: 'Azul', ARG: 'Aerolíneas Argentinas', CPA: 'Cathay Pacific', SIA: 'Singapore Airlines',
+  JAL: 'Japan Airlines', ANA: 'All Nippon Airways', KAL: 'Korean Air', AAR: 'Asiana Airlines',
+  CCA: 'Air China', CES: 'China Eastern', CSN: 'China Southern', CAL: 'China Airlines', EVA: 'EVA Air',
+  THA: 'Thai Airways', MAS: 'Malaysia Airlines', GIA: 'Garuda Indonesia', AIC: 'Air India',
+  QFA: 'Qantas', ANZ: 'Air New Zealand', VJT: 'VistaJet', NJE: 'NetJets Europe', EJA: 'NetJets',
+  NPT: 'West Atlantic',
+  SWT: 'Swiftair', TOM: 'TUI Airways', AHO: 'Air Hamburg', LAV: 'AlbaStar', CXI: 'Corendon Europe',
+  SDM: 'Rossiya', AFL: 'Aeroflot', AUI: 'Ukraine International',
+  BBD: 'Bluebird Cargo', AZA: 'Alitalia', NOS: 'Neos', DLA: 'Air Dolomiti', ADR: 'Adria Airways',
+  CTN: 'Croatia Airlines', LZB: 'Bulgaria Air', MSC: 'Air Cairo', ENT: 'Enter Air', SMX: 'Smartwings',
+  TVS: 'Smartwings',
+};
+
+// Code OACI (3 lettres, début de l'indicatif) -> code IATA (2 caractères).
+// Sert à afficher le logo de la compagnie au-dessus des avions.
+window.AIRLINE_IATA = {
+  AFR: 'AF', HOP: 'A5', TVF: 'TO', TRA: 'HV', EZY: 'U2', EJU: 'EC', EZS: 'DS', RYR: 'FR', RUK: 'RK',
+  BAW: 'BA', VIR: 'VS', DLH: 'LH', CLH: 'CL', EWG: 'EW', CFG: 'DE', TUI: 'BY', KLM: 'KL', KLC: 'WA',
+  SWR: 'LX', EDW: 'WK', AUA: 'OS', BEL: 'SN', IBE: 'IB', IBS: 'I2', VLG: 'VY', AEA: 'UX', ITY: 'AZ',
+  TAP: 'TP', SAS: 'SK', FIN: 'AY', NAX: 'DY', NOZ: 'DY', NSZ: 'D8', ICE: 'FI', EIN: 'EI', LOT: 'LO',
+  CSA: 'OK', WZZ: 'W6', WUK: 'W9', WMT: 'W4', AEE: 'A3', THY: 'TK', PGT: 'PC', SXS: 'XQ', CAI: 'XC',
+  ROT: 'RO', BCS: 'QY', FDX: 'FX', UPS: '5X', CLX: 'CV', CRL: 'SS', FWI: 'TX', REU: 'UU', ASL: 'JU',
+  BTI: 'BT', CCM: 'XK', VOE: 'V7', EXS: 'LS', LGL: 'LG', DAH: 'AH', RAM: 'AT', TAR: 'TU', MSR: 'MS',
+  ETH: 'ET', KQA: 'KQ', SAA: 'SA', UAE: 'EK', QTR: 'QR', ETD: 'EY', SVA: 'SV', GFA: 'GF', OMA: 'WY',
+  ELY: 'LY', RJA: 'RJ', MEA: 'ME', AAL: 'AA', DAL: 'DL', UAL: 'UA', ACA: 'AC', TSC: 'TS', WJA: 'WS',
+  JBU: 'B6', AMX: 'AM', AVA: 'AV', LAN: 'LA', TAM: 'JJ', AZU: 'AD', ARG: 'AR', CPA: 'CX', SIA: 'SQ',
+  JAL: 'JL', ANA: 'NH', KAL: 'KE', AAR: 'OZ', CCA: 'CA', CES: 'MU', CSN: 'CZ', CAL: 'CI', EVA: 'BR',
+  THA: 'TG', MAS: 'MH', GIA: 'GA', AIC: 'AI', QFA: 'QF', ANZ: 'NZ', NOS: 'NO', DLA: 'EN', CTN: 'OU',
+  LZB: 'FB', TVS: 'QS', ENT: 'E4', AFL: 'SU', AUI: 'PS', LOG: 'LM', KMM: 'KM', SWT: 'WT',
+};

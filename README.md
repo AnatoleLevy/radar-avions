@@ -1,0 +1,345 @@
+# Radar Avions
+
+Une petite application web personnelle pour voir **les avions en direct sur une carte**,
+dans l'esprit des grands sites de suivi de vols. Tout est gratuit et open source : pas de compte,
+pas de clé API, rien à payer.
+
+- Carte : [Leaflet](https://leafletjs.com) + fond de carte [OpenStreetMap France](https://www.openstreetmap.fr),
+  qui écrit le nom des villes et des pays **en français** quand il existe (Londres, Cologne, Anvers…).
+  Les petits lieux sans nom français gardent leur nom local. Si ce serveur associatif ne répond
+  plus, l'application repasse automatiquement sur la carte OpenStreetMap habituelle.
+- Positions des avions (ADS-B) : [adsb.fi](https://adsb.fi), avec secours automatique sur
+  [adsb.lol](https://adsb.lol) puis [airplanes.live](https://airplanes.live)
+- Départ / arrivée des vols : [adsbdb.com](https://www.adsbdb.com)
+- Photos des appareils : [planespotters.net](https://www.planespotters.net) (photographe cité sous chaque photo)
+- Logos des compagnies : [pics.avs.io](https://pics.avs.io) (service gratuit, sans clé, non documenté officiellement : il peut changer ou disparaître)
+- Fiche de l'appareil (constructeur, modèle exact, propriétaire, pays) : [adsbdb.com](https://www.adsbdb.com), puis [hexdb.io](https://hexdb.io) en secours
+- Police de caractères : IBM Plex (libre, chargée depuis Google Fonts)
+
+---
+
+## 1. Ce qu'il faut installer (une seule fois)
+
+L'application a besoin de **Node.js**, un programme gratuit qui fait tourner le
+petit serveur local.
+
+1. Va sur **https://nodejs.org**
+2. Clique sur le gros bouton de la version **LTS** et télécharge l'installateur.
+3. Ouvre le fichier téléchargé et suis les étapes (Suivant, Suivant, Installer…).
+   Ton mot de passe d'ordinateur te sera demandé : c'est normal.
+
+> **Pourquoi un serveur ?** Les sites adsb.fi et adsb.lol n'autorisent pas un navigateur
+> à leur parler directement (c'est une protection appelée « CORS »). Le petit fichier
+> `server.js` sert d'intermédiaire : la page demande les avions à ton ordinateur,
+> et ton ordinateur les demande à adsb.fi. Il n'utilise **aucune bibliothèque
+> externe**, seulement Node.js.
+
+## 2. Lancer l'application
+
+### Le plus simple : double-clic
+
+- **Mac** : double-clique sur **`Lancer Radar Avions.command`**.
+  La première fois, macOS peut refuser (« développeur non identifié ») :
+  fais **clic droit > Ouvrir**, puis confirme **Ouvrir**.
+- **Windows** : double-clique sur **`Lancer Radar Avions (Windows).bat`**.
+
+Une fenêtre noire (le serveur) s'ouvre, puis ton navigateur affiche la carte.
+**Laisse la fenêtre noire ouverte** tant que tu utilises la carte. Pour arrêter,
+ferme-la (ou appuie sur `Ctrl + C` dedans).
+
+### Autre méthode : avec le Terminal
+
+1. Ouvre le **Terminal** (Mac : touche `Cmd + Espace`, tape « Terminal », Entrée).
+2. Tape `cd ` (avec un espace), puis **fais glisser le dossier de l'application**
+   dans la fenêtre du Terminal, et appuie sur Entrée.
+3. Tape :
+   ```bash
+   node server.js
+   ```
+4. Ouvre ton navigateur à l'adresse **http://radar-avions.localhost**
+
+Autres commandes possibles dans le dossier de l'application :
+- `npm start` : lance le serveur (comme `node server.js`).
+- `npm run dev` : mode développement, le serveur redémarre tout seul quand tu modifies `server.js`
+  (les fichiers du dossier `public` sont de toute façon relus à chaque rechargement de la page).
+
+## 3. Utiliser la carte
+
+| Action | Comment |
+|---|---|
+| Voir la fiche d'un vol | Clique sur l'avion : la fiche s'ouvre à gauche (en bas sur téléphone) avec photo, route, progression du trajet et toutes les données |
+| Fermer la fiche | Bouton **×**, touche `Échap`, ou clic sur la carte |
+| Chercher un vol | Tape un indicatif (`AFR1234`), une immatriculation (`F-GKXA`) ou un type (`A320`) |
+| Réglages et filtres | Bouton à droite de la barre du haut : unités (m · km/h ou ft · nœuds), apparence (sombre, clair ou auto), couleur des avions (uniforme, altitude ou catégorie), filtres d'altitude et en vol / au sol. Un point jaune sur le bouton signale un filtre actif |
+| Me localiser | Bouton viseur au-dessus du zoom, en bas à droite (ton navigateur te demande l'autorisation) |
+| État de la source | En haut à droite : point vert = adsb.fi, orange = source de secours, rouge = problème. Clique dessus pour le détail |
+
+- Au-dessus de chaque avion s'affiche le **logo de sa compagnie** (ou son numéro de vol si le logo est inconnu). Pour garder la carte lisible, ces étiquettes n'apparaissent que quand on zoome assez, ou quand il y a peu d'avions à l'écran ; celle de l'avion choisi est toujours visible. Pour ajouter une compagnie, mets son code dans `AIRLINE_IATA` (fichier `public/airlines.js`), par exemple `AFR: 'AF'`.
+- Les avions sont **jaunes** ; celui que tu as choisi devient **blanc**.
+- **Aéroports** : un petit point pour chacun des **1 174 grands aéroports** du monde (blanc sur les
+  cartes sombres, bleu nuit sur les claires), toujours sous les avions. Leur code (CDG, ORY…) apparaît
+  quand on zoome ; au survol, le nom complet. **Au clic, une fiche complète s'ouvre à gauche** :
+  - **météo en direct** (température, vent, visibilité, nuages, pression, conditions de vol), d'après
+    le bulletin officiel METAR (aviationweather.gov, service public américain), mis à jour toutes les
+    10 minutes au plus ;
+  - **présentation** : court extrait de l'article Wikipédia en français (licence CC BY-SA), avec les
+    liens vers Wikipédia et le site officiel ;
+  - **activité en direct** : avions à l'arrivée (en descente), au départ (en montée), au sol et autour,
+    cliquables (visible quand l'aéroport est dans la zone affichée) ;
+  - **pistes** (nom, longueur, revêtement, éclairage) et **fréquences radio** (tour, sol, ATIS…).
+  Interrupteur « Aéroports » dans les Réglages. Aéroports, pistes et fréquences viennent
+  d'[OurAirports](https://ourairports.com) (domaine public), rangés dans `public/airports.json` (401 Ko).
+- **Replay des vols passés** : bouton horloge en bas à droite (au-dessus du bouton « ma position »).
+  Une barre fine apparaît en bas : lecture / pause, curseur pour choisir le moment, vitesse (×10, ×60,
+  ×300) et « Direct » pour revenir au temps réel. Pendant le replay, les données en direct sont en
+  pause. Le replay rejoue ce que **ton serveur a lui-même enregistré** : les zones que tu as regardées,
+  plus les urgences et les avions militaires du monde entier, sur **12 heures maximum** et depuis le
+  dernier lancement du serveur (rien n'est sauvegardé sur le disque). Pour économiser la mémoire, le
+  serveur garde au plus un point toutes les 15 secondes par avion ; le mouvement est lissé entre les
+  points. Si tu déplaces la carte pendant le replay, l'historique de la nouvelle zone est chargé.
+- **À la une** (bouton étoile en haut) : une liste des 12 vols les plus remarquables du moment, avec
+  la raison à côté : urgences, bombardiers, avions espions, avions radar, ravitailleurs, géants rares
+  (Antonov 124, Beluga, Dreamlifter…), gros avions à très basse altitude… Elle couvre les urgences et
+  les avions militaires **du monde entier** (une demande par minute), plus les avions rares de la zone
+  affichée. Clique sur un vol pour que la carte vole jusqu'à lui. Ce classement est **calculé par
+  l'application** à partir des données ouvertes : ce n'est pas le nombre de personnes qui suivent le
+  vol (cette donnée appartient à d'autres sites et n'est pas reprise). Les règles et les points sont
+  dans `public/app.js` (`NOTABLE_TYPES`).
+- **Fond de carte** (menu Réglages) : 7 fonds gratuits et sans clé, chacun avec une vignette
+  d'aperçu. **Plan en français** (OSM France, assombri en mode sombre), **Gris foncé** et **Gris
+  clair** (Esri, très épurés), **Satellite** (Esri, monde entier), **Plan IGN** (carte officielle
+  française), **Humanitaire** (OSM France, coloré) et **Relief** (OpenTopoMap). La mention « FR »
+  signale les fonds qui écrivent les noms en français ; les autres les écrivent en anglais ou dans
+  la langue du pays. Le lien « Comparer en grand » ouvre la page `fonds.html`, qui montre tous les
+  fonds côte à côte avec les avions du moment. Si un fond ne répond plus, l'application repasse
+  toute seule sur la carte OpenStreetMap habituelle. Fond par défaut : `basemap` dans `config.js`.
+- **Apparence** (menu Réglages) : **Sombre**, **Clair** ou **Auto**. L'interface et la carte
+  basculent ensemble. En mode Auto, l'application suit le réglage clair / sombre de ton ordinateur
+  ou de ton téléphone, et change toute seule s'il change (par exemple le soir). En mode clair,
+  l'avion sélectionné est bleu nuit au lieu de blanc, pour rester visible sur la carte claire.
+- **Le cadre « Dans la zone »**, en bas à gauche, indique combien d'avions de chaque catégorie
+  (ligne, cargo, militaire, affaires et privé, hélicoptères, autres) se trouvent dans la partie de
+  la carte que tu regardes, avec le total et une ligne rouge « Urgences » s'il y en a. Il se met à
+  jour quand tu déplaces ou zoomes la carte. Clique sur une catégorie pour la masquer ou la
+  réafficher, sur « Urgences » pour aller à l'avion concerné, et sur le titre pour replier le
+  cadre. Le décompte inclut aussi les catégories masquées (elles apparaissent barrées).
+- **Classer les avions** (menu Réglages) :
+  - **Couleur des avions → Catégorie** colore chaque avion selon sa catégorie : ligne (jaune),
+    cargo (violet), militaire (vert), affaires et privé (bleu), hélicoptères (orange),
+    autres ou inconnus (gris). Une légende apparaît en bas à gauche.
+  - **Catégories** : clique sur une catégorie pour la masquer ou la réafficher. Le nombre
+    d'avions de chaque catégorie est indiqué.
+  - **Compagnies** : la liste des compagnies présentes dans la zone, avec leur nombre d'avions.
+    Coche une ou plusieurs compagnies pour n'afficher qu'elles ; « Toutes » annule.
+  - Le classement est automatique et peut se tromper : « militaire » vient de la base d'adsb.fi
+    et de quelques indicatifs d'armées de l'air ; « cargo » d'une liste de compagnies cargo
+    (FedEx, UPS, Cargolux, DHL…). Un vol cargo d'une compagnie mixte (par exemple Air France
+    Cargo, qui utilise l'indicatif AFR) reste classé « ligne ». Les listes sont au début de
+    `public/app.js` (`CARGO_OPS`, `MIL_OPS`, `BIZ_OPS`) si tu veux les compléter.
+- **Le rouge est réservé aux urgences** : un avion qui affiche le code transpondeur (squawk)
+  **7700** (urgence), **7600** (panne radio) ou **7500** (détournement), ou qui déclare une
+  urgence, devient rouge vif, en plus grand, avec un double halo et une étiquette rouge
+  (« 7700 · Urgence »). Il passe au premier plan, n'est jamais masqué par les filtres ni estompé.
+  - **Surveillance du monde entier** : toutes les 30 secondes, le serveur demande à adsb.fi
+    (ou adsb.lol en secours) la liste des avions en 7700, 7600 et 7500 **partout dans le monde**.
+    Ils s'affichent même s'ils sont loin de la zone que tu regardes.
+  - Quand une nouvelle urgence apparaît, un message s'affiche en bas et le titre de l'onglet
+    indique « (1 urgence) Radar Avions ».
+  - Un bouton rouge apparaît en haut de l'écran : clique dessus pour que la carte vole jusqu'à
+    l'avion et ouvre sa fiche (s'il y en a plusieurs, chaque clic passe au suivant).
+  - **Pourquoi cette urgence ?** La fiche de l'avion explique brièvement ce que veut dire le code
+    (7700, 7600 ou 7500), le type d'urgence si l'avion le transmet (médicale, carburant, radio…),
+    puis ce que montrent les données : descente rapide, altitude perdue, demi-tour vers l'aéroport
+    de départ, déroutement, avion déjà au sol. Attention : l'avion ne transmet jamais la cause
+    exacte, ces indices ne sont donc pas des certitudes. Un lien permet de chercher dans
+    l'actualité, où la compagnie ou la presse publient souvent la cause plus tard.
+  - **Voir à quoi ressemble une urgence (simulation)** : ouvre
+    http://radar-avions.localhost/?simu=7700 (ou `?simu=7600`, `?simu=7500`). Un vrai avion en
+    vol de la zone reçoit un **faux** code d'urgence, seulement dans ta page ; un message
+    « SIMULATION » le rappelle. Retire `?simu=…` de l'adresse pour revenir à la normale.
+- Dans les réglages, tu peux aussi colorer les avions **selon l'altitude** (une légende apparaît
+  alors en bas à gauche). La trace de l'avion choisi est toujours colorée selon l'altitude.
+- La **forme et la taille** de l'icône dépendent du type d'appareil : très gros porteur
+  à deux ponts (A380), Boeing 747, Boeing 777 (bouts d'ailes pointus, énormes réacteurs),
+  Airbus A350 (bouts d'ailes recourbés), quadriréacteur (A340), triréacteur (MD-11), long-courrier
+  (A350, 777, 787), moyen-courrier (A320, 737), jet régional à moteurs arrière (CRJ),
+  avion à hélices (ATR, Dash 8), quadrimoteur à hélices (A400M, C-130), jet d'affaires,
+  avion léger, planeur, avion de chasse, hélicoptère et véhicule au sol. La famille
+  choisie est écrite dans la fiche (section « Appareil »). Si un type manque, ajoute son code
+  dans la bonne ligne de `public/shapes.js` (liste `RULES`).
+  Toutes les silhouettes sont visibles en grand sur la page **http://radar-avions.localhost/icones.html**
+  (lien en bas du menu Réglages).
+- Le **chemin emprunté** par l'avion choisi s'affiche en trait plein (coloré selon l'altitude).
+  Aucune source gratuite et ouverte ne fournit l'historique complet d'un vol (adsb.fi et adsb.lol
+  le réservent à leur propre site) : c'est donc **le serveur local qui enregistre lui-même**
+  les positions de chaque avion qu'il voit passer, pendant 12 heures maximum. Le chemin affiché
+  commence donc au moment où ton serveur a vu l'avion pour la première fois, et il est perdu
+  quand tu arrêtes le serveur. Plus le serveur tourne longtemps, plus les chemins sont complets.
+- Quand l'aéroport de départ est connu, le **début du trajet est estimé** en pointillés clairs
+  (ligne la plus courte depuis l'aéroport). Les passages sans données de plus de 5 minutes sont
+  en pointillés gris. La fiche indique depuis quand le trajet est enregistré.
+- La section **Appareil** de la fiche donne le modèle exact, l'immatriculation, le
+  propriétaire, le pays d'immatriculation et, pour les avions courants (A320, 737, A350, ATR…),
+  leurs **caractéristiques typiques** : places, moteurs, longueur, envergure, autonomie, année de
+  mise en service (fichier `public/aircraft-types.js`, modifiable). **L'âge** n'est affiché que
+  s'il est réellement connu : aucune source gratuite ne le donne pour les avions européens, il
+  n'apparaît donc surtout que pour les avions immatriculés aux États-Unis, au Canada ou en
+  Australie. Si la fiche d'une base de données ne correspond pas à l'avion (immatriculation ou
+  type différents, code réattribué), elle est ignorée plutôt que d'afficher une erreur.
+- Le bouton **Suivre** de la fiche garde l'avion au centre de la carte. Déplacer la carte à la
+  main arrête le suivi. Même sans ce bouton, l'avion choisi continue d'être suivi s'il sort de
+  la zone affichée.
+- Seule la **zone visible** de la carte est interrogée, toutes les 6 secondes.
+  Quand on dézoome beaucoup, les sources limitent la recherche à environ 460 km
+  autour du centre : un message le signale.
+- Si l'onglet est caché, les mises à jour s'arrêtent pour économiser les requêtes.
+
+## 4. Changer la zone de départ (ou d'autres réglages)
+
+Ouvre le fichier **`public/config.js`** avec un éditeur de texte (TextEdit sur Mac,
+Bloc-notes sur Windows) et modifie les nombres :
+
+```js
+startLat: 48.85,   // latitude du centre (Paris)
+startLon: 2.35,    // longitude du centre (Paris)
+startZoom: 9,      // zoom : 3 = continent ... 13 = quartier
+refreshSeconds: 6, // mise à jour toutes les 6 s (entre 5 et 10)
+defaultUnits: 'metric', // ou 'aero'
+theme: 'dark',         // ou 'light' (clair) ou 'auto' (suit l'ordinateur)
+colorMode: 'uniform',  // ou 'altitude' (avions colorés selon l'altitude)
+```
+
+Exemples : Lyon `45.76 / 4.84`, Marseille `43.30 / 5.37`, Toulouse `43.60 / 1.44`,
+Nice `43.70 / 7.27`, Bruxelles `50.85 / 4.35`, Genève `46.20 / 6.14`.
+
+Pour trouver les coordonnées d'un lieu : sur [openstreetmap.org](https://www.openstreetmap.org),
+fais un clic droit sur la carte > **Afficher l'adresse** : les deux nombres apparaissent
+à gauche. Enregistre le fichier, puis recharge la page (`Cmd + R` ou `F5`).
+
+**L'adresse du site** est **http://radar-avions.localhost**. Les noms en `.localhost` désignent
+toujours ton propre ordinateur : rien à installer, et personne d'autre ne peut y accéder.
+- Changer le nom : `SITE_NAME=mon-radar node server.js` → http://mon-radar.localhost
+- Si le port 80 (celui qui évite le « :8080 » dans l'adresse) est déjà pris par un autre
+  programme, le serveur passe tout seul sur http://radar-avions.localhost:8080 et l'écrit
+  dans la fenêtre noire. Pour choisir un port précis : `PORT=8090 node server.js`.
+- Si tu viens de l'ancienne adresse (localhost:8080), tes réglages (unités, apparence)
+  sont à refaire une fois : le navigateur les range par adresse.
+
+## 5. L'utiliser sur ton téléphone
+
+Le serveur n'accepte par défaut que les connexions venant **de ton ordinateur**
+(c'est plus sûr). Pour l'ouvrir à ton téléphone **sur le même Wi-Fi** :
+
+```bash
+ALLOW_LAN=1 node server.js
+```
+
+Puis, sur le téléphone, ouvre `http://ADRESSE-DE-TON-ORDI` (l'adresse se trouve
+dans Réglages Système > Wi-Fi > Détails, par exemple `192.168.1.20`).
+Limite : le bouton **ma position** (le viseur) ne marchera pas de cette façon, car les navigateurs
+n'autorisent la localisation que sur `localhost` ou en `https`.
+
+## 6. Sur iPad (et partout) : la version en ligne
+
+L'iPad ne peut pas faire tourner `server.js`. On met donc **toute l'application chez un
+hébergeur gratuit, Render**, qui la fait tourner à votre place. Elle marche ensuite
+sur l'iPad (et le téléphone, et n'importe quel ordinateur), même Mac éteint,
+avec **toutes les fonctions** de la version Mac.
+
+Ce qui est déjà prêt dans le projet :
+- **l'écran tactile** : boutons plus grands au doigt, bords de l'iPad respectés,
+  portrait et paysage ;
+- **une vraie icône d'appli** : `manifest.webmanifest` et `icon-*.png` ;
+- **un code d'accès** : sans lui, personne d'autre ne peut utiliser votre site, ni
+  consommer les requêtes gratuites d'adsb.fi. Il est demandé une seule fois par appareil ;
+- **`render.yaml`** : Render y lit tout seul comment lancer l'application.
+
+### Étape 1 : mettre les fichiers sur GitHub (gratuit)
+1. Créez un compte sur **github.com**. C'est vous qui le créez.
+2. En haut à droite, cliquez sur **+**, puis **New repository**. Nom : `radar-avions`.
+   Cochez **Private** et cliquez sur **Create repository**.
+3. Sur la page suivante, cliquez sur le lien **uploading an existing file**. Glissez-y
+   **tout le contenu** du dossier du projet : le dossier `public`, `server.js`,
+   `package.json`, `render.yaml`, `README.md`, etc.
+4. Cliquez sur **Commit changes**.
+
+### Étape 2 : mettre l'application en ligne avec Render (gratuit)
+1. Allez sur **render.com** et choisissez **Get Started**, puis **GitHub** pour vous
+   connecter avec le compte de l'étape 1. Autorisez Render à voir le dépôt `radar-avions`.
+2. Cliquez sur **New +**, puis **Blueprint**, et choisissez `radar-avions`.
+3. Render demande une valeur pour **ACCESS_CODE** : c'est **votre code d'accès**
+   (par exemple une phrase de 3-4 mots). Notez-le.
+4. Cliquez sur **Apply**. Au bout de 2 à 3 minutes, Render affiche l'adresse du site,
+   du genre `https://radar-avions-xxxx.onrender.com`.
+
+### Étape 3 : l'installer sur l'iPad
+1. Ouvrez l'adresse dans **Safari** et entrez votre code d'accès.
+2. Touchez le bouton **Partager** (carré avec une flèche), puis
+   **Sur l'écran d'accueil**, puis **Ajouter**.
+3. L'icône **Radar Avions** apparaît sur l'écran d'accueil. Elle s'ouvre en plein
+   écran, comme une vraie appli.
+
+### Limites de l'offre gratuite de Render
+- **Mise en veille** : après 15 minutes sans visite, le site s'endort. La première
+  ouverture suivante prend alors **30 à 60 secondes**, puis tout est normal.
+- **Historique remis à zéro** à chaque mise en veille ou mise à jour. Le **replay** et
+  les traces des avions ne remontent donc qu'au dernier réveil, au lieu de 12 h sur le Mac.
+- 750 heures gratuites par mois : assez pour un seul site allumé en permanence.
+- Je n'ai **pas pu tester** si adsb.fi accepte les requêtes venant des serveurs de Render.
+  Si ce n'est pas le cas, l'application passe toute seule à adsb.lol (voyant en haut à droite).
+- La version Mac (`npm start`) continue de fonctionner exactement comme avant.
+
+### Mettre à jour la version en ligne
+Après une modification, renvoyez les fichiers changés sur GitHub (**Add file**,
+puis **Upload files**). Render remet le site à jour tout seul en 2 à 3 minutes.
+
+### Changer le code d'accès
+Sur render.com, ouvrez le service **radar-avions**, puis **Environment**, et modifiez
+**ACCESS_CODE**. Chaque appareil devra alors saisir le nouveau code.
+
+## 7. En cas de problème
+
+| Message / symptôme | Que faire |
+|---|---|
+| 🔌 « Impossible de joindre le serveur local » | La fenêtre du serveur a été fermée : relance-le (étape 2). |
+| ⚠️ « Aucune source de données ne répond » | adsb.fi et adsb.lol sont en panne ou ta connexion est coupée. La page réessaie seule. |
+| 📡 « Pas de connexion Internet » | Vérifie ton Wi-Fi. La page repart toute seule au retour du réseau. |
+| « Radar Avions tourne déjà » | Le site est déjà lancé : la page s'ouvre simplement sur http://radar-avions.localhost. |
+| Le Mac demande d'autoriser « node » à recevoir des connexions | Tu peux refuser : le site reste accessible depuis ton ordinateur. Accepte seulement si tu veux l'ouvrir à ton téléphone (ALLOW_LAN=1). |
+| « Accès réservé à l'ordinateur… » sur un autre appareil | Normal : le site est privé. Lance `ALLOW_LAN=1 node server.js` pour l'ouvrir au Wi-Fi. |
+| `node: command not found` | Node.js n'est pas installé (étape 1), ou il faut fermer/rouvrir le Terminal. |
+| La carte reste grise | Les tuiles OpenStreetMap ne se chargent pas : vérifie ta connexion. |
+
+Pour tester le basculement de source, tu peux simuler une panne d'adsb.fi :
+`DISABLE_SOURCES=adsbfi node server.js` (la pastille devient orange « adsb.lol (secours) »).
+
+## 8. Les fichiers du projet
+
+```
+server.js            le serveur local (relais + affichage de la page)
+public/index.html    la structure de la page
+public/style.css     l'apparence (thème sombre, fiche de vol, téléphone…)
+public/app.js        le programme de la carte (avions, panneau, filtres…)
+public/config.js     TES RÉGLAGES (zone de départ, fréquence…)
+public/airlines.js   les compagnies : préfixe → nom, et préfixe → code pour le logo
+public/shapes.js     les silhouettes d'avions et quel type reçoit quelle forme
+public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
+public/airports.json    les grands aéroports du monde (OurAirports, domaine public)
+public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
+render.yaml          la recette pour l'hébergeur gratuit Render (version en ligne)
+```
+
+## 9. À propos des données
+
+- **ADS-B** : les avions émettent eux-mêmes leur position ; des bénévoles la captent avec
+  des antennes et la partagent (adsb.fi, adsb.lol). Certains avions n'apparaissent pas
+  (pas d'ADS-B, zone mal couverte, ou propriétaire qui demande l'anonymat).
+- **Routes (départ → arrivée)** : l'ADS-B ne les donne pas. Elles viennent d'adsbdb.com,
+  une base communautaire qui associe un numéro de vol à sa route *habituelle*. Elle peut
+  être fausse ou périmée : l'application affiche un avertissement quand la position de
+  l'avion ne colle pas avec la route.
+- **Compagnie** : déduite des 3 premières lettres de l'indicatif (`AFR` → Air France)
+  grâce à `public/airlines.js`, ou donnée par adsbdb.com quand la route est connue.
+
+Données ADS-B : adsb.fi (API ouverte, usage personnel, 1 requête/s max) et adsb.lol (ODbL). Carte : © contributeurs
+OpenStreetMap (ODbL).
