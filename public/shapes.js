@@ -273,11 +273,30 @@
   const CATEGORY_FALLBACK = { A1: 'light', A2: 'bizjet', A3: 'narrow', A4: 'narrow', A5: 'wide', A6: 'fighter', A7: 'heli',
     B1: 'glider', B2: 'light', B4: 'light', B6: 'light', C1: 'vehicle', C2: 'vehicle', C3: 'vehicle' };
 
+  const ruleShape = (t) => { for (const [shape, re] of RULES) if (re.test(t)) return shape; return null; };
+  const GIANTS = new Set(['jumbo4', 'b747']);
+  const WIDEBODIES = new Set(['jumbo4', 'b747', 'b777', 'a350', 'wide', 'quad4', 'tri']);
+  // Le type donné par la base de données est-il fiable pour CET avion ?
+  // - Immatriculations F-W… : avions d'essai ou provisoires (Airbus à Toulouse).
+  //   Leurs codes sont réutilisés d'un avion neuf à l'autre : le type est souvent périmé.
+  // - Le type contredit la catégorie que l'avion émet lui-même (un A380 ou un 747
+  //   se déclare toujours « très gros », A5).
+  function typeTrusted(ac) {
+    const t = String(ac.t || '').toUpperCase();
+    if (!t) return true;
+    if (/^F-W/.test(String(ac.r || '').toUpperCase())) return false;
+    const s = ruleShape(t);
+    const c = ac.category || '';
+    if (s && GIANTS.has(s) && /^A[1-4]$/.test(c)) return false;
+    if (s && WIDEBODIES.has(s) && /^A[12]$/.test(c)) return false;
+    return true;
+  }
+
   function shapeOf(ac) {
     const t = String(ac.t || '').toUpperCase();
     if (ac.category === 'A7') return 'heli';
     if (/^C[123]$/.test(ac.category || '')) return 'vehicle';
-    if (t) for (const [shape, re] of RULES) if (re.test(t)) return shape;
+    if (t && typeTrusted(ac)) { const s = ruleShape(t); if (s) return s; }
     return CATEGORY_FALLBACK[ac.category] || 'narrow';
   }
 
@@ -297,5 +316,5 @@
     return svgCache[shape];
   }
 
-  window.PLANE_SHAPES = { shapeOf, svgOf, size: (s) => SIZES[s] || 28, label: (s) => LABELS[s] || s, all: Object.keys(DESIGNS) };
+  window.PLANE_SHAPES = { shapeOf, typeTrusted, svgOf, size: (s) => SIZES[s] || 28, label: (s) => LABELS[s] || s, all: Object.keys(DESIGNS) };
 })();

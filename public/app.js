@@ -301,6 +301,12 @@ function alertClues(p) {
   const clues = [];
   const ground = isGround(ac);
   if (ground) clues.push('L\'avion est au sol : il a déjà atterri, ou l\'urgence est traitée à l\'aéroport.');
+  else if (isNum(ac.alt_baro) && ac.alt_baro < 300 && (!isNum(ac.gs) || ac.gs < 50)) {
+    clues.push('Altitude quasi nulle et vitesse faible ou inconnue : l\'avion est très probablement au sol.');
+  }
+  if (/^F-W/i.test(ac.r || '')) {
+    clues.push('Immatriculation F-W… : avion d\'essai ou de livraison (souvent Airbus à Toulouse). Pendant les essais, un code d\'urgence est parfois affiché volontairement, sans réel danger.');
+  }
   const vr = isNum(ac.baro_rate) ? ac.baro_rate : ac.geom_rate;
   if (!ground && isNum(vr) && vr < -1500) {
     const rate = metric() ? `${nf0.format(Math.abs(vr) * FT_TO_M)} m par minute` : `${nf0.format(Math.abs(vr))} ft par minute`;
@@ -338,7 +344,7 @@ function alertClues(p) {
 function alertExplanationHtml(p) {
   const ac = p.ac;
   const info = SQUAWK_INFO[ac.squawk];
-  const em = ac.emergency && ac.emergency !== 'none' ? ac.emergency : null;
+  const em = realEmergency(ac);
   const title = info ? `Squawk ${ac.squawk} · ${info.title}` : `Urgence déclarée · ${EMERGENCIES[em] || em}`;
   const lines = [];
   if (info) lines.push(info.text);
@@ -359,12 +365,15 @@ function alertExplanationHtml(p) {
 function alertOneLiner(ac) {
   const info = SQUAWK_INFO[ac.squawk];
   if (info) return info.text;
-  const em = ac.emergency && ac.emergency !== 'none' ? ac.emergency : null;
+  const em = realEmergency(ac);
   return (em && EMERGENCY_INFO[em]) || 'Urgence déclarée par l\'avion.';
 }
 const CATEGORIES = { A0: 'Non précisée', A1: 'Léger (< 7 t)', A2: 'Petit (7–34 t)', A3: 'Gros (34–136 t)', A4: 'Gros, forte turbulence', A5: 'Très gros (> 136 t)', A6: 'Haute performance', A7: 'Hélicoptère', B1: 'Planeur', B2: 'Ballon', B3: 'Parachutiste', B4: 'ULM', B6: 'Drone', B7: 'Engin spatial', C1: 'Véhicule d\'urgence', C2: 'Véhicule de service', C3: 'Obstacle' };
 const MSG_TYPES = { adsb_icao: 'ADS-B', adsb_icao_nt: 'ADS-B (non transpondeur)', adsr_icao: 'ADS-R', tisb_icao: 'TIS-B', tisb_trackfile: 'TIS-B', tisb_other: 'TIS-B', adsc: 'ADS-C (satellite)', mlat: 'MLAT', mode_s: 'Mode S', adsb_other: 'ADS-B anonyme', adsr_other: 'ADS-R anonyme', other: 'Autre', unknown: 'Inconnu' };
-const hasAlert = (ac) => (ac.emergency && ac.emergency !== 'none') || ['7500', '7600', '7700'].includes(ac.squawk);
+// Urgence = squawk 7500/7600/7700, ou type d'urgence choisi par le pilote
+// (« reserved » est une valeur technique inutilisée : ce n'est pas une urgence)
+const realEmergency = (ac) => (ac.emergency && !['none', 'reserved'].includes(ac.emergency) ? ac.emergency : null);
+const hasAlert = (ac) => Boolean(realEmergency(ac)) || ['7500', '7600', '7700'].includes(ac.squawk);
 
 // ---------------------------------------------------------------------
 // Catégories : ligne, cargo, militaire, affaires/privé, hélicoptère, autre
@@ -437,7 +446,7 @@ const logoUrl = (iata) => `https://pics.avs.io/200/60/${encodeURIComponent(iata)
 // Texte court de l'urgence : « 7700 · Urgence », « 7600 · Panne radio »…
 function alertText(ac) {
   if (['7500', '7600', '7700'].includes(ac.squawk)) return { code: ac.squawk, label: SQUAWKS[ac.squawk] };
-  if (ac.emergency && ac.emergency !== 'none') return { code: 'SOS', label: EMERGENCIES[ac.emergency] || 'Urgence' };
+  if (realEmergency(ac)) return { code: 'SOS', label: EMERGENCIES[ac.emergency] || 'Urgence' };
   return null;
 }
 
@@ -787,7 +796,7 @@ function notability(ac) {
     const info = SQUAWK_INFO[ac.squawk];
     reasons.push(`Urgence ${a.code} : ${(info ? info.title : a.label).toLowerCase()}`);
   }
-  const t = String(ac.t || '').toUpperCase();
+  const t = SHAPES.typeTrusted(ac) ? String(ac.t || '').toUpperCase() : ''; // type périmé : on l'ignore
   if (mil && t === 'A332') { score += 55; reasons.push('Avion ravitailleur en vol A330 MRTT'); }
   else if (NOTABLE_TYPES[t]) { score += NOTABLE_TYPES[t][0]; reasons.push(NOTABLE_TYPES[t][1]); }
   else if (shape === 'fighter') { score += 40; reasons.push('Avion de chasse ou d\'entraînement militaire'); }
@@ -844,7 +853,7 @@ function renderFeatured() {
   const list = featuredCache.length ? featuredCache.map((f, i) => {
     const ac = f.ac;
     const name = callsignOf(ac) || ac.r || f.hex.toUpperCase();
-    const type = ac.desc || (TYPES[ac.t] && TYPES[ac.t].name) || ac.t || 'type inconnu';
+    const type = !SHAPES.typeTrusted(ac) ? 'type incertain' : ac.desc || (TYPES[ac.t] && TYPES[ac.t].name) || ac.t || 'type inconnu';
     return `<button type="button" class="feat${hasAlert(ac) ? ' alert' : ''}" data-hex="${esc(f.hex)}">
       <span class="feat-rank">${i + 1}</span>
       <span class="feat-main">
@@ -1511,7 +1520,8 @@ function renderStatic() {
   const airline = (route && route.airline && route.airline.name) || airlineOf(cs) || ac.ownOp || '';
   const iata = route && route.callsign_iata && route.callsign_iata !== cs ? route.callsign_iata : '';
   const tags = [];
-  if (ac.t) tags.push(`<span class="tag accent" title="${esc(ac.desc || '')}">${esc(ac.t)}</span>`);
+  if (ac.t) tags.push(SHAPES.typeTrusted(ac) ? `<span class="tag accent" title="${esc(ac.desc || '')}">${esc(ac.t)}</span>`
+    : `<span class="tag" title="Type donné par la base de données, sans doute périmé">${esc(ac.t)} ?</span>`);
   if (ac.r) tags.push(`<span class="tag">${esc(ac.r)}</span>`);
   const age = ageOf(ac);
   if (age) tags.push(`<span class="tag" title="Construit en ${age.year}">${age.text}</span>`);
@@ -1523,7 +1533,7 @@ function renderStatic() {
     <div class="fp-head">
       <div class="fp-id">
         <div class="fp-callsign">${esc(cs || ac.r || ac.hex.toUpperCase())}${iata ? `<small>${esc(iata)}</small>` : ''}</div>
-        <div class="fp-airline">${iataOf(cs) ? `<img class="fp-logo" src="${logoUrl(iataOf(cs))}" alt="" onerror="this.remove()">` : ''}<span>${esc(airline || (ac.desc ? ac.desc : 'Compagnie inconnue'))}</span></div>
+        <div class="fp-airline">${iataOf(cs) ? `<img class="fp-logo" src="${logoUrl(iataOf(cs))}" alt="" onerror="this.remove()">` : ''}<span>${esc(airline || (ac.desc && SHAPES.typeTrusted(ac) ? ac.desc : /^F-W/i.test(ac.r || '') ? 'Avion d\'essai ou de livraison' : 'Compagnie inconnue'))}</span></div>
         <div class="fp-tags">${tags.join('')}</div>
       </div>
       <button class="follow${following ? ' on' : ''}" id="panel-follow" type="button" aria-pressed="${following}" title="Garder l'avion au centre de la carte">${ICON_LOCATE}<span>${following ? 'Suivi' : 'Suivre'}</span></button>
@@ -1621,14 +1631,16 @@ function aircraftHtml(p) {
   const raw = infoCache.get(p.hex) || {};
   const stale = raw.source && !infoMatches(ac, raw);
   const info = stale ? {} : raw;
-  const spec = TYPES[ac.t] || TYPES[info.typecode];
+  const trusted = SHAPES.typeTrusted(ac);
+  const spec = trusted ? TYPES[ac.t] || TYPES[info.typecode] : null;
   const age = ageOf(ac);
   const country = countryOfReg(ac.r || info.registration) || info.ownerCountry;
   const manufacturer = info.manufacturer || (ac.desc ? ac.desc.split(' ')[0] : '');
-  const model = info.model ? `${esc(info.manufacturer || '')} ${esc(info.model)}`.trim() : spec ? esc(spec.name) : esc(ac.desc || ac.t || '—');
+  const model = !trusted ? `Incertain <small>la base indique ${esc(ac.desc || ac.t)}, peut-être à tort</small>`
+    : info.model ? `${esc(info.manufacturer || '')} ${esc(info.model)}`.trim() : spec ? esc(spec.name) : esc(ac.desc || ac.t || '—');
   const owner = info.owner || ac.ownOp;
 
-  const showCode = ac.t && !model.toUpperCase().includes(ac.t.toUpperCase());
+  const showCode = trusted && ac.t && !model.toUpperCase().includes(ac.t.toUpperCase());
   let html = `<dl class="rows">
     ${row('Modèle', `${model}${showCode ? ` <small>${esc(ac.t)}</small>` : ''}`)}
     ${manufacturer && !info.model && !spec && !model.toUpperCase().startsWith(manufacturer.toUpperCase()) ? row('Constructeur', esc(manufacturer)) : ''}
@@ -1718,7 +1730,7 @@ function renderLive() {
     ${row('Latitude', isNum(ac.lat) ? nf4.format(ac.lat) : '—')}
     ${row('Longitude', isNum(ac.lon) ? nf4.format(ac.lon) : '—')}
     ${row('Position reçue', isNum(ac.seen_pos) ? `il y a ${nf1.format(ac.seen_pos)} s` : '—')}
-    ${row('Urgence', ac.emergency && ac.emergency !== 'none' ? esc(EMERGENCIES[ac.emergency] || ac.emergency) : 'aucune')}
+    ${row('Urgence', realEmergency(ac) ? esc(EMERGENCIES[ac.emergency] || ac.emergency) : 'aucune')}
     ${row('Signal', esc(MSG_TYPES[ac.type] || ac.type || '—'))}
     ${isNum(ac.messages) ? row('Messages', nf0.format(ac.messages)) : ''}
     ${isNum(ac.rssi) ? row('Puissance', `${nf1.format(ac.rssi)} dBFS`) : ''}

@@ -153,6 +153,12 @@ Autres commandes possibles dans le dossier de l'application :
     de départ, déroutement, avion déjà au sol. Attention : l'avion ne transmet jamais la cause
     exacte, ces indices ne sont donc pas des certitudes. Un lien permet de chercher dans
     l'actualité, où la compagnie ou la presse publient souvent la cause plus tard.
+  - **Type d'avion incertain** : les bases de données donnent le type d'après le code de
+    l'avion, mais ces codes sont parfois réutilisés. C'est le cas notamment des avions d'essai
+    Airbus (immatriculations « F-W… »), dont le code passe d'un avion neuf à l'autre. Dans ce
+    cas, ou si le type contredit la catégorie émise par l'avion (un « A380 » qui se dit avion
+    moyen, par exemple), l'application ignore ce type : silhouette d'après la catégorie, et
+    « type incertain » dans la fiche.
   - **Voir à quoi ressemble une urgence (simulation)** : ouvre
     http://radar-avions.localhost/?simu=7700 (ou `?simu=7600`, `?simu=7500`). Un vrai avion en
     vol de la zone reçoit un **faux** code d'urgence, seulement dans ta page ; un message
