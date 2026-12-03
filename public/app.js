@@ -330,11 +330,17 @@ function alertClues(p) {
     const toOrigin = angleDiff(ac.track, bearing(pos, o));
     const toDest = angleDiff(ac.track, bearing(pos, d));
     const fromOrigin = kmBetween(o, pos);
+    const toDestKm = kmBetween(pos, d);
     const oCode = esc(r.origin.iata_code || r.origin.icao_code);
     const dCode = esc(r.destination.iata_code || r.destination.icao_code);
-    if (fromOrigin > 30 && toOrigin < 35 && toDest > 90) clues.push(`Se dirige vers son aéroport de départ (${oCode}) : probable demi-tour.`);
-    else if (toDest < 35) clues.push(`Continue vers sa destination prévue (${dCode}).`);
-    else clues.push(`Ne se dirige ni vers ${oCode} ni vers ${dCode} : possible déroutement vers un autre aéroport.`);
+    // La route vient d'une base « habituelle » : elle peut être inversée ou différente aujourd'hui.
+    // On ne parle de demi-tour que si l'avion est encore dans la première moitié du trajet.
+    const reversed = toOrigin < 60 && toDest > 120 && toDestKm < fromOrigin;
+    if (reversed) clues.push(`La route habituelle connue (${oCode} → ${dCode}) ne correspond pas à la direction de l'avion : aujourd'hui, il fait sans doute le trajet inverse ou un autre vol.`);
+    else if (fromOrigin > 30 && toOrigin < 35 && toDest > 90) clues.push(`Se dirige vers son aéroport de départ (${oCode}) : probable demi-tour.`);
+    else if (toDest < 45) clues.push(`Continue vers sa destination prévue (${dCode}).`);
+    else if (toDest > 90 && toOrigin > 90) clues.push(`Ne se dirige ni vers ${oCode} ni vers ${dCode} : possible déroutement vers un autre aéroport.`);
+    else clues.push(`Pas exactement en direction de ${dCode}, ce qui est courant : les avions suivent des couloirs aériens qui ne sont pas en ligne droite.`);
   }
   const since = alertSince.get(p.hex);
   if (since) clues.push(`Code repéré par l'application depuis ${new Date(since).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`);
