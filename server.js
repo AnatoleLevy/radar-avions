@@ -33,17 +33,22 @@ const isLocalAddress = (a = '') => a === '::1' || a.startsWith('127.') || a.star
 const ONLINE = Boolean(process.env.RENDER) || process.env.HOSTED === '1';
 // Code d'accès facultatif (fortement conseillé en ligne) : ACCESS_CODE=...
 // Sans le bon code, la page demande de le saisir une fois, puis s'en souvient.
-const ACCESS_CODE = (process.env.ACCESS_CODE || '').trim();
+// Le code est comparé sans tenir compte des majuscules, des accents ni des espaces
+// en trop (l'iPad met souvent une majuscule au début ou une espace à la fin).
+const normCode = (c) => String(c || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"')
+  .trim().replace(/\s+/g, ' ').toLowerCase();
+const ACCESS_CODE = normCode(process.env.ACCESS_CODE);
 const crypto = require('crypto');
 const ACCESS_TOKEN = ACCESS_CODE ? crypto.createHash('sha256').update('radar-avions|' + ACCESS_CODE).digest('hex').slice(0, 32) : '';
 const hasAccess = (req) => !ACCESS_CODE || (req.headers.cookie || '').split(/;\s*/).includes(`radar_acces=${ACCESS_TOKEN}`);
 const sameCode = (a) => {
-  const x = crypto.createHash('sha256').update(String(a)).digest();
+  const x = crypto.createHash('sha256').update(normCode(a)).digest();
   const y = crypto.createHash('sha256').update(ACCESS_CODE).digest();
   return crypto.timingSafeEqual(x, y);
 };
 
-function loginPage(res, error) {
+function loginPage(res, error, locked) {
   res.writeHead(error ? 401 : 200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Radar Avions</title><meta name="theme-color" content="#15181c"><link rel="apple-touch-icon" href="/icon-180.png">
@@ -52,8 +57,10 @@ form{background:#1f2328;border:1px solid #2e343b;border-radius:14px;padding:28px
 p{color:#9aa0a6;font-size:14px;margin:0 0 16px}input{box-sizing:border-box;width:100%;font-size:17px;padding:12px;border-radius:9px;border:1px solid #3a414a;background:#15181c;color:#fff}
 button{margin-top:12px;width:100%;font-size:17px;font-weight:600;padding:12px;border:0;border-radius:9px;background:#f4c430;color:#15181c}
 .e{color:#ff8a7a}</style></head><body><form method="post" action="/acces"><h1>✈️ Radar Avions</h1>
-<p class="${error ? 'e' : ''}">${error ? 'Code incorrect, réessayez.' : 'Entrez votre code d\'accès. Il ne sera demandé qu\'une fois sur cet appareil.'}</p>
-<input name="code" type="password" autocomplete="current-password" autofocus required><button>Entrer</button></form></body></html>`);
+<p class="${error ? 'e' : ''}">${locked ? 'Trop d\'essais ratés : attendez 15 minutes avant de réessayer.' : error ? 'Code incorrect, réessayez. Les majuscules et les accents ne comptent pas.' : 'Entrez votre code d\'accès. Il ne sera demandé qu\'une fois sur cet appareil.'}</p>
+<input id="c" name="code" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus required>
+<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:#9aa0a6"><input type="checkbox" style="width:auto" onchange="document.getElementById('c').type=this.checked?'text':'password'">Afficher le code</label>
+<button>Entrer</button></form></body></html>`);
 }
 
 // Petit anti-acharnement : 10 essais ratés par adresse et par 15 minutes
@@ -406,7 +413,7 @@ const server = http.createServer(async (req, res) => {
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     if (url.pathname === '/acces' && req.method === 'POST') {
       const f = loginFails.get(ip);
-      if (f && f.n >= 10 && Date.now() - f.at < 15 * 60000) return loginPage(res, true);
+      if (f && f.n >= 10 && Date.now() - f.at < 15 * 60000) return loginPage(res, true, true);
       let body = '';
       for await (const chunk of req) { body += chunk; if (body.length > 2000) break; }
       const code = new URLSearchParams(body).get('code') || '';
