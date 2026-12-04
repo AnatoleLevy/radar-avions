@@ -153,6 +153,12 @@ Autres commandes possibles dans le dossier de l'application :
     de départ, déroutement, avion déjà au sol. Attention : l'avion ne transmet jamais la cause
     exacte, ces indices ne sont donc pas des certitudes. Un lien permet de chercher dans
     l'actualité, où la compagnie ou la presse publient souvent la cause plus tard.
+  - **Position approximative (cercle en pointillés)** : certains avions, surtout militaires
+    et gouvernementaux comme **Air Force One**, n'émettent pas leur position GPS. On reçoit
+    seulement leur code, leur indicatif et leur altitude. L'application les affiche quand même,
+    à une position **estimée** d'après les antennes qui les captent (erreur possible de plus de
+    100 km), avec une icône pâle entourée de pointillés. La fiche le signale clairement. Ces
+    avions sont repris de la liste militaire mondiale, mise à jour une fois par minute.
   - **Type d'avion incertain** : les bases de données donnent le type d'après le code de
     l'avion, mais ces codes sont parfois réutilisés. C'est le cas notamment des avions d'essai
     Airbus (immatriculations « F-W… »), dont le code passe d'un avion neuf à l'autre. Dans ce

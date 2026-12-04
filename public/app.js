@@ -367,6 +367,15 @@ function alertExplanationHtml(p) {
   </div>`;
 }
 
+function approxHtml(ac) {
+  const how = ac.approx === 'last'
+    ? `C'est sa dernière position GPS connue, vieille d'environ ${Math.max(1, Math.round((ac.approxAge || 0) / 60))} min : il a pu parcourir plus de 100 km depuis.`
+    : 'Elle est estimée d\'après les antennes qui captent l\'avion en ce moment : l\'erreur peut dépasser 100 km.';
+  return `<div class="fp-approx"><div class="fa-title">Position approximative</div>
+    <p>Cet avion n'émet pas sa position GPS (c'est fréquent pour les avions militaires et gouvernementaux). On reçoit seulement son code, son indicatif et son altitude. ${how}</p>
+    <p>Ni vitesse ni cap : impossible de suivre sa route avec précision. Le trait éventuel sur la carte montre seulement les moments où sa position GPS a été reçue.</p></div>`;
+}
+
 // Résumé d'une ligne (pour le message d'alerte)
 function alertOneLiner(ac) {
   const info = SQUAWK_INFO[ac.squawk];
@@ -522,7 +531,7 @@ function styleMarker(p) {
   if (p.zOffset !== z) { p.zOffset = z; p.marker.setZIndexOffset(z); }
   const color = markerColor(p);
   const rot = Math.round(headingOf(ac));
-  const cls = ['plane', isGround(ac) && 'ground', p.hex === selectedHex && 'selected', settings.colorMode !== 'uniform' && 'alt-mode', hasAlert(ac) && 'emergency', p.lost && 'lost'].filter(Boolean).join(' ');
+  const cls = ['plane', ac.approx && 'approx', isGround(ac) && 'ground', p.hex === selectedHex && 'selected', settings.colorMode !== 'uniform' && 'alt-mode', hasAlert(ac) && 'emergency', p.lost && 'lost'].filter(Boolean).join(' ');
   const key = `${color}|${rot}|${cls}`;
   if (key === p.styleKey) return;
   p.styleKey = key;
@@ -615,7 +624,25 @@ function handleError(err) {
 const SIMU = (() => { const c = new URLSearchParams(location.search).get('simu'); return ['7500', '7600', '7700'].includes(c) ? c : null; })();
 let simuHex = null;
 
+// Avions « silencieux » (souvent militaires ou gouvernementaux, comme Air Force One) :
+// ils n'émettent pas leur position GPS, seulement leur code et leur altitude.
+// adsb.fi fournit alors une position APPROXIMATIVE :
+//  - rr_lat/rr_lon : estimée d'après les antennes qui entendent l'avion en ce moment
+//    (précision grossière, de l'ordre de 100 km) ;
+//  - lastPosition : la dernière position GPS connue (si elle a moins de 10 minutes).
+function withApprox(ac) {
+  if (!ac || isNum(ac.lat) || !(ac.seen == null || ac.seen < 60)) return ac;
+  if (isNum(ac.rr_lat) && isNum(ac.rr_lon)) return { ...ac, lat: ac.rr_lat, lon: ac.rr_lon, seen_pos: 0, approx: 'rr' };
+  const lp = ac.lastPosition;
+  if (lp && isNum(lp.lat) && isNum(lp.lon) && isNum(lp.seen_pos) && lp.seen_pos < 600) {
+    return { ...ac, lat: lp.lat, lon: lp.lon, seen_pos: 0, approx: 'last', approxAge: lp.seen_pos };
+  }
+  return ac;
+}
+const approxSeen = new Map(); // hex -> heure où l'avion silencieux a été vu (liste militaire)
+
 function ingest(ac, fetchedAt) {
+  ac = withApprox(ac);
   if (!ac.hex || !isNum(ac.lat) || !isNum(ac.lon)) return null;
   if (isNum(ac.seen_pos) && ac.seen_pos > 60) return null; // position trop ancienne
   const hex = ac.hex.toLowerCase();
@@ -650,7 +677,8 @@ function ingest(ac, fetchedAt) {
   p.lost = false;
   p.lastSeenAt = Date.now();
   p.history.lastSeen = Date.now();
-  if (!p.posTime || posTime >= p.posTime) {
+  if (ac.approx) { p.lat = ac.lat; p.lon = ac.lon; p.posTime = posTime; }
+  else if (!p.posTime || posTime >= p.posTime) {
     p.lat = ac.lat; p.lon = ac.lon; p.posTime = posTime;
     const t = p.history.trail;
     const last = t[t.length - 1];
@@ -788,6 +816,12 @@ const NOTABLE_TYPES = {
   A388: [15, 'Airbus A380, le plus gros avion de ligne'],
   B748: [10, 'Boeing 747-8'],
 };
+// Avions présidentiels américains (immatriculations militaires connues)
+const PRESIDENTIAL = {
+  '82-8000': 'VC-25A, avion présidentiel américain (« Air Force One » quand le président est à bord)',
+  '92-9000': 'VC-25A, avion présidentiel américain (« Air Force One » quand le président est à bord)',
+  '25-33000': 'Boeing 747-8 présidentiel américain (« Air Force One » quand le président est à bord)',
+};
 const BIG_SHAPES = new Set(['narrow', 'wide', 'b777', 'a350', 'b747', 'jumbo4', 'quad4', 'tri', 'turboprop4']);
 
 function notability(ac) {
@@ -802,8 +836,17 @@ function notability(ac) {
     const info = SQUAWK_INFO[ac.squawk];
     reasons.push(`Urgence ${a.code} : ${(info ? info.title : a.label).toLowerCase()}`);
   }
+  const cs0 = callsignOf(ac);
+  const reg = String(ac.r || '').toUpperCase();
+  const special = cs0 === 'AF1' || cs0 === 'AF2' || Boolean(PRESIDENTIAL[reg]) || /E-4B/i.test(ac.desc || '');
+  if (cs0 === 'AF1' || cs0 === 'AF2') {
+    score += 98; reasons.push(cs0 === 'AF1' ? 'Air Force One : le président des États-Unis est à bord' : 'Air Force Two : le vice-président des États-Unis est à bord');
+  } else if (PRESIDENTIAL[reg]) { score += 70; reasons.push(PRESIDENTIAL[reg]); }
+  else if (/E-4B/i.test(ac.desc || '')) { score += 80; reasons.push('Boeing E-4B « Nightwatch », poste de commandement volant américain'); }
+  if (ac.approx) reasons.push('position approximative');
   const t = SHAPES.typeTrusted(ac) ? String(ac.t || '').toUpperCase() : ''; // type périmé : on l'ignore
-  if (mil && t === 'A332') { score += 55; reasons.push('Avion ravitailleur en vol A330 MRTT'); }
+  if (special) { /* déjà décrit plus haut */ }
+  else if (mil && t === 'A332') { score += 55; reasons.push('Avion ravitailleur en vol A330 MRTT'); }
   else if (NOTABLE_TYPES[t]) { score += NOTABLE_TYPES[t][0]; reasons.push(NOTABLE_TYPES[t][1]); }
   else if (shape === 'fighter') { score += 40; reasons.push('Avion de chasse ou d\'entraînement militaire'); }
   else if (mil) { score += 15; reasons.push('Avion militaire'); }
@@ -828,7 +871,9 @@ function whereFrom(ac) {
 
 function featuredFlights() {
   const byHex = new Map();
-  const add = (ac, fetchedAt) => {
+  const add = (acIn, fetchedAt) => {
+    let ac = acIn;
+    ac = withApprox(ac);
     if (!ac || !ac.hex || !isNum(ac.lat) || !isNum(ac.lon)) return;
     if (isNum(ac.seen_pos) && ac.seen_pos > 60) return;
     if (SHAPES.shapeOf(ac) === 'vehicle') return;
@@ -902,7 +947,19 @@ async function pollMilitary(once) {
     try {
       const res = await fetch(`${API}/api/military`, { cache: 'no-store' });
       const d = await res.json();
-      if (d && Array.isArray(d.aircraft)) { militaryList = d.aircraft; militaryAt = d.fetchedAt || Date.now(); renderFeatured(); }
+      if (d && Array.isArray(d.aircraft)) {
+        militaryList = d.aircraft; militaryAt = d.fetchedAt || Date.now(); renderFeatured();
+        if (!replay.active) {
+          const view = map.getBounds().pad(0.3);
+          for (const raw of d.aircraft) {
+            const ac = withApprox(raw);
+            if (!ac.approx || !view.contains([ac.lat, ac.lon])) continue;
+            const p = ingest(ac, militaryAt);
+            if (p) approxSeen.set(p.hex, Date.now());
+          }
+          applyFilters();
+        }
+      }
     } catch { /* on réessaiera */ }
   }
   if (!once) setTimeout(() => pollMilitary(), FEATURED_POLL_MS);
@@ -931,6 +988,8 @@ function applyData(data, tooWide) {
     if (seen.has(hex)) continue;
     // Avion en urgence hors de la zone : la surveillance mondiale le garde affiché
     if (isWatchedAlert(hex)) continue;
+    // Avion silencieux ajouté depuis la liste militaire (absent de la recherche par zone)
+    if (approxSeen.has(hex) && Date.now() - approxSeen.get(hex) < FEATURED_POLL_MS * 2.5 && p.ac.approx) continue;
     if (hex === selectedHex && Date.now() - p.lastSeenAt < 120000) {
       // L'avion choisi est sorti de la zone : on le demande directement
       p.lost = true;
@@ -1026,7 +1085,9 @@ function frame(ts) {
   const sel = selectedHex && planes.get(selectedHex);
   if (sel && liveTrailLine) {
     const t = sel.history.trail;
-    if (t.length) liveTrailLine.setLatLngs([[t[t.length - 1][0], t[t.length - 1][1]], [sel.dispLat, sel.dispLon]]);
+    // Position approximative : on ne relie pas le dernier point GPS à une position estimée
+    if (sel.ac.approx) liveTrailLine.setLatLngs([]);
+    else if (t.length) liveTrailLine.setLatLngs([[t[t.length - 1][0], t[t.length - 1][1]], [sel.dispLat, sel.dispLon]]);
   }
   // Suivi : recentrage doux une fois par seconde
   if (sel && following && ts - followPanAt > 1000) {
@@ -1704,6 +1765,7 @@ function renderLive() {
   const vr = isNum(ac.baro_rate) ? ac.baro_rate : ac.geom_rate;
   const vrCls = !isNum(vr) ? '' : vr > 250 ? 'up' : vr < -250 ? 'down' : '';
   let html = '';
+  if (ac.approx) html += approxHtml(ac);
   if (hasAlert(ac)) html += alertExplanationHtml(p);
   if (p.lost) html += `<div class="fp-lost">Plus de données depuis ${Math.round((Date.now() - p.lastSeenAt) / 1000)} s : avion hors de la zone ou signal perdu. Dernière position connue.</div>`;
   html += routeHtml(p);
