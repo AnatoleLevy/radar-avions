@@ -52,6 +52,8 @@ const settings = {
 // ---------------------------------------------------------------------
 const map = L.map('map', {
   worldCopyJump: true, zoomControl: false,
+  // Zoom plus progressif à la molette et au pincement (demi-niveaux)
+  zoomSnap: 0.5, wheelPxPerZoomLevel: 90, wheelDebounceTime: 25,
   // On ne sort pas du monde en haut et en bas (pôles) ; de gauche à droite, la carte fait le tour.
   maxBounds: [[-85.05, -540], [85.05, 540]], maxBoundsViscosity: 1,
 }).setView(
@@ -62,7 +64,7 @@ const map = L.map('map', {
 // hauteur de l'écran (pas de bandes vides au-dessus et en dessous).
 function updateMinZoom() {
   const h = map.getSize().y || window.innerHeight;
-  const z = Math.max(1, Math.ceil(Math.log2(h / 256)));
+  const z = Math.max(1, Math.ceil(Math.log2(h / 256) * 2) / 2); // demi-niveaux, comme le zoom
   map.setMinZoom(z);
   if (map.getZoom() < z) map.setZoom(z);
 }
@@ -144,6 +146,8 @@ function showBasemap(def) {
     const t = L.tileLayer(l.url, {
       subdomains: l.subdomains || 'abc', maxZoom: 19, maxNativeZoom: l.maxNativeZoom || 19,
       attribution: i === 0 ? def.attribution : '',
+      keepBuffer: 4,            // garde plus de tuiles autour de l'écran : moins de vide en glissant
+      updateWhenZooming: false, // ne charge les tuiles qu'à la fin du zoom (zoom plus fluide)
     });
     t.on('tileload', () => { baseLoads++; });
     t.on('tileerror', onBasemapError);
@@ -1105,12 +1109,16 @@ function targetPos(p, now) {
   return [p.lat + (distNm * Math.cos(rad)) / 60, p.lon + (distNm * Math.sin(rad)) / (60 * Math.cos((p.lat * Math.PI) / 180))];
 }
 
+let mapZooming = false;
+map.on('zoomstart', () => { mapZooming = true; });
+map.on('zoomend', () => { mapZooming = false; });
 let lastFrame = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
   if (ts - lastFrame < 50) return; // ~20 images par seconde
   const dt = lastFrame ? Math.min(500, ts - lastFrame) : 50;
   lastFrame = ts;
+  if (mapZooming) return; // pendant l'animation de zoom, on laisse la carte travailler seule
   if (replay.active) { replayFrame(dt, ts); return; } // pendant le replay, seule la lecture du passé est animée
   const now = Date.now();
   const k = 1 - Math.exp(-dt / 400);
@@ -1438,6 +1446,7 @@ function applySettings() {
   // Apparence : interface et carte basculent ensemble
   const theme = effectiveTheme();
   document.documentElement.dataset.theme = theme;
+  restyleAirports();
   if (baseId !== settings.basemap) setBasemap(settings.basemap);
   applyMapLook();
   renderBasemapChoices();
@@ -2734,44 +2743,75 @@ els.panelLive.addEventListener('click', (e) => {
   if (!map.getBounds().contains(ll)) map.setView(centerAbovePanel(ll, Math.max(map.getZoom(), 9)), Math.max(map.getZoom(), 9));
 });
 
-// Sur écran tactile (iPad), les points d'aéroport sont un peu plus gros pour le doigt
+// Les 1 174 points sont dessinés d'un seul bloc (« canvas ») au lieu de 1 174 éléments
+// séparés : le zoom et le déplacement de la carte restent fluides, même sur iPad.
+// Sur écran tactile, la zone qu'on peut toucher autour de chaque point est plus large.
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-const AP_R = TOUCH ? 5.5 : 3.5;
+const AP_R = TOUCH ? 4.5 : 3.5;
+const apRenderer = L.canvas({ pane: 'airports', padding: 0.2, tolerance: TOUCH ? 10 : 3 });
+const apStyle = () => (document.documentElement.dataset.theme === 'light'
+  ? { color: '#ffffff', fillColor: '#14213d' } : { color: '#1b1f24', fillColor: '#ffffff' });
+function restyleAirports() {
+  if (typeof airportLayer === 'undefined') return;
+  const st = apStyle();
+  airportLayer.eachLayer((d) => d.setStyle(st));
+}
+let airportList = [];
+// Une seule bulle partagée pour le nom complet au survol
+const apHoverTip = L.tooltip({ direction: 'right', offset: [6, 0], className: 'ap-label hover', pane: 'airports' });
 
 async function loadAirports() {
   try {
     const res = await fetch('airports.json');
     const d = await res.json();
-    for (const a of d.airports || []) {
+    airportList = d.airports || [];
+    const st = apStyle();
+    for (const a of airportList) {
       const [icao, iata, name, , , lat, lon] = a;
-      const dot = L.circleMarker([lat, lon], { pane: 'airports', radius: AP_R, weight: 1.5, className: 'ap-dot', bubblingMouseEvents: false });
-      // Code de l'aéroport (affiché seulement quand on zoome assez, voir le style .ap-label)
-      dot.bindTooltip(iata || icao, { permanent: true, direction: 'right', offset: [5, 0], className: 'ap-label', pane: 'airports' });
-      // Au survol : le point grossit et l'étiquette montre le nom complet
+      const dot = L.circleMarker([lat, lon], { renderer: apRenderer, radius: AP_R, weight: 1.5, fillOpacity: 1, ...st, bubblingMouseEvents: false });
       dot.on('mouseover', () => {
-        dot.setStyle({ radius: AP_R + 1.5 });
-        dot.setTooltipContent(`${esc(iata || icao)} · ${esc(name)}`);
-        const el = dot.getTooltip().getElement(); if (el) el.classList.add('hover');
+        dot.setRadius(AP_R + 1.5);
+        apHoverTip.setLatLng([lat, lon]).setContent(`${esc(iata || icao)} · ${esc(name)}`);
+        map.openTooltip(apHoverTip);
       });
-      dot.on('mouseout', () => {
-        dot.setStyle({ radius: AP_R });
-        dot.setTooltipContent(esc(iata || icao));
-        const el = dot.getTooltip().getElement(); if (el) el.classList.remove('hover');
-      });
-      dot.on('click', () => openAirport(a)); // fiche complète dans le panneau de gauche
+      dot.on('mouseout', () => { dot.setRadius(AP_R); map.closeTooltip(apHoverTip); });
+      dot.on('click', () => { map.closeTooltip(apHoverTip); openAirport(a); }); // fiche complète dans le panneau de gauche
       airportLayer.addLayer(dot);
     }
     applyAirports();
   } catch { /* liste indisponible : la carte fonctionne sans */ }
 }
 
+// Codes des aéroports (CDG, ORY…) : seulement à partir du zoom 7, et seulement
+// pour les aéroports visibles à l'écran (recalculé quand la carte s'arrête)
+const apLabelLayer = L.layerGroup();
+const apLabelCache = new Map(); // code OACI -> marqueur d'étiquette
+function updateAirportLabels() {
+  if (!settings.airports || map.getZoom() < 7 || !airportList.length) { apLabelLayer.clearLayers(); return; }
+  const view = map.getBounds().pad(0.2);
+  const keep = new Set();
+  for (const a of airportList) {
+    if (!view.contains([a[5], a[6]])) continue;
+    keep.add(a[0]);
+    let m = apLabelCache.get(a[0]);
+    if (!m) {
+      m = L.marker([a[5], a[6]], { pane: 'airports', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'ap-code', html: esc(a[1] || a[0]), iconSize: null, iconAnchor: [-7, 7] }) });
+      apLabelCache.set(a[0], m);
+    }
+    if (!apLabelLayer.hasLayer(m)) apLabelLayer.addLayer(m);
+  }
+  for (const [code, m] of apLabelCache) if (!keep.has(code) && apLabelLayer.hasLayer(m)) apLabelLayer.removeLayer(m);
+}
+
 function applyAirports() {
-  if (settings.airports) airportLayer.addTo(map); else map.removeLayer(airportLayer);
-  els.map.classList.toggle('ap-labels', map.getZoom() >= 7);
+  if (settings.airports) { airportLayer.addTo(map); apLabelLayer.addTo(map); }
+  else { map.removeLayer(airportLayer); map.removeLayer(apLabelLayer); }
+  updateAirportLabels();
   const box = document.getElementById('f-airports');
   if (box) box.checked = settings.airports;
 }
-map.on('zoomend', () => els.map.classList.toggle('ap-labels', map.getZoom() >= 7));
+map.on('moveend', updateAirportLabels);
 document.getElementById('f-airports').addEventListener('change', (e) => {
   settings.airports = e.target.checked;
   localStorage.setItem('radar-airports', e.target.checked ? '1' : '0');

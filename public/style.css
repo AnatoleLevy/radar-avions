@@ -684,3 +684,10 @@ body { -webkit-tap-highlight-color: transparent; }
 .ap-pert li small { color: var(--muted); }
 .ap-ok { font-size: 13px; color: #6fe0a0; }
 .ap-pert .ap-src { margin-top: 10px; }
+
+/* Codes des aéroports (étiquettes créées seulement pour les aéroports visibles) */
+.leaflet-marker-icon.ap-code {
+  width: auto !important; height: auto !important; background: none; border: 0; white-space: nowrap; pointer-events: none;
+  font: 600 12px var(--mono); color: #ffffff; letter-spacing: .03em; text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
+:root[data-theme="light"] .leaflet-marker-icon.ap-code { color: #14213d; text-shadow: 0 0 3px #fff, 0 0 2px #fff; }
