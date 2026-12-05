@@ -99,9 +99,15 @@ Autres commandes possibles dans le dossier de l'application :
   points. Si tu déplaces la carte pendant le replay, l'historique de la nouvelle zone est chargé.
 - **À la une** (bouton étoile en haut) : une liste des 12 vols les plus remarquables du moment, avec
   la raison à côté : urgences, bombardiers, avions espions, avions radar, ravitailleurs, géants rares
-  (Antonov 124, Beluga, Dreamlifter…), gros avions à très basse altitude… Elle couvre les urgences et
-  les avions militaires **du monde entier** (une demande par minute), plus les avions rares de la zone
-  affichée. Clique sur un vol pour que la carte vole jusqu'à lui. Ce classement est **calculé par
+  (Antonov 124, Beluga, Dreamlifter…), avions présidentiels, gros avions à très basse altitude…
+  Elle couvre les urgences et les avions militaires **du monde entier** (une demande par minute),
+  les **avions civils rares du monde entier** (A380, 747-8 et 747-400, BelugaXL, Dreamlifter,
+  An-124, 777X en essais, C919 hors de Chine, DC-3), et les avions rares de la zone affichée.
+  La liste garde **6 places pour les civils et 6 pour les militaires**. Les avions civils rares
+  viennent d'adsb.lol, qui limite à 500 demandes par jour : ils ne sont demandés que lorsque
+  « À la une » est ouvert, au plus une fois toutes les 20 minutes (250 demandes par jour au
+  maximum). Leurs positions dans la liste peuvent donc avoir jusqu'à 20 minutes de retard ;
+  la carte se met à jour dès qu'on clique dessus. Clique sur un vol pour que la carte vole jusqu'à lui. Ce classement est **calculé par
   l'application** à partir des données ouvertes : ce n'est pas le nombre de personnes qui suivent le
   vol (cette donnée appartient à d'autres sites et n'est pas reprise). Les règles et les points sont
   dans `public/app.js` (`NOTABLE_TYPES`).

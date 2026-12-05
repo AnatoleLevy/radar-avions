@@ -326,6 +326,47 @@ async function getMilitary() {
   return milPending;
 }
 
+// ---------------------------------------------------------------------
+// Avions civils rares du monde entier (pour « À la une »)
+// adsb.lol est la seule source gratuite qui permet de chercher un TYPE d'avion
+// partout dans le monde (/v2/type/A388). Elle autorise 500 requêtes par jour :
+// on ne demande donc ces types que si quelqu'un ouvre « À la une », au plus
+// une fois toutes les 20 minutes, et jamais plus de 250 requêtes par jour.
+// ---------------------------------------------------------------------
+const NOTABLE_CIVIL_TYPES = ['A388', 'B748', 'B744', 'A337', 'A3ST', 'BLCF', 'A124', 'B779', 'C919', 'DC3'];
+const NOTABLE_TTL_MS = 20 * 60000;
+const NOTABLE_DAILY_MAX = 250;
+let notableCache = { at: 0, aircraft: [], errors: [] };
+let notablePending = null;
+const notableBudget = { day: '', used: 0, remaining: null };
+
+function refreshNotable() {
+  if (notablePending) return notablePending;
+  notablePending = (async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    if (notableBudget.day !== today) { notableBudget.day = today; notableBudget.used = 0; }
+    const aircraft = [];
+    const errors = [];
+    for (const type of NOTABLE_CIVIL_TYPES) {
+      // On garde une bonne marge pour le secours d'adsb.lol (zone affichée, urgences)
+      if (notableBudget.used >= NOTABLE_DAILY_MAX || (notableBudget.remaining !== null && notableBudget.remaining < 150)) {
+        errors.push('quota du jour atteint'); break;
+      }
+      notableBudget.used++;
+      try {
+        const res = await throttled(() => politeFetch(`https://api.adsb.lol/v2/type/${type}`));
+        const rem = Number(String(res.headers.get('x-ratelimit-remaining') || '').split(',')[0]);
+        if (Number.isFinite(rem)) notableBudget.remaining = rem;
+        if (!res.ok) { errors.push(`${type} : HTTP ${res.status}`); continue; }
+        const d = await res.json();
+        for (const ac of d.ac || d.aircraft || []) aircraft.push(ac);
+      } catch (e) { errors.push(`${type} : ${e.name === 'AbortError' ? 'délai dépassé' : e.message}`); }
+    }
+    notableCache = { at: Date.now(), aircraft, errors, source: 'adsb.lol' };
+  })().finally(() => { notablePending = null; });
+  return notablePending;
+}
+
 // Un seul avion, par son code hex (pour continuer à suivre un avion sorti de l'écran)
 function getOneAircraft(hex) {
   const key = `hex:${hex}`;
@@ -485,6 +526,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Avions militaires du monde entier : /api/military
+  if (url.pathname === '/api/notable') {
+    const stale = Date.now() - notableCache.at > NOTABLE_TTL_MS;
+    if (stale) refreshNotable(); // en arrière-plan : la réponse part tout de suite
+    return sendJson(res, 200, { ok: true, source: 'adsb.lol', fetchedAt: notableCache.at || null,
+      refreshing: Boolean(notablePending), aircraft: notableCache.aircraft, errors: notableCache.errors });
+  }
+
   if (url.pathname === '/api/military') {
     const result = await getMilitary();
     return sendJson(res, result.ok ? 200 : 502, result);

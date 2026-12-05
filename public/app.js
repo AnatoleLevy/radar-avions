@@ -813,8 +813,13 @@ const NOTABLE_TYPES = {
   A400: [35, 'Avion de transport militaire A400M'],
   C30J: [25, 'Avion de transport C-130 Hercules'],
   C130: [25, 'Avion de transport C-130 Hercules'],
-  A388: [15, 'Airbus A380, le plus gros avion de ligne'],
-  B748: [10, 'Boeing 747-8'],
+  // Avions civils remarquables (ceux qui attirent le plus de curieux)
+  B779: [65, 'Boeing 777-9 (777X) en vols d\'essai, pas encore en service'],
+  DC3: [55, 'Douglas DC-3, avion de légende des années 1930'],
+  C919: [45, 'COMAC C919, le nouvel avion de ligne chinois, rare en dehors de la Chine'],
+  A388: [30, 'Airbus A380, le plus gros avion de ligne du monde'],
+  B748: [28, 'Boeing 747-8, le plus long avion de ligne'],
+  B744: [25, 'Boeing 747-400, la « reine du ciel », de plus en plus rare'],
 };
 // Avions présidentiels américains (immatriculations militaires connues)
 const PRESIDENTIAL = {
@@ -843,10 +848,10 @@ function notability(ac) {
     score += 98; reasons.push(cs0 === 'AF1' ? 'Air Force One : le président des États-Unis est à bord' : 'Air Force Two : le vice-président des États-Unis est à bord');
   } else if (PRESIDENTIAL[reg]) { score += 70; reasons.push(PRESIDENTIAL[reg]); }
   else if (/E-4B/i.test(ac.desc || '')) { score += 80; reasons.push('Boeing E-4B « Nightwatch », poste de commandement volant américain'); }
-  if (ac.approx) reasons.push('position approximative');
   const t = SHAPES.typeTrusted(ac) ? String(ac.t || '').toUpperCase() : ''; // type périmé : on l'ignore
   if (special) { /* déjà décrit plus haut */ }
   else if (mil && t === 'A332') { score += 55; reasons.push('Avion ravitailleur en vol A330 MRTT'); }
+  else if (t === 'C919' && ac.lat > 18 && ac.lat < 54 && ac.lon > 73 && ac.lon < 135) { /* courant en Chine : pas remarquable */ }
   else if (NOTABLE_TYPES[t]) { score += NOTABLE_TYPES[t][0]; reasons.push(NOTABLE_TYPES[t][1]); }
   else if (shape === 'fighter') { score += 40; reasons.push('Avion de chasse ou d\'entraînement militaire'); }
   else if (mil) { score += 15; reasons.push('Avion militaire'); }
@@ -856,6 +861,7 @@ function notability(ac) {
   }
   if (!ground && mil && isNum(ac.gs) && ac.gs > 550) { score += 10; reasons.push('très rapide'); }
   if (ground) score -= 30; // un avion posé au sol intéresse moins
+  if (ac.approx) reasons.push('position approximative');
   return { score, reasons };
 }
 
@@ -883,15 +889,27 @@ function featuredFlights() {
     byHex.set(hex, { hex, ac, fetchedAt, ...n });
   };
   for (const ac of militaryList) add(ac, militaryAt);
+  // Positions des avions civils rares : âge réel = celui de la liste (jusqu'à 20 min)
+  for (const ac of notableList) if (Date.now() - notableAt < 25 * 60000) add(ac, notableAt);
   for (const p of planes.values()) add(p.ac, p.posTime || Date.now()); // données les plus récentes en dernier
   // Liste variée : au plus 2 avions du même type (sauf les urgences, toujours gardées)
+  // et un mélange : 6 places pour les avions civils, 6 pour les militaires
+  // (si un groupe en a moins, l'autre complète). Les urgences passent toujours.
   const perType = {};
-  return [...byHex.values()].sort((a, b) => b.score - a.score).filter((f) => {
+  const varied = [...byHex.values()].sort((a, b) => b.score - a.score).filter((f) => {
     if (hasAlert(f.ac)) return true;
     const t = f.ac.t || '?';
     perType[t] = (perType[t] || 0) + 1;
     return perType[t] <= 2;
-  }).slice(0, 12);
+  });
+  const alerts = varied.filter((f) => hasAlert(f.ac));
+  const rest = varied.filter((f) => !hasAlert(f.ac));
+  const mil = rest.filter((f) => categoryOf(f.ac) === 'military');
+  const civ = rest.filter((f) => categoryOf(f.ac) !== 'military');
+  const room = Math.max(0, 12 - alerts.length);
+  const nCiv = Math.min(civ.length, Math.max(Math.ceil(room / 2), room - mil.length));
+  const picked = civ.slice(0, nCiv).concat(mil.slice(0, room - nCiv));
+  return alerts.concat(picked.sort((a, b) => b.score - a.score)).slice(0, 12);
 }
 
 const featuredBtn = document.getElementById('btn-featured');
@@ -915,7 +933,7 @@ function renderFeatured() {
     </button>`;
   }).join('') : '<div class="feat-empty">Aucun vol remarquable repéré pour le moment.</div>';
   featuredBox.innerHTML = `<h4>À la une</h4>${list}
-    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences et avions militaires du monde entier, avions rares de la zone affichée. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
+    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, avions militaires et avions civils rares (A380, 747, Beluga, 777X…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
 }
 
 function toggleFeatured(open) {
@@ -923,7 +941,7 @@ function toggleFeatured(open) {
   const willOpen = open ?? featuredBox.hidden;
   featuredBox.hidden = !willOpen;
   featuredBtn.setAttribute('aria-expanded', String(willOpen));
-  if (willOpen) { toggleSettings(false); renderFeatured(); pollMilitary(true); }
+  if (willOpen) { toggleSettings(false); renderFeatured(); pollMilitary(true); pollNotable(); }
 }
 
 // Aller à un vol de la liste : on l'ajoute à la carte s'il est loin, puis on « vole » jusqu'à lui
@@ -940,6 +958,22 @@ function goToFeatured(hex) {
   const zoom = far ? Math.max(7, Math.min(map.getZoom(), 9)) : map.getZoom();
   const target = centerAbovePanel(ll, zoom);
   if (far) map.flyTo(target, zoom, { duration: 1.5 }); else map.panTo(target);
+}
+
+// Avions civils rares du monde entier (A380, 747, Beluga, 777X…), demandés seulement
+// quand « À la une » est ouvert (la source limite le nombre de demandes par jour)
+let notableList = [];
+let notableAt = 0;
+let notableTimer = null;
+async function pollNotable() {
+  clearTimeout(notableTimer);
+  if (!featuredBox || featuredBox.hidden) return;
+  try {
+    const res = await fetch(`${API}/api/notable`, { cache: 'no-store' });
+    const d = await res.json();
+    if (d && Array.isArray(d.aircraft)) { notableList = d.aircraft; notableAt = d.fetchedAt || Date.now(); renderFeatured(); }
+    notableTimer = setTimeout(pollNotable, d && d.refreshing ? 8000 : 120000);
+  } catch { notableTimer = setTimeout(pollNotable, 30000); }
 }
 
 async function pollMilitary(once) {
