@@ -2295,12 +2295,15 @@ function openAirport(a) {
   renderAirportLive();
   loadMetar(a);
   loadWiki(a);
+  loadFaa();
+  pollAirportTraffic();
   // Sur téléphone, la fiche couvre le bas de l'écran : on remonte l'aéroport
   if (window.innerWidth <= 760) map.panTo(centerAbovePanel(L.latLng(a[5], a[6]), map.getZoom()));
 }
 
 function closeAirport() {
   selectedAirport = null;
+  clearTimeout(apTraffic.timer);
   els.panel.hidden = true;
   document.body.classList.remove('panel-open');
 }
@@ -2344,6 +2347,7 @@ async function loadMetar(a) {
   if (selectedAirport && selectedAirport[0] === icao) {
     const box = document.getElementById('ap-metar');
     if (box) box.innerHTML = metarHtml(a);
+    renderAirportLive(); // les perturbations dépendent de la météo
   }
 }
 
@@ -2436,22 +2440,225 @@ function wikiHtml(a) {
 }
 
 // --- Activité en direct, pistes, fréquences ---
+// ---------------------------------------------------------------------
+// Trafic autour de l'aéroport choisi : demandé à part (rayon de 40 milles, environ
+// 75 km), toutes les 15 secondes, même si l'aéroport n'est pas dans la zone affichée.
+// ---------------------------------------------------------------------
+const AP_POLL_MS = 15000;
+const apTraffic = { icao: null, list: [], at: 0, hist: new Map(), timer: null, error: false, loading: false };
+
+async function pollAirportTraffic() {
+  clearTimeout(apTraffic.timer);
+  const a = selectedAirport;
+  if (!a) return;
+  if (apTraffic.icao !== a[0]) { apTraffic.icao = a[0]; apTraffic.list = []; apTraffic.hist.clear(); apTraffic.at = 0; apTraffic.loading = true; }
+  if (!document.hidden) {
+    try {
+      const res = await fetch(`${API}/api/aircraft?lat=${a[5].toFixed(3)}&lon=${a[6].toFixed(3)}&dist=40`, { cache: 'no-store' });
+      const d = await res.json();
+      if (selectedAirport !== a) return;
+      apTraffic.loading = false;
+      apTraffic.error = !(d.ok && Array.isArray(d.aircraft));
+      if (!apTraffic.error) {
+        apTraffic.list = d.aircraft.filter((ac) => ac.hex && isNum(ac.lat) && isNum(ac.lon) && !(isNum(ac.seen_pos) && ac.seen_pos > 60));
+        apTraffic.at = d.fetchedAt || Date.now();
+        // Historique des caps (15 dernières minutes) pour repérer les circuits d'attente
+        const now = Date.now() / 1000;
+        for (const ac of apTraffic.list) {
+          if (!isNum(ac.track)) continue;
+          const hx = ac.hex.toLowerCase();
+          const h = apTraffic.hist.get(hx) || [];
+          h.push([now, ac.track]);
+          while (h.length && now - h[0][0] > 900) h.shift();
+          apTraffic.hist.set(hx, h);
+        }
+        lookupApRoutes(a);
+      }
+      renderAirportLive();
+    } catch {
+      apTraffic.loading = false; apTraffic.error = true;
+      if (selectedAirport === a) renderAirportLive();
+    }
+  }
+  if (selectedAirport === a) apTraffic.timer = setTimeout(pollAirportTraffic, AP_POLL_MS);
+}
+
+// Routes des vols proches (provenance / destination), au plus 8 nouvelles à la fois,
+// une demande toutes les 1,2 s pour rester poli avec le service gratuit adsbdb
+let apRoutesBusy = false;
+async function lookupApRoutes(a) {
+  if (apRoutesBusy) return;
+  apRoutesBusy = true;
+  try {
+    const todo = apTraffic.list
+      .filter((ac) => { const cs = callsignOf(ac); return cs && /^[A-Z]{3}\d/.test(cs) && !routeCache.has(cs); })
+      .sort((x, y) => kmBetween([a[5], a[6]], [x.lat, x.lon]) - kmBetween([a[5], a[6]], [y.lat, y.lon]))
+      .slice(0, 8);
+    for (const ac of todo) {
+      if (selectedAirport !== a) break;
+      const cs = callsignOf(ac);
+      try {
+        const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`);
+        const data = await res.json().catch(() => ({}));
+        const fr = data && data.response && data.response.flightroute;
+        if (fr && fr.origin && fr.destination) routeCache.set(cs, fr);
+        else if (res.ok || res.status === 404) routeCache.set(cs, { error: 'Route inconnue pour cet indicatif.' });
+      } catch { /* on réessaiera au prochain tour */ }
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+    if (selectedAirport === a && todo.length) renderAirportLive();
+  } finally { apRoutesBusy = false; }
+}
+
+// Circuit d'attente : l'avion a tourné de plus d'un tour complet en 10 minutes
+function isHolding(hex, ac) {
+  const h = apTraffic.hist.get(hex);
+  if (!h || h.length < 6 || isGround(ac)) return false;
+  const now = Date.now() / 1000;
+  let turn = 0;
+  for (let i = 1; i < h.length; i++) {
+    if (now - h[i - 1][0] > 600) continue;
+    turn += angleDiff(h[i][1], h[i - 1][1]);
+  }
+  const alt = altFt(ac);
+  return turn > 330 && isNum(alt) && alt > 2500;
+}
+
 function airportActivity(a) {
-  const lat = a[5], lon = a[6];
-  const out = { ground: [], arr: [], dep: [], near: [] };
-  for (const p of planes.values()) {
-    const d = kmBetween([lat, lon], [p.dispLat, p.dispLon]);
-    if (d > 40) continue;
-    const ac = p.ac;
-    if (isGround(ac)) { if (d < 5) out.ground.push({ p, d }); continue; }
+  const [icao, , , , , lat, lon, elev] = a;
+  const out = { ground: [], arr: [], dep: [], near: [], hold: [], alerts: [] };
+  // Toutes les sources : trafic de l'aéroport + avions déjà sur la carte
+  const all = new Map();
+  if (apTraffic.icao === icao) for (const ac of apTraffic.list) all.set(ac.hex.toLowerCase(), ac);
+  for (const p of planes.values()) if (!all.has(p.hex) && !p.ac.approx) all.set(p.hex, { ...p.ac, lat: p.lat, lon: p.lon });
+  for (const [hex, ac] of all) {
+    const d = kmBetween([lat, lon], [ac.lat, ac.lon]);
+    if (d > 110) continue;
+    if (hasAlert(ac)) out.alerts.push({ ac, hex, d });
+    if (d > 75) continue;
+    const r = routeCache.get(callsignOf(ac));
+    const route = r && !r.error ? r : null;
+    const toHere = Boolean(route && route.destination && route.destination.icao_code === icao);
+    const fromHere = Boolean(route && route.origin && route.origin.icao_code === icao);
     const alt = altFt(ac);
     const vr = isNum(ac.baro_rate) ? ac.baro_rate : ac.geom_rate;
-    if (isNum(alt) && alt < 10000 && isNum(vr) && vr < -300) out.arr.push({ p, d });
-    else if (isNum(alt) && alt < 10000 && isNum(vr) && vr > 300) out.dep.push({ p, d });
-    else if (d < 30) out.near.push({ p, d });
+    const e = { ac, hex, d, route, toHere, fromHere };
+    const lowAndSlow = isNum(alt) && isNum(elev) && alt < elev + 250 && isNum(ac.gs) && ac.gs < 50;
+    if (isGround(ac) || lowAndSlow) { if (d < 6) { e.taxi = isNum(ac.gs) && ac.gs > 5; out.ground.push(e); } continue; }
+    if (isHolding(hex, ac)) out.hold.push(e);
+    const descending = isNum(vr) && vr < -300;
+    const climbing = isNum(vr) && vr > 300;
+    const low = isNum(alt) && alt < 12000;
+    if (toHere && !(climbing && d < 30)) out.arr.push(e);
+    else if (fromHere && !(descending && d < 30)) out.dep.push(e);
+    else if (!route && low && d < 60 && descending) out.arr.push(e);
+    else if (!route && low && d < 60 && climbing) out.dep.push(e);
+    else if (d < 30) out.near.push(e);
   }
   for (const k in out) out[k].sort((x, y) => x.d - y.d);
   return out;
+}
+
+// ---------- Perturbations ----------
+let faaData = null;
+let faaAt = 0;
+async function loadFaa() {
+  if (Date.now() - faaAt < 4 * 60000) return;
+  faaAt = Date.now();
+  try {
+    const res = await fetch(`${API}/api/faa`, { cache: 'no-store' });
+    faaData = await res.json();
+  } catch { faaData = { ok: false, items: [] }; }
+  if (selectedAirport) renderAirportLive();
+}
+const FAA_CAUSES = { WX: 'météo', VOL: 'trafic très chargé', EQ: 'panne d\'équipement', RWY: 'piste fermée ou en travaux', TM: 'régulation du trafic', STAFF: 'manque de personnel', OTHER: 'autre raison' };
+const FAA_WORDS = [[/thunderstorms?/gi, 'orages'], [/low ceilings?/gi, 'nuages bas'], [/low visibility/gi, 'faible visibilité'], [/wind/gi, 'vent'],
+  [/snow(\/ice)?/gi, 'neige'], [/ice/gi, 'glace'], [/fog/gi, 'brouillard'], [/rain/gi, 'pluie'], [/volume/gi, 'trafic'], [/runway/gi, 'piste'],
+  [/construction/gi, 'travaux'], [/equipment/gi, 'équipement'], [/staffing/gi, 'personnel']];
+function faaReason(r) {
+  if (!r) return '';
+  const m = /^([A-Z]+):\s*(.*)$/.exec(r.trim());
+  let txt = m ? m[2] : r;
+  for (const [re, fr] of FAA_WORDS) txt = txt.replace(re, fr);
+  const cause = m ? FAA_CAUSES[m[1]] || m[1] : '';
+  return m ? `${cause}${txt && !cause.toLowerCase().includes(txt.toLowerCase()) ? ` (${txt})` : ''}` : txt;
+}
+const faaDur = (t) => String(t || '').replace(/(\d+)\s*hours?/i, '$1 h').replace(/\s*and\s*/i, ' ').replace(/(\d+)\s*minutes?/i, '$1 min').trim();
+
+// Liste des perturbations : [gravité (2 = forte, 1 = moyenne, 0 = info), texte]
+function airportDisruptions(a, act) {
+  const list = [];
+  // 1. Annonces officielles de la FAA (aéroports des États-Unis seulement)
+  if (a[4] === 'US' && faaData && faaData.ok) {
+    const code = (a[1] || a[0].replace(/^K/, '')).toUpperCase();
+    for (const it of faaData.items.filter((x) => x.arpt === code)) {
+      const why = faaReason(it.reason);
+      if (/ground stop/i.test(it.name)) list.push([2, `<b>Arrêt des décollages vers cet aéroport</b> (« ground stop ») : ${esc(why)}${it.endTime ? `, jusqu'à ${esc(it.endTime)} environ` : ''}.`]);
+      else if (/ground delay/i.test(it.name)) list.push([2, `<b>Retards imposés au départ des vols vers cet aéroport</b> : ${esc(why)}. Retard moyen ${esc(faaDur(it.avg))}${it.max ? `, jusqu'à ${esc(faaDur(it.max))}` : ''}.`]);
+      else if (/arrival\/departure/i.test(it.name)) {
+        for (const dd of it.dirs) {
+          const kind = /arr/i.test(dd.type) ? 'à l\'arrivée' : 'au départ';
+          const trend = /increas/i.test(dd.trend || '') ? ', en hausse' : /decreas/i.test(dd.trend || '') ? ', en baisse' : '';
+          list.push([1, `<b>Retards ${kind}</b> : ${esc(faaDur(dd.min))} à ${esc(faaDur(dd.max))}${trend} · ${esc(why)}.`]);
+        }
+      } else if (/closure/i.test(it.name) && /AD AP CLSD(?! TO)/.test(it.reason || '')) {
+        list.push([1, `<b>Fermeture annoncée</b> (avis officiel) : du ${esc(it.start || '?')} au ${esc(it.reopen || '?')} (heures UTC). <small>${esc((it.reason || '').slice(0, 90))}</small>`]);
+      } else if (!/closure/i.test(it.name)) list.push([1, `<b>${esc(it.name)}</b> : ${esc(why)}.`]);
+    }
+  }
+  // 2. Météo (bulletin METAR de l'aéroport)
+  const m = metarClient.get(a[0]);
+  const w = m && m.metar;
+  if (w) {
+    const wx = String(w.wxString || '');
+    if (/TS/.test(wx)) list.push([2, '<b>Orage</b> sur l\'aéroport : décollages et atterrissages souvent suspendus quelques minutes, retards probables.']);
+    if (/GR|GS/.test(wx)) list.push([2, '<b>Grêle</b> signalée.']);
+    if (/FZ/.test(wx)) list.push([2, '<b>Pluie ou brouillard givrant</b> : dégivrage des avions et pistes glissantes, retards probables.']);
+    if (/SN|SG|PL/.test(wx)) list.push([/\+SN|SN.*SN/.test(wx) ? 2 : 1, '<b>Neige</b> : déneigement des pistes et dégivrage des avions, retards possibles.']);
+    if (/FG/.test(wx) && !/FZ/.test(wx) && !/(MI|BC|PR)FG/.test(wx)) list.push([1, '<b>Brouillard</b> : procédures par faible visibilité, moins d\'atterrissages par heure.']);
+    else {
+      const vis = w.visib === '6+' || w.visib === '10+' ? 99 : Number(w.visib) * 1.609;
+      if (isNum(vis) && vis < 1.5) list.push([1, `<b>Visibilité réduite</b> (${nf1.format(vis)} km) : moins d'atterrissages par heure.`]);
+    }
+    const kmh = (kt) => (metric() ? `${nf0.format(kt * KT_TO_KMH)} km/h` : `${kt} kt`);
+    if ((isNum(w.wgst) && w.wgst >= 40) || (isNum(w.wspd) && w.wspd >= 30)) list.push([2, `<b>Vent fort</b> (${kmh(w.wspd)}${isNum(w.wgst) ? `, rafales ${kmh(w.wgst)}` : ''}) : atterrissages difficiles, remises des gaz et déroutements possibles.`]);
+    else if ((isNum(w.wgst) && w.wgst >= 30) || (isNum(w.wspd) && w.wspd >= 22)) list.push([1, `<b>Vent soutenu</b> (${kmh(w.wspd)}${isNum(w.wgst) ? `, rafales ${kmh(w.wgst)}` : ''}) : approches plus délicates.`]);
+    if (w.fltCat === 'LIFR' && !list.some((x) => /Brouillard|Visibilité/.test(x[1]))) list.push([1, '<b>Nuages très bas</b> : seuls les atterrissages aux instruments sont possibles.']);
+  }
+  // 3. Ce que montre le trafic
+  if (act.hold.length >= 2) list.push([2, `<b>${act.hold.length} avions en circuit d'attente</b> près de l'aéroport : signe de retards à l'arrivée.`]);
+  else if (act.hold.length === 1) list.push([1, `<b>1 avion en circuit d'attente</b> près de l'aéroport (${esc(callsignOf(act.hold[0].ac) || act.hold[0].hex.toUpperCase())}).`]);
+  for (const x of act.alerts.slice(0, 3)) {
+    const at = alertText(x.ac);
+    list.push([2, `<b>Avion en urgence à ${kmTxt(x.d)}</b> : ${esc(callsignOf(x.ac) || x.ac.r || x.hex.toUpperCase())}, squawk ${esc(at.code)} (${esc(at.label.toLowerCase())}). Les pistes peuvent être réservées pour lui.`]);
+  }
+  return list.sort((x, y) => y[0] - x[0]);
+}
+
+function apFlightRow(e, st) {
+  const ac = e.ac;
+  const r = e.route;
+  const other = r ? (st === 'arr' ? r.origin : st === 'dep' ? r.destination : null) : null;
+  const otherTxt = other ? `${st === 'arr' ? 'de' : 'vers'} ${esc(other.municipality || other.name || other.iata_code || '')} <small>${esc(other.iata_code || other.icao_code || '')}</small>` : '';
+  const label = { arr: 'Arrivée', dep: 'Départ', gnd: e.taxi ? 'Roule' : 'Au sol', hold: 'Attente' }[st];
+  const elev = selectedAirport ? selectedAirport[7] : 0;
+  const alt = altFt(ac);
+  const altTxt = isNum(alt) && isNum(elev) && alt < elev + 150 ? (st === 'dep' ? 'décolle' : 'atterrit') : altShort(alt, false);
+  const where = st === 'gnd' ? '' : `${altTxt} · ${kmTxt(e.d)}`;
+  return `<button type="button" class="ap-flight" data-hex="${esc(e.hex)}">
+    <span class="apf-st st-${st}">${label}</span>
+    <b>${esc(callsignOf(ac) || ac.r || e.hex.toUpperCase())}</b>
+    <small>${esc(ac.t || '')}</small>
+    <span class="apf-d">${otherTxt ? `${otherTxt}${where ? ' · ' : ''}` : ''}${where}</span>
+  </button>`;
+}
+
+function apSection(title, items, st, empty) {
+  const MAX = 6;
+  const more = items.length - MAX;
+  return `<div class="ap-sub">${title} <span>${items.length}</span></div>`
+    + (items.length ? `<div class="ap-flights">${items.slice(0, MAX).map((e) => apFlightRow(e, st)).join('')}</div>${more > 0 ? `<div class="ap-more">+ ${more} autre${more > 1 ? 's' : ''}</div>` : ''}`
+      : `<div class="ap-box muted small">${empty}</div>`);
 }
 
 function renderAirportLive() {
@@ -2459,30 +2666,29 @@ function renderAirportLive() {
   if (!a) return;
   const runways = a[11] || [];
   const freqs = a[12] || [];
-  let html = '<h3 class="ap-h">Activité en direct</h3>';
-  if (!map.getBounds().contains([a[5], a[6]])) {
-    html += '<div class="ap-box muted">L\'activité s\'affiche quand l\'aéroport est dans la zone visible de la carte.</div>';
-  } else {
-    const act = airportActivity(a);
-    const rowsList = [
-      ...act.arr.map((x) => ({ ...x, st: 'Arrivée' })), ...act.dep.map((x) => ({ ...x, st: 'Départ' })),
-      ...act.ground.map((x) => ({ ...x, st: 'Au sol' })),
-    ].slice(0, 10);
+  const act = airportActivity(a);
+  // Perturbations
+  const dis = airportDisruptions(a, act);
+  let html = `<h3 class="ap-h">Perturbations</h3><div class="ap-box ap-pert">`;
+  html += dis.length
+    ? `<ul>${dis.map(([sev, t]) => `<li class="sev-${sev}">${t}</li>`).join('')}</ul>`
+    : `<div class="ap-ok">Aucune perturbation repérée pour le moment.</div>`;
+  html += `<div class="ap-src">D'après la météo de l'aéroport, le trafic autour${a[4] === 'US' ? ' et les avis officiels de la FAA (aviation civile américaine)' : ''}. ${a[4] === 'US' ? '' : 'Pour les aéroports hors des États-Unis, il n\'existe pas de source ouverte des retards officiels : seuls la météo et le trafic sont analysés.'}</div></div>`;
+  // Trafic
+  html += '<h3 class="ap-h">Trafic en direct</h3>';
+  if (apTraffic.icao === a[0] && apTraffic.loading) html += '<div class="ap-box muted">Recherche des avions autour de l\'aéroport…</div>';
+  else {
+    if (apTraffic.icao === a[0] && apTraffic.error) html += '<div class="ap-box muted">Trafic autour de l\'aéroport momentanément indisponible : seuls les avions déjà affichés sont comptés.</div>';
     html += `<div class="fp-grid ap-grid">
-        ${tile('À l\'arrivée', [String(act.arr.length), 'en descente'])}
-        ${tile('Au départ', [String(act.dep.length), 'en montée'])}
-        ${tile('Au sol', [String(act.ground.length), 'sur l\'aéroport'])}
-        ${tile('Autour', [String(act.near.length), 'à moins de 30 km'])}
+        ${tile('Arrivées', [String(act.arr.length), 'en approche'])}
+        ${tile('Départs', [String(act.dep.length), 'viennent de décoller'])}
+        ${tile('Au sol', [String(act.ground.length), act.ground.some((e) => e.taxi) ? `dont ${act.ground.filter((e) => e.taxi).length} qui roulent` : 'sur l\'aéroport'])}
+        ${tile('En attente', [String(act.hold.length), 'circuit d\'attente'], act.hold.length >= 2 ? 'danger' : '')}
       </div>`;
-    html += rowsList.length ? `<div class="ap-flights">${rowsList.map(({ p, d, st }) => {
-      const ac = p.ac;
-      return `<button type="button" class="ap-flight" data-hex="${esc(p.hex)}">
-        <span class="apf-st st-${st === 'Arrivée' ? 'arr' : st === 'Départ' ? 'dep' : 'gnd'}">${st}</span>
-        <b>${esc(callsignOf(ac) || ac.r || p.hex.toUpperCase())}</b>
-        <small>${esc(ac.t || '')}</small>
-        <span class="apf-d">${st === 'Au sol' ? '' : `${altShort(altFt(ac), false)} · `}${kmTxt(d)}</span>
-      </button>`;
-    }).join('')}</div>` : '<div class="ap-box muted">Aucun mouvement repéré pour le moment.</div>';
+    html += apSection('Arrivées', act.arr, 'arr', 'Aucune arrivée repérée dans les 75 km.');
+    html += apSection('Départs', act.dep, 'dep', 'Aucun départ repéré dans les 75 km.');
+    html += apSection('Au sol', act.ground, 'gnd', 'Aucun avion au sol capté. Au sol, les avions sont souvent mal reçus par les antennes : ce chiffre est souvent sous-estimé.');
+    html += `<div class="ap-src">Avions dans un rayon d'environ 75 km, mis à jour toutes les 15 secondes. Arrivée ou départ : d'après la route habituelle du vol quand elle est connue, sinon d'après la descente ou la montée.</div>`;
   }
   if (runways.length) {
     html += `<h3 class="ap-h">Pistes · ${runways.length}</h3><dl class="rows ap-rows ap-pad">${runways.map(([n, len, wid, surf, lit]) =>
@@ -2499,7 +2705,19 @@ function renderAirportLive() {
 // Clic sur un vol de la liste d'activité : on ouvre sa fiche
 els.panelLive.addEventListener('click', (e) => {
   const b = e.target.closest('.ap-flight[data-hex]');
-  if (b && planes.has(b.dataset.hex)) { closeAirport(); select(b.dataset.hex); }
+  if (!b) return;
+  const hex = b.dataset.hex;
+  let p = planes.get(hex);
+  if (!p) {
+    const ac = apTraffic.list.find((x) => x.hex.toLowerCase() === hex);
+    if (ac) p = ingest(ac, apTraffic.at || Date.now());
+  }
+  if (!p) return;
+  closeAirport();
+  applyFilters();
+  select(p.hex);
+  const ll = L.latLng(p.dispLat, p.dispLon);
+  if (!map.getBounds().contains(ll)) map.setView(centerAbovePanel(ll, Math.max(map.getZoom(), 9)), Math.max(map.getZoom(), 9));
 });
 
 // Sur écran tactile (iPad), les points d'aéroport sont un peu plus gros pour le doigt

@@ -669,3 +669,18 @@ body { -webkit-tap-highlight-color: transparent; }
 .fp-approx { margin: 12px 16px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line); background: var(--surface-2); }
 .fp-approx .fa-title { font-weight: 600; margin-bottom: 4px; }
 .fp-approx p { margin: 4px 0; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
+
+/* ---------------- Aéroport : trafic détaillé et perturbations ---------------- */
+.ap-sub { display: flex; justify-content: space-between; align-items: center; margin: 14px 16px 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ap-sub span { font: 500 12px var(--mono); color: var(--text-2); background: var(--surface-2); border-radius: 6px; padding: 1px 7px; }
+.ap-more { margin: 2px 16px 0; font-size: 12px; color: var(--muted); }
+.ap-box.small { font-size: 12px; }
+.apf-st.st-hold { background: rgba(255, 159, 67, .16); color: #ffb36b; }
+.ap-pert ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ap-pert li { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.45; color: var(--text); }
+.ap-pert li::before { content: ""; position: absolute; left: 0; top: .45em; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.ap-pert li.sev-2::before { background: #ff5a45; }
+.ap-pert li.sev-1::before { background: #ffa53a; }
+.ap-pert li small { color: var(--muted); }
+.ap-ok { font-size: 13px; color: #6fe0a0; }
+.ap-pert .ap-src { margin-top: 10px; }

@@ -367,6 +367,53 @@ function refreshNotable() {
   return notablePending;
 }
 
+// ---------------------------------------------------------------------
+// Retards et fermetures officiels des aéroports des États-Unis (FAA, gratuit, sans clé)
+// https://nasstatus.faa.gov : arrêts des décollages, programmes de retards,
+// retards à l'arrivée / au départ, fermetures. Mis en cache 5 minutes.
+// (Il n'existe pas d'équivalent ouvert et gratuit pour l'Europe.)
+// ---------------------------------------------------------------------
+const FAA_TTL_MS = 5 * 60000;
+let faaCache = null;
+let faaPending = null;
+const xmlTag = (blk, tag) => { const m = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`).exec(blk); return m ? m[1].trim() : null; };
+function parseFaa(xml) {
+  const items = [];
+  for (const blk of xml.match(/<Delay_type>[\s\S]*?<\/Delay_type>/g) || []) {
+    const name = xmlTag(blk, 'Name') || '';
+    const entries = blk.match(/<(Ground_Delay|Program|Delay|Airport)>[\s\S]*?<\/\1>/g) || [];
+    for (const e of entries) {
+      const arpt = xmlTag(e, 'ARPT');
+      if (!arpt) continue;
+      const item = { name, arpt: arpt.toUpperCase(), reason: xmlTag(e, 'Reason'), avg: xmlTag(e, 'Avg'), max: xmlTag(e, 'Max'),
+        endTime: xmlTag(e, 'End_Time'), start: xmlTag(e, 'Start'), reopen: xmlTag(e, 'Reopen'), dirs: [] };
+      for (const ad of e.match(/<Arrival_Departure[\s\S]*?<\/Arrival_Departure>/g) || []) {
+        const type = (/Type="([^"]+)"/.exec(ad) || [])[1] || '';
+        item.dirs.push({ type, min: xmlTag(ad, 'Min'), max: xmlTag(ad, 'Max'), trend: xmlTag(ad, 'Trend') });
+      }
+      items.push(item);
+    }
+  }
+  return items;
+}
+async function getFaa() {
+  if (faaCache && Date.now() - faaCache.at < FAA_TTL_MS) return faaCache.value;
+  if (faaPending) return faaPending;
+  faaPending = (async () => {
+    try {
+      const res = await politeFetch('https://nasstatus.faa.gov/api/airport-status-information');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const xml = await res.text();
+      const value = { ok: true, updated: xmlTag(xml, 'Update_Time'), items: parseFaa(xml) };
+      faaCache = { at: Date.now(), value };
+      return value;
+    } catch (e) {
+      return { ok: false, error: e.name === 'AbortError' ? 'délai dépassé' : e.message, items: [] };
+    }
+  })().finally(() => { faaPending = null; });
+  return faaPending;
+}
+
 // Un seul avion, par son code hex (pour continuer à suivre un avion sorti de l'écran)
 function getOneAircraft(hex) {
   const key = `hex:${hex}`;
@@ -526,6 +573,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Avions militaires du monde entier : /api/military
+  if (url.pathname === '/api/faa') {
+    return sendJson(res, 200, await getFaa());
+  }
+
   if (url.pathname === '/api/notable') {
     const stale = Date.now() - notableCache.at > NOTABLE_TTL_MS;
     if (stale) refreshNotable(); // en arrière-plan : la réponse part tout de suite

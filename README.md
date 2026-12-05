@@ -84,8 +84,19 @@ Autres commandes possibles dans le dossier de l'application :
     10 minutes au plus ;
   - **présentation** : court extrait de l'article Wikipédia en français (licence CC BY-SA), avec les
     liens vers Wikipédia et le site officiel ;
-  - **activité en direct** : avions à l'arrivée (en descente), au départ (en montée), au sol et autour,
-    cliquables (visible quand l'aéroport est dans la zone affichée) ;
+  - **perturbations** : orage, neige, verglas, brouillard, vent fort ou visibilité réduite (d'après la
+    météo), avions en **circuit d'attente** (signe de retards à l'arrivée), avion en urgence à
+    proximité. Pour les aéroports des **États-Unis**, s'y ajoutent les avis officiels de la FAA
+    (nasstatus.faa.gov, gratuit) : arrêts des décollages, programmes de retards avec le retard moyen,
+    retards à l'arrivée et au départ, fermetures. Il n'existe pas de source ouverte équivalente pour
+    l'Europe : ailleurs, seuls la météo et le trafic sont analysés ;
+  - **trafic en direct**, même si l'aéroport n'est pas à l'écran : avions dans un rayon d'environ
+    75 km, mis à jour toutes les 15 secondes, rangés en **arrivées** (avec leur provenance),
+    **départs** (avec leur destination), **au sol** (dont ceux qui roulent) et **en attente**.
+    Arrivée ou départ d'après la route habituelle du vol quand elle est connue (adsbdb), sinon
+    d'après la descente ou la montée. Chaque vol est cliquable. Les avions au sol sont souvent mal
+    captés par les antennes (beaucoup à New York, presque aucun à Roissy) : ce chiffre peut être
+    sous-estimé ;
   - **pistes** (nom, longueur, revêtement, éclairage) et **fréquences radio** (tour, sol, ATIS…).
   Interrupteur « Aéroports » dans les Réglages. Aéroports, pistes et fréquences viennent
   d'[OurAirports](https://ourairports.com) (domaine public), rangés dans `public/airports.json` (401 Ko).
