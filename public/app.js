@@ -815,7 +815,6 @@ const NOTABLE_TYPES = {
   B779: [65, 'Boeing 777-9 (777X) en vols d\'essai, pas encore en service'],
   DC3: [55, 'Douglas DC-3, avion de légende des années 1930'],
   C919: [45, 'COMAC C919, le nouvel avion de ligne chinois, rare en dehors de la Chine'],
-  A388: [30, 'Airbus A380, le plus gros avion de ligne du monde'],
   B748: [28, 'Boeing 747-8, le plus long avion de ligne'],
   B744: [25, 'Boeing 747-400, la « reine du ciel », de plus en plus rare'],
 };
@@ -931,7 +930,7 @@ function renderFeatured() {
     </button>`;
   }).join('') : '<div class="feat-empty">Aucun vol remarquable repéré pour le moment.</div>';
   featuredBox.innerHTML = `<h4>À la une</h4>${list}
-    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, avions militaires et avions civils rares (A380, 747, Dreamlifter, 777X…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
+    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, avions militaires et avions civils rares (747, Dreamlifter, An-124, 777X…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
 }
 
 function toggleFeatured(open) {
@@ -958,7 +957,7 @@ function goToFeatured(hex) {
   if (far) map.flyTo(target, zoom, { duration: 1.5 }); else map.panTo(target);
 }
 
-// Avions civils rares du monde entier (A380, 747, Dreamlifter, 777X…), demandés seulement
+// Avions civils rares du monde entier (747, Dreamlifter, An-124, 777X…), demandés seulement
 // quand « À la une » est ouvert (la source limite le nombre de demandes par jour)
 let notableList = [];
 let notableAt = 0;
