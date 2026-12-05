@@ -591,8 +591,11 @@ async function refresh() {
   const b = map.getBounds();
   let radiusNm = Math.max(c.distanceTo(b.getNorthEast()), c.distanceTo(b.getSouthWest())) / 1852;
   if (map.getSize().x < 50 || map.getSize().y < 50) radiusNm = 100; // carte pas encore dessinée
-  const dist = Math.min(MAX_DIST_NM, Math.ceil(radiusNm * 1.05) + 2);
-  const lon = L.Util.wrapNum(c.lng, [-180, 180], true);
+  // Vue plus large qu'un cercle de 250 NM : on interroge la zone visible morceau par morceau
+  const zone = radiusNm > MAX_DIST_NM ? nextZone(b, c) : null;
+  const dist = zone ? MAX_DIST_NM : Math.min(MAX_DIST_NM, Math.ceil(radiusNm * 1.05) + 2);
+  const qLat = zone ? zone.lat : c.lat;
+  const lon = zone ? zone.lon : L.Util.wrapNum(c.lng, [-180, 180], true);
   if (!lastData) setStatus('loading', 'connexion');
 
   try {
@@ -600,7 +603,7 @@ async function refresh() {
     const timer = setTimeout(() => ctrl.abort(), 35000);
     let res;
     try {
-      res = await fetch(`${API}/api/aircraft?lat=${c.lat.toFixed(3)}&lon=${lon.toFixed(3)}&dist=${dist}`, { signal: ctrl.signal, cache: 'no-store' });
+      res = await fetch(`${API}/api/aircraft?lat=${qLat.toFixed(3)}&lon=${lon.toFixed(3)}&dist=${dist}`, { signal: ctrl.signal, cache: 'no-store' });
     } finally {
       clearTimeout(timer);
     }
@@ -608,14 +611,136 @@ async function refresh() {
     try { data = await res.json(); } catch { throw { kind: 'server' }; }
     if (!data.ok) throw { kind: 'sources', data };
     failures = 0;
-    applyData(data, radiusNm > MAX_DIST_NM);
+    if (zone) applyZoneData(zone, data, b);
+    else applyData(data);
   } catch (err) {
     failures++;
     handleError(err);
   } finally {
     inFlight = false;
-    scheduleRefresh(failures ? Math.min(30000, REFRESH_MS * (1 + failures)) : REFRESH_MS);
+    scheduleRefresh(failures ? Math.min(30000, REFRESH_MS * (1 + failures)) : zone ? ZONE_GAP_MS : REFRESH_MS);
   }
+}
+
+// ---------------------------------------------------------------------
+// Vue large : la carte est découpée en zones de 250 NM (le maximum des sources),
+// interrogées l'une après l'autre (jamais plus d'une demande par seconde).
+// Les zones les plus proches du centre d'abord ; une zone vide (océan, désert,
+// région sans antennes) n'est revérifiée que toutes les 5 minutes.
+// ---------------------------------------------------------------------
+const ZONE_GAP_MS = 1300;
+const ZONE_R_KM = MAX_DIST_NM * 1.852 * 0.99; // petite marge pour ne laisser aucun trou
+const ZONE_DLAT = ZONE_R_KM / 111.2;           // hauteur d'une bande de zones (en degrés)
+const ZONE_EMPTY_RETRY_MS = 5 * 60000;
+const zones = new Map(); // "ligne:colonne" -> { lat, lon, at, count }
+let zoneCycle = { visible: 0, done: 0, shownToast: false };
+
+// Chaque zone couvre un rectangle de R de haut et √3·R de large : son cercle de rayon R
+// (250 NM) contient tout le rectangle, donc toute la carte est couverte.
+function zoneRow(i) {
+  const lat = i * ZONE_DLAT;
+  const edge = Math.max(0, Math.abs(lat) - ZONE_DLAT / 2); // bord le plus large de la bande (côté équateur)
+  const n = Math.max(1, Math.ceil(360 / ((Math.sqrt(3) * ZONE_R_KM) / (111.2 * Math.cos((edge * Math.PI) / 180)))));
+  return { lat, n, dLon: 360 / n };
+}
+
+function visibleZones(b) {
+  const out = [];
+  const south = Math.max(-85, b.getSouth()), north = Math.min(85, b.getNorth());
+  const west = b.getWest(), east = Math.min(b.getEast(), west + 360);
+  for (let i = Math.floor(south / ZONE_DLAT + 0.5); i <= Math.floor(north / ZONE_DLAT + 0.5); i++) {
+    const row = zoneRow(i);
+    const seen = new Set();
+    for (let j = Math.floor(west / row.dLon + 0.5); j <= Math.floor(east / row.dLon + 0.5); j++) {
+      const col = ((j % row.n) + row.n) % row.n;
+      if (seen.has(col)) continue;
+      seen.add(col);
+      const key = `${i}:${col}`;
+      let z = zones.get(key);
+      if (!z) { z = { key, lat: row.lat, lon: L.Util.wrapNum(col * row.dLon, [-180, 180], true), at: 0, count: -1 }; zones.set(key, z); }
+      z.viewLon = j * row.dLon; // longitude « dépliée » (pour mesurer la distance au centre)
+      out.push(z);
+    }
+  }
+  return out;
+}
+
+function nextZone(b, c) {
+  const list = visibleZones(b);
+  const now = Date.now();
+  const dist = (z) => (z.lat - c.lat) ** 2 + ((z.viewLon - c.lng) * Math.cos((c.lat * Math.PI) / 180)) ** 2;
+  zoneCycle.visible = list.length;
+  zoneCycle.done = list.filter((z) => z.at).length;
+  // 1) zones jamais chargées, en partant du centre
+  const fresh = list.filter((z) => !z.at);
+  if (fresh.length) return fresh.reduce((a, z) => (dist(z) < dist(a) ? z : a));
+  // 2) sinon la zone la moins récemment mise à jour (une zone vide attend 5 min de plus)
+  const due = (z) => z.at + (z.count === 0 ? ZONE_EMPTY_RETRY_MS : 0);
+  const best = list.reduce((a, z) => (due(z) < due(a) ? z : a));
+  // Que des zones vides revues récemment : on repasse quand même sur la plus ancienne
+  return due(best) <= now ? best : list.reduce((a, z) => (z.at < a.at ? z : a));
+}
+
+// Retire un avion qui n'est plus reçu (sauf cas particuliers)
+function dropMissing(hex, p) {
+  if (isWatchedAlert(hex)) return; // urgence : la surveillance mondiale le garde affiché
+  // Avion silencieux ajouté depuis la liste militaire (absent de la recherche par zone)
+  if (approxSeen.has(hex) && Date.now() - approxSeen.get(hex) < FEATURED_POLL_MS * 2.5 && p.ac.approx) return;
+  if (hex === selectedHex && Date.now() - p.lastSeenAt < 120000) {
+    // L'avion choisi est sorti de la zone : on le demande directement
+    p.lost = true;
+    styleMarker(p);
+    fetchSelected(hex);
+    return;
+  }
+  if (hex === selectedHex) deselect();
+  p.marker.remove();
+  planes.delete(hex);
+  lastAreaSeen.delete(hex);
+}
+
+const ZONE_STALE_MS = 10 * 60000;
+function applyZoneData(zone, data, b) {
+  lastData = data;
+  els.map.classList.remove('stale');
+  const now = Date.now();
+  const seen = new Set();
+  for (const ac of data.aircraft) {
+    const p = ingest(ac, data.fetchedAt);
+    if (p) { seen.add(p.hex); lastAreaSeen.add(p.hex); }
+  }
+  zone.at = now;
+  zone.count = seen.size;
+  // Avions disparus : ceux qui devraient être dans ce cercle mais n'y sont plus,
+  // ceux qui ne sont plus à l'écran, et ceux qu'aucune zone n'a revus depuis 10 min
+  const center = L.latLng(zone.lat, zone.lon);
+  const rM = MAX_DIST_NM * 1852 * 0.98;
+  const far = b.pad(0.5);
+  for (const [hex, p] of planes) {
+    if (seen.has(hex)) continue;
+    const age = now - p.lastSeenAt;
+    const inZone = age > 2000 && center.distanceTo([p.lat, L.Util.wrapNum(p.lon, [zone.lon - 180, zone.lon + 180], true)]) < rM;
+    const offView = age > 60000 && !far.contains([p.lat, p.lon]) && !far.contains([p.lat, p.lon + 360]) && !far.contains([p.lat, p.lon - 360]);
+    if (inZone || offView || age > ZONE_STALE_MS) dropMissing(hex, p);
+  }
+  for (const [hex, h] of trails) if (!planes.has(hex) && now - h.lastSeen > 900000) trails.delete(hex);
+
+  setSourceAttribution(data.source);
+  const progress = zoneCycle.done < zoneCycle.visible ? ` · zones ${zoneCycle.done + 1}/${zoneCycle.visible}` : '';
+  if (data.fallback) setStatus('fallback', `${data.source} · secours${progress}`, data.attempts);
+  else setStatus('ok', `${data.source}${progress}`, data.attempts);
+  if (progress && !zoneCycle.shownToast) {
+    zoneCycle.shownToast = true;
+    const sec = Math.round(((zoneCycle.visible - zoneCycle.done) * ZONE_GAP_MS) / 1000);
+    showToast('info', 'Vue large : les avions arrivent zone par zone.',
+      `${zoneCycle.visible} zones à interroger, une à la fois (environ ${sec < 90 ? sec + ' s' : Math.round(sec / 60) + ' min'}). Zoome pour des mises à jour plus rapides.`);
+  } else if (!progress && zoneCycle.shownToast) {
+    zoneCycle.shownToast = false;
+    hideToast();
+  }
+  applyFilters();
+  if (selectedHex) { renderLive(); drawTrail(); }
+  if (!els.results.hidden) renderSearchResults();
 }
 
 function handleError(err) {
@@ -1021,7 +1146,7 @@ if (featuredBtn) {
   });
 }
 
-function applyData(data, tooWide) {
+function applyData(data) {
   lastData = data;
   els.map.classList.remove('stale');
   const seen = new Set();
@@ -1032,31 +1157,15 @@ function applyData(data, tooWide) {
   }
 
   lastAreaSeen = seen;
-  for (const [hex, p] of planes) {
-    if (seen.has(hex)) continue;
-    // Avion en urgence hors de la zone : la surveillance mondiale le garde affiché
-    if (isWatchedAlert(hex)) continue;
-    // Avion silencieux ajouté depuis la liste militaire (absent de la recherche par zone)
-    if (approxSeen.has(hex) && Date.now() - approxSeen.get(hex) < FEATURED_POLL_MS * 2.5 && p.ac.approx) continue;
-    if (hex === selectedHex && Date.now() - p.lastSeenAt < 120000) {
-      // L'avion choisi est sorti de la zone : on le demande directement
-      p.lost = true;
-      styleMarker(p);
-      fetchSelected(hex);
-    } else {
-      if (hex === selectedHex) deselect();
-      p.marker.remove();
-      planes.delete(hex);
-    }
-  }
+  for (const [hex, p] of planes) if (!seen.has(hex)) dropMissing(hex, p);
   for (const [hex, h] of trails) if (!planes.has(hex) && Date.now() - h.lastSeen > 900000) trails.delete(hex);
 
   setSourceAttribution(data.source);
   if (data.fallback) setStatus('fallback', `${data.source} · secours`, data.attempts);
   else setStatus('ok', data.source, data.attempts);
 
-  if (!data.aircraft.length) showToast('info', 'Aucun avion dans cette zone pour le moment.');
-  else if (tooWide) showToast('info', 'Zone très large.', `Seuls les avions à moins de ${nf0.format(MAX_DIST_NM * 1.852)} km du centre sont chargés. Zoome pour tout voir.`);
+  zoneCycle.shownToast = false;
+  if (!data.aircraft.length) showToast('info', 'Aucun avion dans cette zone pour le moment.', 'Les sources gratuites dépendent d\'antennes de bénévoles : certaines régions (Arabie saoudite, Afrique, océans…) en ont très peu.');
   else hideToast();
 
   applyFilters();
@@ -1103,7 +1212,7 @@ function hideToast(force) {
 function targetPos(p, now) {
   const ac = p.ac;
   if (p.lost || isGround(ac) || !isNum(ac.gs) || ac.gs < 30 || !isNum(ac.track)) return [p.lat, p.lon];
-  const sec = Math.min(20, Math.max(0, (now - p.posTime) / 1000));
+  const sec = Math.min(90, Math.max(0, (now - p.posTime) / 1000)); // vue large : une zone peut attendre plus longtemps sa mise à jour
   const distNm = (ac.gs * sec) / 3600;
   const rad = (ac.track * Math.PI) / 180;
   return [p.lat + (distNm * Math.cos(rad)) / 60, p.lon + (distNm * Math.sin(rad)) / (60 * Math.cos((p.lat * Math.PI) / 180))];

@@ -219,8 +219,16 @@ Autres commandes possibles dans le dossier de l'application :
   main arrête le suivi. Même sans ce bouton, l'avion choisi continue d'être suivi s'il sort de
   la zone affichée.
 - Seule la **zone visible** de la carte est interrogée, toutes les 6 secondes.
-  Quand on dézoome beaucoup, les sources limitent la recherche à environ 460 km
-  autour du centre : un message le signale.
+- **Vue large** : les sources limitent chaque recherche à un cercle d'environ 460 km.
+  Quand l'écran montre plus grand, la carte est découpée en zones qui se chevauchent,
+  interrogées **une par une** (jamais plus d'une demande par seconde), en partant du centre.
+  Le bouton de la source affiche l'avancement (« zones 12/60 »). Une zone vide (océan,
+  désert, région sans antennes) n'est revérifiée que toutes les 5 minutes. Plus on dézoome,
+  plus un tour complet est long : environ 1 à 2 minutes pour l'Europe, et environ
+  30 minutes pour le monde entier (près de 1 500 zones).
+- **Régions mal couvertes** : les sources gratuites dépendent d'antennes de bénévoles. Il y en
+  a très peu en Arabie saoudite, en Iran, en Afrique ou sur les océans : peu ou pas d'avions y
+  apparaissent, même quand il y en a beaucoup en réalité. Le site n'invente jamais de position.
 - Si l'onglet est caché, les mises à jour s'arrêtent pour économiser les requêtes.
 
 ## 4. Changer la zone de départ (ou d'autres réglages)
