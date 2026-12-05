@@ -816,7 +816,6 @@ const NOTABLE_TYPES = {
   DC3: [55, 'Douglas DC-3, avion de légende des années 1930'],
   C919: [45, 'COMAC C919, le nouvel avion de ligne chinois, rare en dehors de la Chine'],
   B748: [28, 'Boeing 747-8, le plus long avion de ligne'],
-  B744: [25, 'Boeing 747-400, la « reine du ciel », de plus en plus rare'],
 };
 // Avions présidentiels américains (immatriculations militaires connues)
 const PRESIDENTIAL = {
