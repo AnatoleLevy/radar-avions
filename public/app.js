@@ -50,10 +50,24 @@ const settings = {
 // ---------------------------------------------------------------------
 // Carte Leaflet + tuiles OpenStreetMap
 // ---------------------------------------------------------------------
-const map = L.map('map', { worldCopyJump: true, zoomControl: false }).setView(
+const map = L.map('map', {
+  worldCopyJump: true, zoomControl: false,
+  // On ne sort pas du monde en haut et en bas (pôles) ; de gauche à droite, la carte fait le tour.
+  maxBounds: [[-85.05, -540], [85.05, 540]], maxBoundsViscosity: 1,
+}).setView(
   [Number(CFG.startLat) || 48.85, Number(CFG.startLon) || 2.35],
   Number(CFG.startZoom) || 9
 );
+// Limite de dézoom : le plus petit zoom où le monde entier remplit encore la
+// hauteur de l'écran (pas de bandes vides au-dessus et en dessous).
+function updateMinZoom() {
+  const h = map.getSize().y || window.innerHeight;
+  const z = Math.max(1, Math.ceil(Math.log2(h / 256)));
+  map.setMinZoom(z);
+  if (map.getZoom() < z) map.setZoom(z);
+}
+updateMinZoom();
+map.on('resize', updateMinZoom);
 // ---------------------------------------------------------------------
 // Fonds de carte (tous gratuits et sans clé). Chaque fond : une ou deux couches
 // (le fond, puis éventuellement les noms par-dessus), sa mention obligatoire,
