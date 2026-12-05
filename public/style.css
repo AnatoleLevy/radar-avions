@@ -574,7 +574,7 @@ body.panel-open #bl-stack { left: calc(var(--panel-w) + 24px); }
 /* Code de l'aéroport (CDG, ORY…) : visible seulement quand on zoome assez */
 .leaflet-tooltip.ap-label {
   display: none; background: none; border: 0; box-shadow: none; padding: 0;
-  font: 600 10.5px var(--mono); color: #ffffff; letter-spacing: .03em;
+  font: 600 12px var(--mono); color: #ffffff; letter-spacing: .03em;
   text-shadow: 0 0 3px #000, 0 0 2px #000;
 }
 .leaflet-tooltip.ap-label::before { display: none; }
@@ -595,7 +595,7 @@ body.panel-open #bl-stack { left: calc(var(--panel-w) + 24px); }
 
 /* Survol d'un aéroport : « CDG · nom complet », visible même en vue large */
 #map .leaflet-tooltip.ap-label.hover {
-  display: block !important; font: 500 12px var(--sans); letter-spacing: 0;
+  display: block !important; font: 500 13px var(--sans); letter-spacing: 0;
   background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
   padding: 3px 8px; text-shadow: none; box-shadow: 0 4px 12px var(--shadow);
 }
