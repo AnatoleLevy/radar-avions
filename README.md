@@ -99,9 +99,9 @@ Autres commandes possibles dans le dossier de l'application :
   points. Si tu déplaces la carte pendant le replay, l'historique de la nouvelle zone est chargé.
 - **À la une** (bouton étoile en haut) : une liste des 12 vols les plus remarquables du moment, avec
   la raison à côté : urgences, bombardiers, avions espions, avions radar, ravitailleurs, géants rares
-  (Antonov 124, Beluga, Dreamlifter…), avions présidentiels, gros avions à très basse altitude…
+  (Antonov 124, Dreamlifter…), avions présidentiels, gros avions à très basse altitude…
   Elle couvre les urgences et les avions militaires **du monde entier** (une demande par minute),
-  les **avions civils rares du monde entier** (A380, 747-8 et 747-400, BelugaXL, Dreamlifter,
+  les **avions civils rares du monde entier** (A380, 747-8 et 747-400, Dreamlifter,
   An-124, 777X en essais, C919 hors de Chine, DC-3), et les avions rares de la zone affichée.
   La liste garde **6 places pour les civils et 6 pour les militaires**. Les avions civils rares
   viennent d'adsb.lol, qui limite à 500 demandes par jour : ils ne sont demandés que lorsque
