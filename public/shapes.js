@@ -316,5 +316,8 @@
     return svgCache[shape];
   }
 
-  window.PLANE_SHAPES = { shapeOf, typeTrusted, svgOf, size: (s) => SIZES[s] || 28, label: (s) => LABELS[s] || s, all: Object.keys(DESIGNS) };
+  // Les mêmes tracés, pour dessiner sur un canvas (beaucoup d'avions à l'écran)
+  const pathsOf = (shape) => (DESIGNS[shape] || DESIGNS.narrow).base.split(/(?=M)/).map((s) => s.trim()).filter(Boolean);
+
+  window.PLANE_SHAPES = { shapeOf, typeTrusted, svgOf, pathsOf, size: (s) => SIZES[s] || 28, label: (s) => LABELS[s] || s, all: Object.keys(DESIGNS) };
 })();

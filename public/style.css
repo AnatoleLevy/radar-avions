@@ -691,3 +691,7 @@ body { -webkit-tap-highlight-color: transparent; }
   font: 600 12px var(--mono); color: #ffffff; letter-spacing: .03em; text-shadow: 0 0 3px #000, 0 0 2px #000;
 }
 :root[data-theme="light"] .leaflet-marker-icon.ap-code { color: #14213d; text-shadow: 0 0 3px #fff, 0 0 2px #fff; }
+
+/* Avions dessinés sur le canvas (beaucoup d'avions à l'écran) */
+.plane-canvas { pointer-events: none; }
+#map.plane-hover { cursor: pointer; }

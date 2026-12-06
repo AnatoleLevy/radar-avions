@@ -514,9 +514,179 @@ function createMarker(p) {
     const ac = p.ac;
     return `<b>${esc(callsignOf(ac) || ac.r || ac.hex.toUpperCase())}</b><span>${esc(ac.t || '')} ${altShort(altFt(ac), isGround(ac))}</span>`;
   }, { direction: 'top', offset: [0, -SHAPES.size(p.shape) / 2], className: 'plane-tip' });
-  p.shown = false;
+  p.shown = false; // passe les filtres (visible)
+  p.dom = false;   // icône HTML présente sur la carte (sinon dessinée sur le canvas)
   p.styleKey = '';
 }
+
+// ---------------------------------------------------------------------
+// Beaucoup d'avions à l'écran : on les dessine tous sur UNE seule image (canvas)
+// au lieu de milliers d'éléments séparés (28 éléments HTML par avion), bien plus
+// fluide. L'avion choisi et les urgences restent des icônes HTML (animations,
+// étiquette). Sous 300 avions visibles, tout redevient HTML (logos des compagnies).
+// ---------------------------------------------------------------------
+const CANVAS_ON = 400, CANVAS_OFF = 300;
+let canvasMode = false;
+map.createPane('planeCanvas');
+map.getPane('planeCanvas').style.zIndex = 590; // au-dessus des aéroports, sous les icônes HTML
+map.getPane('planeCanvas').style.pointerEvents = 'none';
+
+// Image toute prête d'un avion (forme + couleur), réutilisée pour tous les avions pareils
+const spriteCache = new Map();
+function planeSprite(shape, color) {
+  const dpr = window.devicePixelRatio || 1;
+  const key = `${shape}|${color}|${dpr}`;
+  let c = spriteCache.get(key);
+  if (c) return c;
+  if (spriteCache.size > 800) spriteCache.clear();
+  const s = SHAPES.size(shape), pad = 3;
+  c = document.createElement('canvas');
+  c.width = c.height = Math.ceil((s + pad * 2) * dpr);
+  c.box = s + pad * 2;
+  const x = c.getContext('2d');
+  x.scale(dpr, dpr);
+  x.translate(pad, pad);
+  x.scale(s / 64, s / 64);
+  const paths = SHAPES.pathsOf(shape).map((d) => new Path2D(d));
+  // Contour sombre avec une petite ombre, puis la couleur par-dessus (comme les icônes HTML)
+  x.shadowColor = 'rgba(0,0,0,.45)';
+  x.shadowOffsetY = dpr;
+  x.shadowBlur = dpr;
+  x.fillStyle = x.strokeStyle = '#0e1013';
+  x.lineWidth = 2.8;
+  x.lineJoin = 'round';
+  for (const p of paths) { x.fill(p); x.stroke(p); }
+  x.shadowColor = 'transparent';
+  x.fillStyle = color;
+  for (const p of paths) x.fill(p);
+  spriteCache.set(key, c);
+  return c;
+}
+
+const PlaneCanvas = L.Layer.extend({
+  onAdd(m) {
+    this._c = L.DomUtil.create('canvas', 'plane-canvas leaflet-zoom-animated', m.getPane('planeCanvas'));
+    this._ctx = this._c.getContext('2d');
+    this.hits = [];
+    m.on('moveend viewreset resize', this._reset, this);
+    m.on('move', this._onMove, this);
+    m.on('zoomanim', this._anim, this);
+    m.on('zoomstart', this._zs, this);
+    m.on('zoomend', this._ze, this);
+    this._reset();
+  },
+  onRemove(m) {
+    m.off('moveend viewreset resize', this._reset, this);
+    m.off('move', this._onMove, this);
+    m.off('zoomanim', this._anim, this);
+    m.off('zoomstart', this._zs, this);
+    m.off('zoomend', this._ze, this);
+    L.DomUtil.remove(this._c);
+  },
+  // Pendant un glissement, on redessine au plus une fois par image
+  _zs() { this._zooming = true; },
+  _ze() { this._zooming = false; },
+  _onMove() {
+    if (this._raf || this._zooming) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; if (!this._zooming) this._reset(); });
+  },
+  _reset() {
+    const m = this._map, size = m.getSize(), dpr = window.devicePixelRatio || 1;
+    this._origin = m.containerPointToLayerPoint([0, 0]).round();
+    L.DomUtil.setPosition(this._c, this._origin);
+    this._zoom = m.getZoom();
+    this._center = m.getCenter();
+    if (this._w !== size.x || this._h !== size.y || this._dpr !== dpr) {
+      this._w = size.x; this._h = size.y; this._dpr = dpr;
+      this._c.width = Math.round(size.x * dpr);
+      this._c.height = Math.round(size.y * dpr);
+      this._c.style.width = `${size.x}px`;
+      this._c.style.height = `${size.y}px`;
+    }
+    this.draw();
+  },
+  // Animation de zoom : on agrandit l'image en attendant de la redessiner
+  _anim(e) {
+    const m = this._map, scale = m.getZoomScale(e.zoom, this._zoom);
+    const offset = m.getSize().multiplyBy(-0.5 * scale).add(m.project(this._center, e.zoom)).subtract(m._getNewPixelOrigin(e.center, e.zoom));
+    L.DomUtil.setTransform(this._c, offset, scale);
+  },
+  draw() {
+    if (!this._map) return;
+    const ctx = this._ctx, dpr = this._dpr, o = this._origin, m = this._map;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this._c.width, this._c.height);
+    this.hits = [];
+    if (!canvasMode || replay.active) return;
+    const fade = els.map.classList.contains('stale') ? 0.45 : 1;
+    for (const p of planes.values()) {
+      if (!p.shown || p.dom) continue;
+      const pt = m.latLngToLayerPoint([p.dispLat, p.dispLon]);
+      const x = pt.x - o.x, y = pt.y - o.y;
+      if (x < -30 || y < -30 || x > this._w + 30 || y > this._h + 30) continue;
+      const color = markerColor(p);
+      const spr = planeSprite(p.shape, color);
+      const sc = isGround(p.ac) ? 0.85 : 1;
+      const rad = (headingOf(p.ac) * Math.PI) / 180;
+      const cos = Math.cos(rad) * sc * dpr, sin = Math.sin(rad) * sc * dpr;
+      ctx.globalAlpha = (p.lost ? 0.4 : p.ac.approx ? 0.75 : 1) * fade;
+      ctx.setTransform(cos, sin, -sin, cos, x * dpr, y * dpr);
+      ctx.drawImage(spr, -spr.box / 2, -spr.box / 2, spr.box, spr.box);
+      const r = (SHAPES.size(p.shape) / 2) * sc;
+      if (p.ac.approx) { // position approximative : cercle en pointillés
+        ctx.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr);
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      this.hits.push({ x, y, r, p });
+    }
+    ctx.globalAlpha = 1;
+  },
+  // Avion sous le pointeur (ou le doigt)
+  hit(containerPoint) {
+    if (!this._origin || !this.hits.length) return null;
+    const lp = this._map.containerPointToLayerPoint(containerPoint);
+    const x = lp.x - this._origin.x, y = lp.y - this._origin.y;
+    const extra = TOUCH ? 10 : 3;
+    let best = null, bestD = Infinity;
+    for (const h of this.hits) {
+      const d = (h.x - x) ** 2 + (h.y - y) ** 2;
+      if (d < bestD && d <= (h.r + extra) ** 2) { best = h.p; bestD = d; }
+    }
+    return best;
+  },
+});
+const planeLayer = new PlaneCanvas().addTo(map);
+
+// Survol et clic des avions dessinés sur le canvas
+const canvasTip = L.tooltip({ direction: 'top', className: 'plane-tip' });
+let hoverPlane = null;
+map.on('mousemove', (e) => {
+  const p = canvasMode && !planeLayer._zooming ? planeLayer.hit(e.containerPoint) : null;
+  if (p === hoverPlane) { if (p) canvasTip.setLatLng([p.dispLat, p.dispLon]); return; }
+  hoverPlane = p;
+  els.map.classList.toggle('plane-hover', !!p);
+  if (!p) { canvasTip.remove(); return; }
+  const ac = p.ac;
+  canvasTip.options.offset = [0, -SHAPES.size(p.shape) / 2];
+  canvasTip.setLatLng([p.dispLat, p.dispLon])
+    .setContent(`<b>${esc(callsignOf(ac) || ac.r || ac.hex.toUpperCase())}</b><span>${esc(ac.t || '')} ${altShort(altFt(ac), isGround(ac))}</span>`)
+    .addTo(map);
+});
+map.on('mouseout zoomstart', () => { hoverPlane = null; canvasTip.remove(); els.map.classList.remove('plane-hover'); });
+map.on('click', (e) => {
+  if (!canvasMode) return;
+  const p = planeLayer.hit(e.containerPoint);
+  if (!p) return;
+  e.planeHit = true; // empêche la fermeture de la fiche (voir plus bas)
+  hoverPlane = null; canvasTip.remove();
+  select(p.hex);
+});
 
 function markerColor(p) {
   const ac = p.ac;
@@ -564,6 +734,7 @@ function styleMarker(p) {
 
 function restyleAll() {
   for (const p of planes.values()) { p.styleKey = ''; styleMarker(p); }
+  planeLayer.draw();
 }
 
 // ---------------------------------------------------------------------
@@ -1240,9 +1411,11 @@ function frame(ts) {
     if (Math.abs(dLat) > 0.08 || Math.abs(dLon) > 0.12) { p.dispLat = tLat; p.dispLon = tLon; }
     else { p.dispLat += dLat * k; p.dispLon += dLon * k; }
     if (Math.abs(dLat) + Math.abs(dLon) < 1e-7) continue;
+    if (!p.dom) continue; // dessiné sur le canvas (redessiné une fois pour tous, plus bas)
     if (p.hex !== selectedHex && !view.contains([p.dispLat, p.dispLon])) continue;
     p.marker.setLatLng([p.dispLat, p.dispLon]);
   }
+  if (canvasMode) planeLayer.draw();
   const sel = selectedHex && planes.get(selectedHex);
   if (sel && liveTrailLine) {
     const t = sel.history.trail;
@@ -1275,18 +1448,27 @@ function passesFilters(p) {
 
 function applyFilters() {
   if (replay.active) { updateCounter(); return; } // pendant le replay, les avions en direct restent cachés
+  const b = map.getBounds();
+  let n = 0;
   for (const p of planes.values()) {
-    const show = p.hex === selectedHex || hasAlert(p.ac) || passesFilters(p); // une urgence n'est jamais masquée
-    if (show && !p.shown) {
+    p.shown = p.hex === selectedHex || hasAlert(p.ac) || passesFilters(p); // une urgence n'est jamais masquée
+    if (p.shown && b.contains([p.dispLat, p.dispLon])) n++;
+  }
+  // Beaucoup d'avions visibles : dessin sur canvas (seuils différents pour ne pas basculer sans arrêt)
+  canvasMode = canvasMode ? n > CANVAS_OFF : n > CANVAS_ON;
+  for (const p of planes.values()) {
+    const dom = p.shown && (!canvasMode || p.hex === selectedHex || hasAlert(p.ac));
+    if (dom && !p.dom) {
       p.marker.setLatLng([p.dispLat, p.dispLon]).addTo(map);
-      p.shown = true;
+      p.dom = true;
       p.styleKey = '';
       styleMarker(p);
-    } else if (!show && p.shown) {
+    } else if (!dom && p.dom) {
       p.marker.remove();
-      p.shown = false;
+      p.dom = false;
     }
   }
+  planeLayer.draw();
   const active = filters.minFt != null || filters.maxFt != null || !filters.air || !filters.ground
     || filters.cats.size < Object.keys(CATS).length || filters.airlines.size > 0;
   els.filterDot.hidden = !active;
@@ -1660,7 +1842,7 @@ function deselect() {
   updateLegend();
   applyFilters();
 }
-map.on('click', () => { if (selectedHex) deselect(); else if (selectedAirport) closeAirport(); });
+map.on('click', (e) => { if (e.planeHit) return; if (selectedHex) deselect(); else if (selectedAirport) closeAirport(); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!els.settings.hidden) toggleSettings(false);
@@ -2207,7 +2389,7 @@ async function enterReplay() {
   deselect();
   toggleFeatured(false);
   toggleSettings(false);
-  for (const p of planes.values()) if (p.shown) { p.marker.remove(); p.shown = false; }
+  for (const p of planes.values()) { if (p.dom) p.marker.remove(); p.dom = false; p.shown = false; }
   document.body.classList.add('replay-on');
   rp.bar.hidden = false;
   replay.layer.addTo(map);
@@ -2370,7 +2552,7 @@ function locateMe(btn) {
 // ---------------------------------------------------------------------
 let moveTimer = null;
 map.on('moveend', () => {
-  updateCounter();
+  applyFilters(); // recompte les avions visibles (canvas ou icônes) et met à jour le compteur
   renderFeatured();
   clearTimeout(moveTimer);
   if (following) return; // le suivi recentre la carte chaque seconde : le rythme normal suffit
