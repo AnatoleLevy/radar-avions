@@ -882,6 +882,9 @@ function applyZoneData(zone, data, b) {
   }
   zone.at = now;
   zone.count = seen.size;
+  // L'avion choisi est suivi en continu (demande directe toutes les ~6 s), sinon son
+  // trajet aurait des trous entre deux passages sur sa zone
+  if (selectedHex && !seen.has(selectedHex)) fetchSelected(selectedHex);
   // Avions disparus : ceux qui devraient être dans ce cercle mais n'y sont plus,
   // ceux qui ne sont plus à l'écran, et ceux qu'aucune zone n'a revus depuis 10 min
   const center = L.latLng(zone.lat, zone.lon);
