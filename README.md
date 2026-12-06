@@ -233,6 +233,14 @@ Autres commandes possibles dans le dossier de l'application :
   apparaissent, même quand il y en a beaucoup en réalité. Le site n'invente jamais de position.
 - Si l'onglet est caché, les mises à jour s'arrêtent pour économiser les requêtes.
 
+- **Actualités des grands aéroports** : une tâche planifiée de l'application Claude cherche
+  sur le web, toutes les 3 heures, les perturbations d'environ 80 grands aéroports (grèves,
+  fermetures, annulations en masse, tempêtes…). Elle les publie dans la branche
+  `infos-aeroports` du dépôt GitHub (fichier `airport-news.json`, dossier local
+  « Radar Avions - infos »). La fiche de l'aéroport les affiche dans « Actualités », avec la
+  source. Cette tâche tourne sur le Mac : elle ne se fait que si l'application Claude est
+  ouverte. Les actualités de plus de 36 heures disparaissent toutes seules.
+
 ## 4. Changer la zone de départ (ou d'autres réglages)
 
 Ouvre le fichier **`public/config.js`** avec un éditeur de texte (TextEdit sur Mac,

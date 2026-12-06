@@ -676,14 +676,14 @@ body { -webkit-tap-highlight-color: transparent; }
 .ap-more { margin: 2px 16px 0; font-size: 12px; color: var(--muted); }
 .ap-box.small { font-size: 12px; }
 .apf-st.st-hold { background: rgba(255, 159, 67, .16); color: #ffb36b; }
-.ap-pert ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ap-pert li { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.45; color: var(--text); }
-.ap-pert li::before { content: ""; position: absolute; left: 0; top: .45em; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.ap-pert li.sev-2::before { background: #ff5a45; }
-.ap-pert li.sev-1::before { background: #ffa53a; }
-.ap-pert li small { color: var(--muted); }
+.ap-pert ul, .ap-news ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ap-pert li, .ap-news li { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.45; color: var(--text); }
+.ap-pert li::before, .ap-news li::before { content: ""; position: absolute; left: 0; top: .45em; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.ap-pert li.sev-2::before, .ap-news li.sev-2::before { background: #ff5a45; }
+.ap-pert li.sev-1::before, .ap-news li.sev-1::before { background: #ffa53a; }
+.ap-pert li small, .ap-news li small { color: var(--muted); }
 .ap-ok { font-size: 13px; color: #6fe0a0; }
-.ap-pert .ap-src { margin-top: 10px; }
+.ap-pert .ap-src, .ap-news .ap-src { margin-top: 10px; }
 
 /* Codes des aéroports (étiquettes créées seulement pour les aéroports visibles) */
 .leaflet-marker-icon.ap-code {
@@ -695,3 +695,5 @@ body { -webkit-tap-highlight-color: transparent; }
 /* Avions dessinés sur le canvas (beaucoup d'avions à l'écran) */
 .plane-canvas { pointer-events: none; }
 #map.plane-hover { cursor: pointer; }
+
+.ap-news a { color: var(--accent, #f4c430); }

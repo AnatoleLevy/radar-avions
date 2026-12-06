@@ -2621,6 +2621,7 @@ function openAirport(a) {
   loadMetar(a);
   loadWiki(a);
   loadFaa();
+  loadNews();
   pollAirportTraffic();
   // Sur téléphone, la fiche couvre le bas de l'écran : on remonte l'aéroport
   if (window.innerWidth <= 760) map.panTo(centerAbovePanel(L.latLng(a[5], a[6]), map.getZoom()));
@@ -2884,6 +2885,34 @@ function airportActivity(a) {
   return out;
 }
 
+// ---------- Actualités des aéroports (cherchées par Claude toutes les 3 heures) ----------
+let newsData = null;
+let newsAt = 0;
+async function loadNews() {
+  if (Date.now() - newsAt < 5 * 60000) return;
+  newsAt = Date.now();
+  try {
+    const res = await fetch(`${API}/api/airport-news`, { cache: 'no-store' });
+    newsData = await res.json();
+  } catch { newsData = null; }
+  if (selectedAirport) renderAirportLive();
+}
+const NEWS_MAX_AGE_H = 36; // une actualité plus ancienne n'est plus affichée
+function airportNewsHtml(a) {
+  if (!newsData || !newsData.ok) return '';
+  const items = (newsData.airports[a[0]] || []).filter((n) => {
+    const t = Date.parse(n.date);
+    return n && n.title && /^https:\/\//.test(n.url || '') && (!isFinite(t) || Date.now() - t < NEWS_MAX_AGE_H * 3600000);
+  });
+  if (!items.length) return '';
+  const when = (d) => { const t = Date.parse(d); return isFinite(t) ? new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : esc(d || ''); };
+  let host = '';
+  return `<h3 class="ap-h">Actualités</h3><div class="ap-box ap-news"><ul>${items.slice(0, 5).map((n) => {
+    try { host = new URL(n.url).hostname.replace(/^www\./, ''); } catch { host = ''; }
+    return `<li class="sev-${n.severity === 2 ? 2 : 1}"><b>${esc(n.title)}</b>${n.summary ? `<br>${esc(n.summary)}` : ''}<br><small>${when(n.date)} · <a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.source || host)}</a></small></li>`;
+  }).join('')}</ul><div class="ap-src">Actualités trouvées sur le web par une recherche automatique de Claude, toutes les 3 heures environ${newsData.updated ? ` (dernière : ${when(newsData.updated)})` : ''}. Elles peuvent être incomplètes ou déjà dépassées : vérifiez auprès de l'aéroport ou de la compagnie.</div></div>`;
+}
+
 // ---------- Perturbations ----------
 let faaData = null;
 let faaAt = 0;
@@ -3009,6 +3038,7 @@ function renderAirportLive() {
   html += us
     ? `<div class="ap-src">D'après les avis officiels de la FAA (aviation civile américaine), la météo de l'aéroport et le trafic autour.</div></div>`
     : `<div class="ap-src"><b>Annulations et retards inconnus</b> : hors des États-Unis, aucune source gratuite et ouverte ne les publie. Seuls la météo et le trafic capté sont analysés. Pour les annulations, consultez le site de l'aéroport ou de la compagnie.</div></div>`;
+  html += airportNewsHtml(a);
   // Trafic
   html += '<h3 class="ap-h">Trafic en direct</h3>';
   if (apTraffic.icao === a[0] && apTraffic.loading) html += '<div class="ap-box muted">Recherche des avions autour de l\'aéroport…</div>';

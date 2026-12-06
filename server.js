@@ -422,6 +422,36 @@ async function getFaa() {
   return faaPending;
 }
 
+// ---------------------------------------------------------------------
+// Actualités des grands aéroports (grèves, fermetures, annulations en masse…)
+// Une tâche planifiée de Claude cherche ces actualités sur le web toutes les 3 heures
+// et les publie dans le fichier airport-news.json de la branche « infos-aeroports »
+// du dépôt GitHub. Le serveur relit ce fichier au plus toutes les 10 minutes.
+// ---------------------------------------------------------------------
+const NEWS_URL = process.env.AIRPORT_NEWS_URL
+  || 'https://raw.githubusercontent.com/AnatoleLevy/radar-avions/infos-aeroports/airport-news.json';
+const NEWS_TTL_MS = 10 * 60000;
+let newsCache = null;
+let newsPending = null;
+async function getAirportNews() {
+  if (newsCache && Date.now() - newsCache.at < NEWS_TTL_MS) return newsCache.value;
+  if (newsPending) return newsPending;
+  newsPending = (async () => {
+    try {
+      const res = await politeFetch(NEWS_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const d = await res.json();
+      const value = { ok: true, updated: d.updated || null, airports: d.airports && typeof d.airports === 'object' ? d.airports : {} };
+      newsCache = { at: Date.now(), value };
+      return value;
+    } catch (e) {
+      // En cas d'échec, on garde la dernière version connue
+      return newsCache ? newsCache.value : { ok: false, error: e.name === 'AbortError' ? 'délai dépassé' : e.message, airports: {} };
+    }
+  })().finally(() => { newsPending = null; });
+  return newsPending;
+}
+
 // Un seul avion, par son code hex (pour continuer à suivre un avion sorti de l'écran)
 function getOneAircraft(hex) {
   const key = `hex:${hex}`;
@@ -583,6 +613,10 @@ const server = http.createServer(async (req, res) => {
   // Avions militaires du monde entier : /api/military
   if (url.pathname === '/api/faa') {
     return sendJson(res, 200, await getFaa());
+  }
+
+  if (url.pathname === '/api/airport-news') {
+    return sendJson(res, 200, await getAirportNews());
   }
 
   if (url.pathname === '/api/notable') {
