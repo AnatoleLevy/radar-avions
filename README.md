@@ -215,8 +215,9 @@ Autres commandes possibles dans le dossier de l'application :
   n'apparaît donc surtout que pour les avions immatriculés aux États-Unis, au Canada ou en
   Australie. Si la fiche d'une base de données ne correspond pas à l'avion (immatriculation ou
   type différents, code réattribué), elle est ignorée plutôt que d'afficher une erreur.
-- Le bouton **Suivre** de la fiche garde l'avion au centre de la carte. Déplacer la carte à la
-  main arrête le suivi. Même sans ce bouton, l'avion choisi continue d'être suivi s'il sort de
+- Le bouton **Suivre** de la fiche garde l'avion au centre de la carte et **masque tous les
+  autres avions**. Le bouton **Arrêter** (ou déplacer la carte à la main) arrête le suivi et
+  les autres avions réapparaissent. Même sans ce bouton, l'avion choisi continue d'être suivi s'il sort de
   la zone affichée.
 - Seule la **zone visible** de la carte est interrogée, toutes les 6 secondes.
 - **Vue large** : les sources limitent chaque recherche à un cercle d'environ 460 km.

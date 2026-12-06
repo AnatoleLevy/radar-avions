@@ -1454,7 +1454,8 @@ function applyFilters() {
   const b = map.getBounds();
   let n = 0;
   for (const p of planes.values()) {
-    p.shown = p.hex === selectedHex || hasAlert(p.ac) || passesFilters(p); // une urgence n'est jamais masquée
+    // Suivi en cours : seul l'avion suivi reste sur la carte. Sinon, une urgence n'est jamais masquée
+    p.shown = p.hex === selectedHex || (!following && (hasAlert(p.ac) || passesFilters(p)));
     if (p.shown && b.contains([p.dispLat, p.dispLon])) n++;
   }
   // Beaucoup d'avions visibles : dessin sur canvas (seuils différents pour ne pas basculer sans arrêt)
@@ -1826,9 +1827,15 @@ function followTarget(p) {
 function setFollow(on) {
   following = on;
   const b = $('panel-follow');
-  if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.lastChild.textContent = on ? 'Suivi' : 'Suivre'; }
+  if (b) {
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.lastChild.textContent = on ? 'Arrêter' : 'Suivre';
+    b.title = on ? 'Arrêter le suivi et réafficher tous les avions' : 'Garder l\'avion au centre de la carte (les autres avions sont masqués)';
+  }
   const p = selectedHex && planes.get(selectedHex);
   if (on && p) map.panTo(followTarget(p));
+  applyFilters(); // pendant le suivi, les autres avions sont masqués
 }
 map.on('dragstart', () => { if (following) setFollow(false); }); // on reprend la main
 
@@ -1950,7 +1957,7 @@ function renderStatic() {
         <div class="fp-airline">${iataOf(cs) ? `<img class="fp-logo" src="${logoUrl(iataOf(cs))}" alt="" onerror="this.remove()">` : ''}<span>${esc(airline || (ac.desc && SHAPES.typeTrusted(ac) ? ac.desc : /^F-W/i.test(ac.r || '') ? 'Avion d\'essai ou de livraison' : 'Compagnie inconnue'))}</span></div>
         <div class="fp-tags">${tags.join('')}</div>
       </div>
-      <button class="follow${following ? ' on' : ''}" id="panel-follow" type="button" aria-pressed="${following}" title="Garder l'avion au centre de la carte">${ICON_LOCATE}<span>${following ? 'Suivi' : 'Suivre'}</span></button>
+      <button class="follow${following ? ' on' : ''}" id="panel-follow" type="button" aria-pressed="${following}" title="${following ? 'Arrêter le suivi et réafficher tous les avions' : 'Garder l\'avion au centre de la carte (les autres avions sont masqués)'}">${ICON_LOCATE}<span>${following ? 'Arrêter' : 'Suivre'}</span></button>
       <button class="close" id="panel-close" type="button" aria-label="Fermer la fiche">${ICON_CLOSE}</button>
     </div>
     <figure class="fp-photo" id="fp-photo">${photoHtml(p)}</figure>`;
