@@ -234,7 +234,7 @@ Autres commandes possibles dans le dossier de l'application :
 - Si l'onglet est caché, les mises à jour s'arrêtent pour économiser les requêtes.
 
 - **Actualités des grands aéroports** : une tâche planifiée de l'application Claude cherche
-  sur le web, toutes les 3 heures, les perturbations d'environ 80 grands aéroports (grèves,
+  sur le web, toutes les 3 heures, les perturbations de 66 grands aéroports (grèves,
   fermetures, annulations en masse, tempêtes…). Elle les publie dans la branche
   `infos-aeroports` du dépôt GitHub (fichier `airport-news.json`, dossier local
   « Radar Avions - infos »). La fiche de l'aéroport les affiche dans « Actualités », avec la

@@ -1140,6 +1140,14 @@ const PRESIDENTIAL = {
 };
 const BIG_SHAPES = new Set(['narrow', 'wide', 'b777', 'a350', 'b747', 'jumbo4', 'quad4', 'tri', 'turboprop4']);
 
+// 747 « ordinaire » (toutes versions, civiles et militaires) : jamais dans « À la une ».
+// Seuls restent les avions présidentiels des États-Unis et du Qatar.
+function isPlain747(ac) {
+  if (!/^(B74|BLCF|BSCA|E4$)/i.test(String(ac.t || '')) && !/\b747|E-4B/i.test(ac.desc || '')) return false;
+  const cs = callsignOf(ac), reg = String(ac.r || '').toUpperCase();
+  return !(cs === 'AF1' || cs === 'AF2' || PRESIDENTIAL[reg] || /^QAF/.test(cs) || /^A7-H/.test(reg) || /VC-25/i.test(ac.desc || ''));
+}
+
 function notability(ac) {
   const reasons = [];
   let score = 0;
@@ -1198,6 +1206,7 @@ function featuredFlights() {
     if (isNum(ac.seen_pos) && ac.seen_pos > 60) return;
     if (SHAPES.shapeOf(ac) === 'vehicle') return;
     const hex = ac.hex.toLowerCase();
+    if (isPlain747(ac) && !hasAlert(ac)) return; // aucun 747, sauf présidentiel ou en urgence
     const n = notability(ac);
     if (n.score < 25) return; // seulement les vols vraiment remarquables
     byHex.set(hex, { hex, ac, fetchedAt, ...n });
