@@ -333,7 +333,7 @@ async function getMilitary() {
 // on ne demande donc ces types que si quelqu'un ouvre « À la une », au plus
 // une fois toutes les 20 minutes, et jamais plus de 250 requêtes par jour.
 // ---------------------------------------------------------------------
-const NOTABLE_CIVIL_TYPES = ['B748', 'BLCF', 'A124', 'B779', 'C919', 'DC3'];
+const NOTABLE_CIVIL_TYPES = ['A124', 'B779', 'C919', 'DC3']; // sans aucun 747 (trop courants)
 const NOTABLE_TTL_MS = 20 * 60000;
 const NOTABLE_DAILY_MAX = 250;
 let notableCache = { at: 0, aircraft: [], errors: [] };

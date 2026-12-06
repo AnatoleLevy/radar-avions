@@ -1117,7 +1117,6 @@ const NOTABLE_TYPES = {
   E737: [65, 'Avion radar E-7 Wedgetail'],
   A124: [70, 'Antonov An-124, l\'un des plus gros avions cargo du monde'],
   AN22: [70, 'Antonov An-22, géant à hélices très rare'],
-  BLCF: [55, 'Boeing Dreamlifter, qui transporte des pièces de 787'],
   C5M: [55, 'C-5 Galaxy, l\'un des plus gros avions militaires'],
   P8: [55, 'Avion de patrouille maritime P-8 Poseidon'],
   K35R: [55, 'Avion ravitailleur en vol KC-135'],
@@ -1132,7 +1131,6 @@ const NOTABLE_TYPES = {
   B779: [65, 'Boeing 777-9 (777X) en vols d\'essai, pas encore en service'],
   DC3: [55, 'Douglas DC-3, avion de légende des années 1930'],
   C919: [45, 'COMAC C919, le nouvel avion de ligne chinois, rare en dehors de la Chine'],
-  B748: [28, 'Boeing 747-8, le plus long avion de ligne'],
 };
 // Avions présidentiels américains (immatriculations militaires connues)
 const PRESIDENTIAL = {
@@ -1246,7 +1244,7 @@ function renderFeatured() {
     </button>`;
   }).join('') : '<div class="feat-empty">Aucun vol remarquable repéré pour le moment.</div>';
   featuredBox.innerHTML = `<h4>À la une</h4>${list}
-    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, avions militaires et avions civils rares (747, Dreamlifter, An-124, 777X…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
+    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, avions militaires et avions civils rares (An-124, 777X, DC-3…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
 }
 
 function toggleFeatured(open) {
@@ -1273,7 +1271,7 @@ function goToFeatured(hex) {
   if (far) map.flyTo(target, zoom, { duration: 1.5 }); else map.panTo(target);
 }
 
-// Avions civils rares du monde entier (747, Dreamlifter, An-124, 777X…), demandés seulement
+// Avions civils rares du monde entier (An-124, 777X, C919, DC-3), demandés seulement
 // quand « À la une » est ouvert (la source limite le nombre de demandes par jour)
 let notableList = [];
 let notableAt = 0;
