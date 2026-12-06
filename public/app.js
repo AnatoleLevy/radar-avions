@@ -1154,10 +1154,13 @@ function notability(ac) {
   }
   const cs0 = callsignOf(ac);
   const reg = String(ac.r || '').toUpperCase();
-  const special = cs0 === 'AF1' || cs0 === 'AF2' || Boolean(PRESIDENTIAL[reg]) || /E-4B/i.test(ac.desc || '');
+  // 747 de l'émir du Qatar (Qatar Amiri Flight) : les seuls 747 civils gardés dans « À la une »
+  const qatarVip = /^B74/i.test(String(ac.t || '')) && (/^QAF/.test(cs0 || '') || /^A7-H/.test(reg));
+  const special = cs0 === 'AF1' || cs0 === 'AF2' || Boolean(PRESIDENTIAL[reg]) || qatarVip || /E-4B/i.test(ac.desc || '');
   if (cs0 === 'AF1' || cs0 === 'AF2') {
     score += 98; reasons.push(cs0 === 'AF1' ? 'Air Force One : le président des États-Unis est à bord' : 'Air Force Two : le vice-président des États-Unis est à bord');
   } else if (PRESIDENTIAL[reg]) { score += 70; reasons.push(PRESIDENTIAL[reg]); }
+  else if (qatarVip) { score += 65; reasons.push('Boeing 747 présidentiel de l\'émir du Qatar (Qatar Amiri Flight)'); }
   else if (/E-4B/i.test(ac.desc || '')) { score += 80; reasons.push('Boeing E-4B « Nightwatch », poste de commandement volant américain'); }
   const t = SHAPES.typeTrusted(ac) ? String(ac.t || '').toUpperCase() : ''; // type périmé : on l'ignore
   if (special) { /* déjà décrit plus haut */ }

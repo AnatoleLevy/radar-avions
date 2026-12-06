@@ -113,7 +113,8 @@ Autres commandes possibles dans le dossier de l'application :
   (Antonov 124…), avions présidentiels, gros avions à très basse altitude…
   Elle couvre les urgences et les avions militaires **du monde entier** (une demande par minute),
   les **avions civils rares du monde entier** (An-124, 777X en
-  essais, C919 hors de Chine, DC-3 ; aucun Boeing 747, trop courant), et les avions rares de la zone affichée.
+  essais, C919 hors de Chine, DC-3). Aucun Boeing 747 de ligne (trop courant) : seuls les 747
+  présidentiels sont gardés (Air Force One des États-Unis, 747-8 de l'émir du Qatar), et les avions rares de la zone affichée.
   La liste garde **6 places pour les civils et 6 pour les militaires**. Les avions civils rares
   viennent d'adsb.lol, qui limite à 500 demandes par jour : ils ne sont demandés que lorsque
   « À la une » est ouvert, au plus une fois toutes les 20 minutes (250 demandes par jour au

@@ -333,7 +333,12 @@ async function getMilitary() {
 // on ne demande donc ces types que si quelqu'un ouvre « À la une », au plus
 // une fois toutes les 20 minutes, et jamais plus de 250 requêtes par jour.
 // ---------------------------------------------------------------------
-const NOTABLE_CIVIL_TYPES = ['A124', 'B779', 'C919', 'DC3']; // sans aucun 747 (trop courants)
+const NOTABLE_CIVIL_TYPES = ['A124', 'B779', 'C919', 'DC3']; // sans aucun 747 (trop courants)…
+// … sauf les 747-8 présidentiels : on demande les 747-8 et on ne garde que ceux de l'émir du
+// Qatar (Qatar Amiri Flight : indicatif QAF…, immatriculation A7-H…). Ceux des États-Unis
+// (VC-25) sont des avions militaires : ils arrivent déjà par la liste militaire.
+const NOTABLE_VIP_747 = ['B748'];
+const isStateB747 = (ac) => /^QAF/i.test(String(ac.flight || '').trim()) || /^A7-H/i.test(String(ac.r || ''));
 const NOTABLE_TTL_MS = 20 * 60000;
 const NOTABLE_DAILY_MAX = 250;
 let notableCache = { at: 0, aircraft: [], errors: [] };
@@ -347,7 +352,7 @@ function refreshNotable() {
     if (notableBudget.day !== today) { notableBudget.day = today; notableBudget.used = 0; }
     const aircraft = [];
     const errors = [];
-    for (const type of NOTABLE_CIVIL_TYPES) {
+    for (const type of [...NOTABLE_CIVIL_TYPES, ...NOTABLE_VIP_747]) {
       // On garde une bonne marge pour le secours d'adsb.lol (zone affichée, urgences)
       if (notableBudget.used >= NOTABLE_DAILY_MAX || (notableBudget.remaining !== null && notableBudget.remaining < 150)) {
         errors.push('quota du jour atteint'); break;
@@ -359,7 +364,10 @@ function refreshNotable() {
         if (Number.isFinite(rem)) notableBudget.remaining = rem;
         if (!res.ok) { errors.push(`${type} : HTTP ${res.status}`); continue; }
         const d = await res.json();
-        for (const ac of d.ac || d.aircraft || []) aircraft.push(ac);
+        for (const ac of d.ac || d.aircraft || []) {
+          if (NOTABLE_VIP_747.includes(type) && !isStateB747(ac)) continue; // 747 de ligne : ignoré
+          aircraft.push(ac);
+        }
       } catch (e) { errors.push(`${type} : ${e.name === 'AbortError' ? 'délai dépassé' : e.message}`); }
     }
     notableCache = { at: Date.now(), aircraft, errors, source: 'adsb.lol' };
