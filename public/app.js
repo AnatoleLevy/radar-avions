@@ -2995,10 +2995,20 @@ function renderAirportLive() {
   // Perturbations
   const dis = airportDisruptions(a, act);
   let html = `<h3 class="ap-h">Perturbations</h3><div class="ap-box ap-pert">`;
+  const us = a[4] === 'US';
+  // Très peu d'avions captés autour : région mal couverte par les antennes de bénévoles
+  const seenCount = act.ground.length + act.arr.length + act.dep.length + act.near.length;
+  const weak = apTraffic.icao === a[0] && !apTraffic.loading && !apTraffic.error && seenCount <= 3;
+  if (weak) dis.push([1, `<b>Très peu d'avions captés ici</b> (${seenCount}) : les antennes de bénévoles sont rares dans cette région. Le trafic affiché est incomplet et ne permet pas de repérer les perturbations.`]);
   html += dis.length
     ? `<ul>${dis.map(([sev, t]) => `<li class="sev-${sev}">${t}</li>`).join('')}</ul>`
-    : `<div class="ap-ok">Aucune perturbation repérée pour le moment.</div>`;
-  html += `<div class="ap-src">D'après la météo de l'aéroport, le trafic autour${a[4] === 'US' ? ' et les avis officiels de la FAA (aviation civile américaine)' : ''}. ${a[4] === 'US' ? '' : 'Pour les aéroports hors des États-Unis, il n\'existe pas de source ouverte des retards officiels : seuls la météo et le trafic sont analysés.'}</div></div>`;
+    : us
+      ? `<div class="ap-ok">Aucune perturbation repérée pour le moment.</div>`
+      // Hors des États-Unis : on ne connaît ni les annulations ni les retards officiels
+      : `<div class="ap-ok">Rien d'anormal dans la météo ni dans le trafic capté.</div>`;
+  html += us
+    ? `<div class="ap-src">D'après les avis officiels de la FAA (aviation civile américaine), la météo de l'aéroport et le trafic autour.</div></div>`
+    : `<div class="ap-src"><b>Annulations et retards inconnus</b> : hors des États-Unis, aucune source gratuite et ouverte ne les publie. Seuls la météo et le trafic capté sont analysés. Pour les annulations, consultez le site de l'aéroport ou de la compagnie.</div></div>`;
   // Trafic
   html += '<h3 class="ap-h">Trafic en direct</h3>';
   if (apTraffic.icao === a[0] && apTraffic.loading) html += '<div class="ap-box muted">Recherche des avions autour de l\'aéroport…</div>';
