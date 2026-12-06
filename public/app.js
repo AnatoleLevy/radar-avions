@@ -2900,16 +2900,27 @@ async function loadNews() {
 const NEWS_MAX_AGE_H = 36; // une actualité plus ancienne n'est plus affichée
 function airportNewsHtml(a) {
   if (!newsData || !newsData.ok) return '';
+  const now = Date.now();
   const items = (newsData.airports[a[0]] || []).filter((n) => {
-    const t = Date.parse(n.date);
-    return n && n.title && /^https:\/\//.test(n.url || '') && (!isFinite(t) || Date.now() - t < NEWS_MAX_AGE_H * 3600000);
+    if (!n || !n.title || !/^https:\/\//.test(n.url || '')) return false;
+    const t = Date.parse(n.date), end = Date.parse(n.end), start = Date.parse(n.start);
+    // Perturbation annoncée (grève prévue…) : affichée jusqu'à sa fin, si elle commence dans moins de 14 jours
+    if (isFinite(end)) return end > now && (!isFinite(start) || start - now < 14 * 86400000);
+    return !isFinite(t) || now - t < NEWS_MAX_AGE_H * 3600000;
   });
   if (!items.length) return '';
   const when = (d) => { const t = Date.parse(d); return isFinite(t) ? new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : esc(d || ''); };
+  const day = (d) => new Date(Date.parse(d)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  const period = (n) => {
+    const st = Date.parse(n.start), en = Date.parse(n.end);
+    if (!isFinite(en)) return '';
+    if (isFinite(st) && st > now) return `<span class="news-when">Prévu ${day(n.start) === day(n.end) ? `le ${day(n.start)}` : `du ${day(n.start)} au ${day(n.end)}`}</span> `;
+    return `<span class="news-when">En cours, jusqu'au ${day(n.end)}</span> `;
+  };
   let host = '';
   return `<h3 class="ap-h">Actualités</h3><div class="ap-box ap-news"><ul>${items.slice(0, 5).map((n) => {
     try { host = new URL(n.url).hostname.replace(/^www\./, ''); } catch { host = ''; }
-    return `<li class="sev-${n.severity === 2 ? 2 : 1}"><b>${esc(n.title)}</b>${n.summary ? `<br>${esc(n.summary)}` : ''}<br><small>${when(n.date)} · <a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.source || host)}</a></small></li>`;
+    return `<li class="sev-${n.severity === 2 ? 2 : 1}">${period(n)}<b>${esc(n.title)}</b>${n.summary ? `<br>${esc(n.summary)}` : ''}<br><small>${when(n.date)} · <a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.source || host)}</a></small></li>`;
   }).join('')}</ul><div class="ap-src">Actualités trouvées sur le web par une recherche automatique de Claude, toutes les 3 heures environ${newsData.updated ? ` (dernière : ${when(newsData.updated)})` : ''}. Elles peuvent être incomplètes ou déjà dépassées : vérifiez auprès de l'aéroport ou de la compagnie.</div></div>`;
 }
 

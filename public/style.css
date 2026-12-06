@@ -697,3 +697,4 @@ body { -webkit-tap-highlight-color: transparent; }
 #map.plane-hover { cursor: pointer; }
 
 .ap-news a { color: var(--accent, #f4c430); }
+.news-when { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: rgba(255,165,58,.16); color: #ffb36b; }
