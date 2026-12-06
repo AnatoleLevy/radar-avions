@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T16:00:00+01:00",
+  "updated": "2026-12-06T22:18:36+01:00",
   "airports": {
     "LFPG": [
       {
@@ -35,6 +35,42 @@
         "severity": 1,
         "start": "2026-12-14T00:00:00+01:00",
         "end": "2026-12-14T23:59:00+01:00"
+      }
+    ],
+    "EBBR": [
+      {
+        "date": "2026-11-23T12:00:00+01:00",
+        "title": "Préavis de grève des contrôleurs aériens belges dès le 9 décembre",
+        "summary": "Les syndicats de Skeyes ont déposé un préavis du 9 décembre au 9 janvier. Aucun jour de grève précis n'est encore connu.",
+        "source": "DH",
+        "url": "https://www.dhnet.be/dernieres-depeches/2026/11/23/nouveau-preavis-de-greve-chez-skeyes-des-le-9-decembre-X5CR5DICHBHEDAI5XOPR5XIIKE/",
+        "severity": 1,
+        "start": "2026-12-09T00:00:00+01:00",
+        "end": "2027-01-09T00:00:00+01:00"
+      }
+    ],
+    "LPPT": [
+      {
+        "date": "2026-09-18T12:00:00+01:00",
+        "title": "Grève des équipages easyJet au Portugal du 19 au 23 décembre",
+        "summary": "Le personnel de cabine d'easyJet basé au Portugal prévoit cinq jours de grève. Des vols easyJet pourraient être annulés à Lisbonne.",
+        "source": "Euronews",
+        "url": "https://fr.euronews.com/business/2026/09/18/les-equipages-de-cabine-deasyjet-au-portugal-annoncent-des-greves-en-octobre-et-decembre",
+        "severity": 1,
+        "start": "2026-12-19T00:00:00+00:00",
+        "end": "2026-12-23T23:59:00+00:00"
+      }
+    ],
+    "YSSY": [
+      {
+        "date": "2026-12-03T11:04:00-05:00",
+        "title": "Arrêts de travail chez Virgin Australia le 7 décembre",
+        "summary": "Une partie du personnel de cabine prévoit deux arrêts de travail d'une heure dans tous les aéroports de la compagnie. Des retards sont possibles.",
+        "source": "Travelers Today",
+        "url": "https://www.travelerstoday.com/articles/61594/20261203/virgin-australia-cabin-crew-set-work-stoppages-december-7-even-another-union-wins-pay-rises.htm",
+        "severity": 1,
+        "start": "2026-12-07T00:00:00+11:00",
+        "end": "2026-12-07T23:59:00+11:00"
       }
     ]
   }
