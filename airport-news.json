@@ -1,4 +1,41 @@
 {
-  "updated": null,
-  "airports": {}
+  "updated": "2026-12-06T16:00:00+01:00",
+  "airports": {
+    "LFPG": [
+      {
+        "date": "2026-11-28T12:00:00+01:00",
+        "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
+        "summary": "La CGT et FO ont déposé des préavis de grève à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Des retards et annulations sont possibles.",
+        "source": "L'Écho touristique",
+        "url": "https://www.lechotouristique.com/transport/groupe-adp-roissy-et-orly-sous-la-menace-d-une-greve-pour-les-departs-de-noel",
+        "severity": 1,
+        "start": "2026-12-17T05:00:00+01:00",
+        "end": "2026-12-20T23:59:00+01:00"
+      }
+    ],
+    "LFPO": [
+      {
+        "date": "2026-11-28T12:00:00+01:00",
+        "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
+        "summary": "La CGT et FO ont déposé des préavis de grève à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Des retards et annulations sont possibles.",
+        "source": "L'Écho touristique",
+        "url": "https://www.lechotouristique.com/transport/groupe-adp-roissy-et-orly-sous-la-menace-d-une-greve-pour-les-departs-de-noel",
+        "severity": 1,
+        "start": "2026-12-17T05:00:00+01:00",
+        "end": "2026-12-20T23:59:00+01:00"
+      }
+    ],
+    "LIRF": [
+      {
+        "date": "2026-11-23T12:00:00+01:00",
+        "title": "Grève de 24 h des services au sol à Rome le 14 décembre",
+        "summary": "Une grève de 24 heures du personnel d'assistance au sol est annoncée à Rome-Fiumicino et Ciampino le 14 décembre. Retards et annulations possibles.",
+        "source": "Travelers Today",
+        "url": "https://www.travelerstoday.com/articles/61370/20261123/italy-flight-strikes-move-december-after-malpensa-walkout-rome-bologna-dates-next.htm",
+        "severity": 1,
+        "start": "2026-12-14T00:00:00+01:00",
+        "end": "2026-12-14T23:59:00+01:00"
+      }
+    ]
+  }
 }
