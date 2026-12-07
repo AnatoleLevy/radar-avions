@@ -327,6 +327,37 @@ async function getMilitary() {
 }
 
 // ---------------------------------------------------------------------
+// Vols spéciaux (pour « À la une ») : vols de Noël SANTA, NASA, chasseurs d'ouragans,
+// avion Zéro-G, avions historiques… adsb.fi permet de chercher plusieurs indicatifs ou
+// immatriculations d'un coup : 2 demandes toutes les 3 minutes au plus.
+// ---------------------------------------------------------------------
+const SPECIAL_CALLSIGNS = ['SANTA', 'SANTA1', 'SANTA01', ...[1, 2, 3, 4, 5].flatMap((d) => [1, 2, 3, 4].map((u) => `SANTA${d}${u}`))];
+const SPECIAL_REGS = ['N941NA', 'N806NA', 'N809NA', 'N926NA', 'N927NA', 'N928NA', 'N42RF', 'N43RF', 'N49RF',
+  'F-WNOV', 'F-RARF', 'N529B', 'G-BEDF', 'PA474', 'N1A', 'N2A', 'N3A'];
+const SPECIAL_TTL_MS = 3 * 60000;
+let specialCache = null;
+let specialPending = null;
+function getSpecial() {
+  if (specialCache && Date.now() - specialCache.at < SPECIAL_TTL_MS) return specialCache.value;
+  if (specialPending) return specialPending;
+  specialPending = (async () => {
+    const aircraft = [], errors = [];
+    for (const q of [`callsign/${SPECIAL_CALLSIGNS.join(',')}`, `registration/${SPECIAL_REGS.join(',')}`]) {
+      try {
+        const res = await throttled(() => politeFetch(`https://opendata.adsb.fi/api/v2/${q}`));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        aircraft.push(...(d.ac || d.aircraft || []));
+      } catch (e) { errors.push(e.name === 'AbortError' ? 'délai dépassé' : e.message); }
+    }
+    const value = { ok: errors.length < 2, source: 'adsb.fi', fetchedAt: Date.now(), aircraft, errors };
+    specialCache = { at: Date.now(), value };
+    return value;
+  })().finally(() => { specialPending = null; });
+  return specialPending;
+}
+
+// ---------------------------------------------------------------------
 // Avions civils rares du monde entier (pour « À la une »)
 // adsb.lol est la seule source gratuite qui permet de chercher un TYPE d'avion
 // partout dans le monde (/v2/type/A388). Elle autorise 500 requêtes par jour :
@@ -624,6 +655,10 @@ const server = http.createServer(async (req, res) => {
     if (stale) refreshNotable(); // en arrière-plan : la réponse part tout de suite
     return sendJson(res, 200, { ok: true, source: 'adsb.lol', fetchedAt: notableCache.at || null,
       refreshing: Boolean(notablePending), aircraft: notableCache.aircraft, errors: notableCache.errors });
+  }
+
+  if (url.pathname === '/api/special') {
+    return sendJson(res, 200, await getSpecial());
   }
 
   if (url.pathname === '/api/military') {

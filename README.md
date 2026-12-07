@@ -115,6 +115,8 @@ Autres commandes possibles dans le dossier de l'application :
   les **avions civils rares du monde entier** (An-124, 777X en
   essais, C919 hors de Chine, DC-3). Aucun Boeing 747 de ligne (trop courant) : seuls les 747
   présidentiels sont gardés (Air Force One des États-Unis, 747-8 de l'émir du Qatar), et les avions rares de la zone affichée.
+  Elle surveille aussi les **vols spéciaux** : vols de Noël SANTA, NASA, chasseurs d'ouragans, avion
+  Zéro-G, avions historiques, Red Arrows… (via adsb.fi, toutes les 3 minutes quand elle est ouverte).
   La liste garde **6 places pour les civils et 6 pour les militaires**. Les avions civils rares
   viennent d'adsb.lol, qui limite à 500 demandes par jour : ils ne sont demandés que lorsque
   « À la une » est ouvert, au plus une fois toutes les 20 minutes (250 demandes par jour au

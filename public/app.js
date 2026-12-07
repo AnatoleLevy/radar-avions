@@ -1145,6 +1145,39 @@ const PRESIDENTIAL = {
 };
 const BIG_SHAPES = new Set(['narrow', 'wide', 'b777', 'a350', 'b747', 'jumbo4', 'quad4', 'tri', 'turboprop4']);
 
+// Vols spéciaux reconnus par leur immatriculation ou leur indicatif : [points, raison]
+const SPECIAL_REGS = {
+  N941NA: [85, 'Super Guppy de la NASA, avion-cargo géant pour fusées'],
+  N806NA: [80, 'ER-2 de la NASA, avion scientifique de très haute altitude'],
+  N809NA: [80, 'ER-2 de la NASA, avion scientifique de très haute altitude'],
+  N926NA: [75, 'WB-57 de la NASA, avion scientifique de haute altitude'],
+  N927NA: [75, 'WB-57 de la NASA, avion scientifique de haute altitude'],
+  N928NA: [75, 'WB-57 de la NASA, avion scientifique de haute altitude'],
+  N42RF: [75, 'Chasseur d\'ouragans de la NOAA (WP-3D Orion)'],
+  N43RF: [75, 'Chasseur d\'ouragans de la NOAA (WP-3D Orion)'],
+  N49RF: [70, 'Chasseur d\'ouragans de la NOAA (Gulfstream IV)'],
+  'F-WNOV': [75, 'Airbus A310 Zéro-G : vol en apesanteur'],
+  'F-RARF': [75, 'Avion du président de la République française'],
+  N529B: [85, 'Bombardier historique B-29 « FIFI »'],
+  'G-BEDF': [85, 'Bombardier historique B-17 « Sally B »'],
+  PA474: [85, 'Bombardier historique Lancaster de la Royal Air Force'],
+  N1A: [60, 'Dirigeable Goodyear'], N2A: [60, 'Dirigeable Goodyear'], N3A: [60, 'Dirigeable Goodyear'],
+};
+function specialFlight(ac) {
+  const cs = callsignOf(ac).toUpperCase();
+  if (/^SANTA\d*$/.test(cs)) {
+    const drop = /^C(130|30J)$/i.test(ac.t || '') || (isNum(ac.dbFlags) && ac.dbFlags & 1);
+    return [97, drop && new Date().getMonth() === 11 ? 'Père Noël : sans doute l\'opération Christmas Drop, largage de cadeaux sur les îles du Pacifique' : 'Vol spécial de Noël'];
+  }
+  const reg = String(ac.r || '').toUpperCase();
+  if (Object.hasOwn(SPECIAL_REGS, reg)) return SPECIAL_REGS[reg];
+  if (/^NASA\d/.test(cs)) return [65, 'Vol de la NASA'];
+  if (/^REDARR[O0]W/.test(cs)) return [75, 'Red Arrows, la patrouille acrobatique britannique'];
+  if (/^JANET\d/.test(cs)) return [65, 'Vol « Janet », la mystérieuse navette des bases secrètes américaines'];
+  if ((isNum(ac.dbFlags) && ac.dbFlags & 1) && /^(SAM|SPAR)\d/.test(cs)) return [58, 'Mission spéciale : transport de hauts responsables américains'];
+  return null;
+}
+
 // 747 « ordinaire » (toutes versions, civiles et militaires) : jamais dans « À la une ».
 // Seuls restent les avions présidentiels des États-Unis et du Qatar.
 function isPlain747(ac) {
@@ -1169,10 +1202,12 @@ function notability(ac) {
   const reg = String(ac.r || '').toUpperCase();
   // 747 de l'émir du Qatar (Qatar Amiri Flight) : les seuls 747 civils gardés dans « À la une »
   const qatarVip = /^B74/i.test(String(ac.t || '')) && (/^QAF/.test(cs0 || '') || /^A7-H/.test(reg));
-  const special = cs0 === 'AF1' || cs0 === 'AF2' || Boolean(PRESIDENTIAL[reg]) || qatarVip || /E-4B/i.test(ac.desc || '');
+  const sf = specialFlight(ac);
+  const special = cs0 === 'AF1' || cs0 === 'AF2' || Boolean(PRESIDENTIAL[reg]) || qatarVip || Boolean(sf) || /E-4B/i.test(ac.desc || '');
   if (cs0 === 'AF1' || cs0 === 'AF2') {
     score += 98; reasons.push(cs0 === 'AF1' ? 'Air Force One : le président des États-Unis est à bord' : 'Air Force Two : le vice-président des États-Unis est à bord');
   } else if (PRESIDENTIAL[reg]) { score += 70; reasons.push(PRESIDENTIAL[reg]); }
+  else if (sf) { score += sf[0]; reasons.push(sf[1]); }
   else if (qatarVip) { score += 65; reasons.push('Boeing 747 présidentiel de l\'émir du Qatar (Qatar Amiri Flight)'); }
   else if (/E-4B/i.test(ac.desc || '')) { score += 80; reasons.push('Boeing E-4B « Nightwatch », poste de commandement volant américain'); }
   const t = SHAPES.typeTrusted(ac) ? String(ac.t || '').toUpperCase() : ''; // type périmé : on l'ignore
@@ -1219,13 +1254,14 @@ function featuredFlights() {
   for (const ac of militaryList) add(ac, militaryAt);
   // Positions des avions civils rares : âge réel = celui de la liste (jusqu'à 20 min)
   for (const ac of notableList) if (Date.now() - notableAt < 25 * 60000) add(ac, notableAt);
+  if (Date.now() - specialAt < 5 * 60000) for (const ac of specialList) add(ac, specialAt);
   for (const p of planes.values()) add(p.ac, p.posTime || Date.now()); // données les plus récentes en dernier
   // Liste variée : au plus 2 avions du même type (sauf les urgences, toujours gardées)
   // et un mélange : 6 places pour les avions civils, 6 pour les militaires
   // (si un groupe en a moins, l'autre complète). Les urgences passent toujours.
   const perType = {};
   const varied = [...byHex.values()].sort((a, b) => b.score - a.score).filter((f) => {
-    if (hasAlert(f.ac)) return true;
+    if (hasAlert(f.ac) || specialFlight(f.ac)) return true;
     const t = f.ac.t || '?';
     perType[t] = (perType[t] || 0) + 1;
     return perType[t] <= 2;
@@ -1261,7 +1297,7 @@ function renderFeatured() {
     </button>`;
   }).join('') : '<div class="feat-empty">Aucun vol remarquable repéré pour le moment.</div>';
   featuredBox.innerHTML = `<h4>À la une</h4>${list}
-    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, avions militaires et avions civils rares (An-124, 777X, DC-3…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
+    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, vols spéciaux (Noël, NASA, avions historiques…), avions militaires et avions civils rares (An-124, 777X, DC-3…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
 }
 
 function toggleFeatured(open) {
@@ -1269,7 +1305,7 @@ function toggleFeatured(open) {
   const willOpen = open ?? featuredBox.hidden;
   featuredBox.hidden = !willOpen;
   featuredBtn.setAttribute('aria-expanded', String(willOpen));
-  if (willOpen) { toggleSettings(false); renderFeatured(); pollMilitary(true); pollNotable(); }
+  if (willOpen) { toggleSettings(false); renderFeatured(); pollMilitary(true); pollNotable(); pollSpecial(); }
 }
 
 // Aller à un vol de la liste : on l'ajoute à la carte s'il est loin, puis on « vole » jusqu'à lui
@@ -1302,6 +1338,20 @@ async function pollNotable() {
     if (d && Array.isArray(d.aircraft)) { notableList = d.aircraft; notableAt = d.fetchedAt || Date.now(); renderFeatured(); }
     notableTimer = setTimeout(pollNotable, d && d.refreshing ? 8000 : 120000);
   } catch { notableTimer = setTimeout(pollNotable, 30000); }
+}
+
+// Vols spéciaux (SANTA, NASA, avions historiques…), cherchés dans le monde entier
+let specialList = [];
+let specialAt = 0;
+let specialTimer = null;
+async function pollSpecial() {
+  clearTimeout(specialTimer);
+  if (!featuredBox || featuredBox.hidden) return;
+  try {
+    const d = await (await fetch(`${API}/api/special`, { cache: 'no-store' })).json();
+    if (d.ok) { specialList = d.aircraft; specialAt = d.fetchedAt; renderFeatured(); }
+  } catch { /* on réessaiera */ }
+  specialTimer = setTimeout(pollSpecial, 3 * 60000);
 }
 
 async function pollMilitary(once) {
