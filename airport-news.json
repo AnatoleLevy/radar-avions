@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T08:12:56+01:00",
+  "updated": "2026-12-07T09:50:59+01:00",
   "airports": {
     "LFPG": [
       {
@@ -93,6 +93,28 @@
         "source": "NonRev Travel News",
         "url": "https://nonrevtravelnews.com/2026/12/06/den-weekend-snowstorm-and-ground-stop-slow-denver-as-faa-rates-sunday-delays-probable/",
         "severity": 1
+      }
+    ],
+    "KATL": [
+      {
+        "date": "2026-12-06T12:00:00-05:00",
+        "title": "Orages à Atlanta : vols retardés dimanche soir",
+        "summary": "Les arrivées ont été suspendues trois fois dimanche soir à cause des orages. Les suspensions sont levées, mais certains départs avaient plus de deux heures de retard.",
+        "source": "The Contrail",
+        "url": "https://www.thecontrail.org/atlanta-airport-ground-stop-today/",
+        "severity": 1
+      }
+    ],
+    "OERK": [
+      {
+        "date": "2026-12-01T12:00:00+11:00",
+        "title": "Riyad : terminal 3 fermé et vols suspendus par plusieurs compagnies",
+        "summary": "Après les attaques d'octobre, l'aéroport n'est que partiellement ouvert (situation au 1er décembre). Etihad a annulé ses vols vers Riyad jusqu'au 31 décembre.",
+        "source": "IBTimes Australia",
+        "url": "https://ibtimes.com.au/middle-east-airport-status-dubai-riyadh-tehran-1879645",
+        "severity": 1,
+        "start": "2026-12-01T00:00:00+03:00",
+        "end": "2026-12-31T23:59:00+03:00"
       }
     ]
   }
