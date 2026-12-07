@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T13:01:21+01:00",
+  "updated": "2026-12-07T15:02:40+01:00",
   "airports": {
     "LFPG": [
       {
@@ -75,11 +75,11 @@
     ],
     "KDEN": [
       {
-        "date": "2026-12-06T12:00:00-07:00",
-        "title": "Neige à Denver : des vols retardés ce week-end",
-        "summary": "Les arrivées ont été en partie suspendues samedi à cause de la mauvaise visibilité. D'autres retards étaient jugés probables dimanche.",
-        "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/06/den-weekend-snowstorm-and-ground-stop-slow-denver-as-faa-rates-sunday-delays-probable/",
+        "date": "2026-12-07T12:00:00+01:00",
+        "title": "Neige à Denver : plus de 750 vols retardés dimanche",
+        "summary": "La neige et le verglas ont retardé 757 vols le 6 décembre, avec seulement 3 annulations. La suspension des arrivées a été levée dimanche matin.",
+        "source": "AirHelp",
+        "url": "https://www.airhelp.com/en/flight-disruptions/denver-airport-snow-delays-cancellations-06122026/",
         "severity": 1
       }
     ],
