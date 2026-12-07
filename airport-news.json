@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T22:18:36+01:00",
+  "updated": "2026-12-07T02:05:36+01:00",
   "airports": {
     "LFPG": [
       {
@@ -71,6 +71,28 @@
         "severity": 1,
         "start": "2026-12-07T00:00:00+11:00",
         "end": "2026-12-07T23:59:00+11:00"
+      }
+    ],
+    "LEBL": [
+      {
+        "date": "2026-12-04T12:00:00+01:00",
+        "title": "Grève des agents de sécurité à Barcelone jusqu'au 7 janvier",
+        "summary": "Des agents des contrôles de sûreté de Barcelone-El Prat mènent des actions de grève, prévues jusqu'au 7 janvier sauf accord. De longues files d'attente sont possibles.",
+        "source": "AirHelp",
+        "url": "https://www.airhelp.com/en/flight-disruptions/barcelona-el-prat-airport-security-strike-04122026/",
+        "severity": 1,
+        "start": "2026-12-04T00:00:00+01:00",
+        "end": "2027-01-07T23:59:00+01:00"
+      }
+    ],
+    "KDEN": [
+      {
+        "date": "2026-12-06T12:00:00-07:00",
+        "title": "Neige à Denver : des vols retardés ce week-end",
+        "summary": "Les arrivées ont été en partie suspendues samedi à cause de la mauvaise visibilité. D'autres retards étaient jugés probables dimanche.",
+        "source": "NonRev Travel News",
+        "url": "https://nonrevtravelnews.com/2026/12/06/den-weekend-snowstorm-and-ground-stop-slow-denver-as-faa-rates-sunday-delays-probable/",
+        "severity": 1
       }
     ]
   }
