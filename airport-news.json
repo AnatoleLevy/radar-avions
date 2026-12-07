@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T09:50:59+01:00",
+  "updated": "2026-12-07T13:01:21+01:00",
   "airports": {
     "LFPG": [
       {
@@ -61,18 +61,6 @@
         "end": "2026-12-23T23:59:00+00:00"
       }
     ],
-    "YSSY": [
-      {
-        "date": "2026-12-03T11:04:00-05:00",
-        "title": "Arrêts de travail chez Virgin Australia le 7 décembre",
-        "summary": "Une partie du personnel de cabine prévoit deux arrêts de travail d'une heure dans tous les aéroports de la compagnie. Des retards sont possibles.",
-        "source": "Travelers Today",
-        "url": "https://www.travelerstoday.com/articles/61594/20261203/virgin-australia-cabin-crew-set-work-stoppages-december-7-even-another-union-wins-pay-rises.htm",
-        "severity": 1,
-        "start": "2026-12-07T00:00:00+11:00",
-        "end": "2026-12-07T23:59:00+11:00"
-      }
-    ],
     "LEBL": [
       {
         "date": "2026-12-04T12:00:00+01:00",
@@ -115,6 +103,66 @@
         "severity": 1,
         "start": "2026-12-01T00:00:00+03:00",
         "end": "2026-12-31T23:59:00+03:00"
+      }
+    ],
+    "KBOS": [
+      {
+        "date": "2026-12-07T12:00:00+01:00",
+        "title": "Vents forts à Boston : retards possibles le 7 décembre",
+        "summary": "Air Canada permet de modifier sans frais certains vols de ce lundi à cause du vent. La FAA juge possibles des retards ou des arrêts temporaires des vols.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/07/air-canada-issues-travel-waivers-as-strong-winds-threaten-us-and-canadian-flights/",
+        "severity": 1,
+        "start": "2026-12-07T00:00:00-05:00",
+        "end": "2026-12-07T23:59:00-05:00"
+      }
+    ],
+    "KEWR": [
+      {
+        "date": "2026-12-07T12:00:00+01:00",
+        "title": "Vents forts à Newark : retards possibles le 7 décembre",
+        "summary": "Air Canada permet de modifier sans frais certains vols de ce lundi à cause du vent. La FAA juge possibles des retards ou des arrêts temporaires des vols.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/07/air-canada-issues-travel-waivers-as-strong-winds-threaten-us-and-canadian-flights/",
+        "severity": 1,
+        "start": "2026-12-07T00:00:00-05:00",
+        "end": "2026-12-07T23:59:00-05:00"
+      }
+    ],
+    "KLGA": [
+      {
+        "date": "2026-12-07T12:00:00+01:00",
+        "title": "Vents forts à LaGuardia : retards possibles le 7 décembre",
+        "summary": "Air Canada permet de modifier sans frais certains vols de ce lundi à cause du vent. La FAA juge possibles des retards ou des arrêts temporaires des vols.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/07/air-canada-issues-travel-waivers-as-strong-winds-threaten-us-and-canadian-flights/",
+        "severity": 1,
+        "start": "2026-12-07T00:00:00-05:00",
+        "end": "2026-12-07T23:59:00-05:00"
+      }
+    ],
+    "CYUL": [
+      {
+        "date": "2026-12-07T12:00:00+01:00",
+        "title": "Vents forts à Montréal : retards possibles le 7 décembre",
+        "summary": "Air Canada permet de modifier sans frais certains vols de ce lundi à cause du vent.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/07/air-canada-issues-travel-waivers-as-strong-winds-threaten-us-and-canadian-flights/",
+        "severity": 1,
+        "start": "2026-12-07T00:00:00-05:00",
+        "end": "2026-12-07T23:59:00-05:00"
+      }
+    ],
+    "EHAM": [
+      {
+        "date": "2026-12-07T12:00:00+01:00",
+        "title": "KLM supprime 92 vols long-courriers à Amsterdam fin décembre",
+        "summary": "Par manque d'avions, KLM retire 46 arrivées et 46 départs à Schiphol dans la seconde moitié de décembre.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/klm-cancels-92-long-haul-flights-at-schiphol-in-late-december-2026-12-16/",
+        "severity": 1,
+        "start": "2026-12-16T00:00:00+01:00",
+        "end": "2026-12-31T23:59:00+01:00"
       }
     ]
   }
