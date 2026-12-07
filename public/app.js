@@ -572,7 +572,7 @@ const PlaneCanvas = L.Layer.extend({
     m.on('move', this._onMove, this);
     m.on('zoomanim', this._anim, this);
     m.on('zoomstart', this._zs, this);
-    m.on('zoomend', this._ze, this);
+    m.on('zoomend moveend', this._ze, this);
     this._reset();
   },
   onRemove(m) {
@@ -580,15 +580,20 @@ const PlaneCanvas = L.Layer.extend({
     m.off('move', this._onMove, this);
     m.off('zoomanim', this._anim, this);
     m.off('zoomstart', this._zs, this);
-    m.off('zoomend', this._ze, this);
+    m.off('zoomend moveend', this._ze, this);
     L.DomUtil.remove(this._c);
   },
   // Pendant un glissement, on redessine au plus une fois par image
   _zs() { this._zooming = true; },
   _ze() { this._zooming = false; },
   _onMove() {
-    if (this._raf || this._zooming) return;
-    this._raf = requestAnimationFrame(() => { this._raf = 0; if (!this._zooming) this._reset(); });
+    const m = this._map;
+    if (m._animatingZoom) return; // zoom animé en CSS : c'est _anim qui s'en occupe
+    // Vol vers un avion (flyTo) ou pincement : la carte change à chaque image. On redessine
+    // tout de suite, sinon les avions restent collés à l'écran et semblent voyager avec elle
+    if (this._zooming) { this._reset(); return; }
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this._map && !this._map._animatingZoom) this._reset(); });
   },
   _reset() {
     const m = this._map, size = m.getSize(), dpr = window.devicePixelRatio || 1;
@@ -1404,7 +1409,7 @@ function targetPos(p, now) {
 
 let mapZooming = false;
 map.on('zoomstart', () => { mapZooming = true; });
-map.on('zoomend', () => { mapZooming = false; });
+map.on('zoomend moveend', () => { mapZooming = false; }); // moveend : un vol interrompu ne signale pas la fin du zoom
 let lastFrame = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
@@ -1470,8 +1475,10 @@ function applyFilters() {
   }
   // Beaucoup d'avions visibles : dessin sur canvas (seuils différents pour ne pas basculer sans arrêt)
   canvasMode = canvasMode ? n > CANVAS_OFF : n > CANVAS_ON;
+  const near = b.pad(0.5);
   for (const p of planes.values()) {
-    const dom = p.shown && (!canvasMode || p.hex === selectedHex || hasAlert(p.ac));
+    // Icône HTML seulement près de l'écran : inutile d'en créer des milliers pour des avions invisibles
+    const dom = p.shown && (p.hex === selectedHex || hasAlert(p.ac) || (!canvasMode && near.contains([p.dispLat, p.dispLon])));
     if (dom && !p.dom) {
       p.marker.setLatLng([p.dispLat, p.dispLon]).addTo(map);
       p.dom = true;
