@@ -25,7 +25,7 @@ pas de clé API, rien à payer.
 
 ---
 
-## 1. Ce qu'il faut installer (une seule fois)
+## 1. Ce qu'il faut installer (seulement pour la version localhost)
 
 L'application a besoin de **Node.js**, un programme gratuit qui fait tourner le
 petit serveur local.
@@ -41,9 +41,18 @@ petit serveur local.
 > et ton ordinateur les demande à adsb.fi. Il n'utilise **aucune bibliothèque
 > externe**, seulement Node.js.
 
-## 2. Lancer l'application
+## 2. Ouvrir le site
 
-### Le plus simple : double-clic
+### En ligne, rien à installer (Render)
+
+**➡️ [https://radar-avions.onrender.com](https://radar-avions.onrender.com)**
+
+C'est l'adresse à utiliser sur iPad, iPhone ou n'importe quel ordinateur.
+
+### Sur ton ordinateur (localhost) : double-clic
+
+Cette version ne marche que sur l'ordinateur où l'application est installée (étape 1).
+
 
 - **Mac** : double-clique sur **`Lancer Radar Avions.command`**.
   La première fois, macOS peut refuser (« développeur non identifié ») :
@@ -296,6 +305,8 @@ Limite : le bouton **ma position** (le viseur) ne marchera pas de cette façon, 
 n'autorisent la localisation que sur `localhost` ou en `https`.
 
 ## 6. Sur iPad (et partout) : la version en ligne
+
+**Le site est déjà en ligne ici : [https://radar-avions.onrender.com](https://radar-avions.onrender.com)**
 
 L'iPad ne peut pas faire tourner `server.js`. On met donc **toute l'application chez un
 hébergeur gratuit, Render**, qui la fait tourner à votre place. Elle marche ensuite
