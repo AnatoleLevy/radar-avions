@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T18:03:43+01:00",
+  "updated": "2026-12-07T21:56:40+01:00",
   "airports": {
     "LFPG": [
       {
@@ -107,19 +107,19 @@
     ],
     "KBOS": [
       {
-        "date": "2026-12-07T12:00:00+01:00",
-        "title": "Vents forts à Boston : retards possibles le 7 décembre",
-        "summary": "Air Canada permet de modifier sans frais certains vols de ce lundi à cause du vent. La FAA juge possibles des retards ou des arrêts temporaires des vols.",
-        "source": "RusTourismNews",
-        "url": "https://www.rustourismnews.com/2026/12/07/air-canada-issues-travel-waivers-as-strong-winds-threaten-us-and-canadian-flights/",
-        "severity": 1,
+        "date": "2026-12-07T20:55:49+00:00",
+        "source": "FAA",
+        "url": "https://nasstatus.faa.gov/api/airport-status-information",
         "start": "2026-12-07T00:00:00-05:00",
-        "end": "2026-12-07T23:59:00-05:00"
+        "end": "2026-12-07T23:59:00-05:00",
+        "title": "Vents forts à Boston : arrivées retardées lundi",
+        "summary": "La FAA limite les arrivées à cause du vent. Retards : 1 h 07 en moyenne, jusqu'à 2 h 37.",
+        "severity": 1
       }
     ],
     "KEWR": [
       {
-        "date": "2026-12-07T17:02:41+00:00",
+        "date": "2026-12-07T20:55:49+00:00",
         "title": "Vents forts à Newark : arrivées retardées lundi",
         "summary": "La FAA limite les arrivées à cause du vent. Retards : 38 minutes en moyenne, jusqu'à 1 h 24.",
         "source": "FAA",
@@ -131,14 +131,14 @@
     ],
     "KLGA": [
       {
-        "date": "2026-12-07T17:02:41+00:00",
-        "title": "Vents forts à LaGuardia : arrivées retardées lundi",
-        "summary": "La FAA limite les arrivées à cause du vent. Retards : 1 h 13 en moyenne, jusqu'à 2 h 21.",
+        "date": "2026-12-07T20:55:49+00:00",
         "source": "FAA",
         "url": "https://nasstatus.faa.gov/api/airport-status-information",
-        "severity": 1,
         "start": "2026-12-07T00:00:00-05:00",
-        "end": "2026-12-07T23:59:00-05:00"
+        "end": "2026-12-07T23:59:00-05:00",
+        "title": "Vents forts à LaGuardia : jusqu'à 6 heures de retard lundi",
+        "summary": "La FAA limite les arrivées à cause du vent. Retards : 2 h 11 en moyenne, jusqu'à 6 h 09. Les départs ont plus d'une heure de retard.",
+        "severity": 2
       }
     ],
     "CYUL": [
@@ -172,6 +172,18 @@
         "summary": "Des vols de Guarulhos ont été déroutés lundi à cause du mauvais temps, qui a aussi coupé le courant dans la région.",
         "source": "The Rio Times",
         "url": "https://riotimesonline.com/congonhas-airport-power-failure-windstorm-sao-paulo",
+        "severity": 1
+      }
+    ],
+    "CYYZ": [
+      {
+        "date": "2026-12-07T12:00:00-05:00",
+        "source": "Open Jaw",
+        "url": "https://openjaw.com/newsroom/airline/2026/12/07/toronto-montreal-ottawa-new-york-airports-under-wind-advisories/",
+        "start": "2026-12-07T00:00:00-05:00",
+        "end": "2026-12-07T23:59:00-05:00",
+        "title": "Vents forts à Toronto : retards possibles le 7 décembre",
+        "summary": "Air Canada prévient que le vent peut perturber les vols toute la journée de lundi. Les arrivées avaient déjà été limitées dimanche soir.",
         "severity": 1
       }
     ]
