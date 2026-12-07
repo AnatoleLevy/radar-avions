@@ -1,5 +1,12 @@
 # Radar Avions
 
+## 👉 [Ouvrir le site : radar-avions.onrender.com](https://radar-avions.onrender.com)
+
+Sur ordinateur, iPad ou iPhone. Un code d'accès peut être demandé, et le premier chargement
+prend parfois une minute (le site se réveille).
+
+---
+
 Une petite application web personnelle pour voir **les avions en direct sur une carte**,
 dans l'esprit des grands sites de suivi de vols. Tout est gratuit et open source : pas de compte,
 pas de clé API, rien à payer.
