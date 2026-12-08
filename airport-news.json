@@ -1,7 +1,15 @@
 {
-  "updated": "2026-12-08T04:54:49+01:00",
+  "updated": "2026-12-08T08:10:14+01:00",
   "airports": {
     "LFPG": [
+      {
+        "date": "2026-12-07T16:45:00+01:00",
+        "title": "Brouillard à Roissy : 275 départs retardés lundi",
+        "summary": "Près de la moitié des départs comptés lundi après-midi étaient en retard, avec 4 annulations. Le brouillard devait durer jusqu'à mardi en fin de matinée.",
+        "source": "The Contrail",
+        "url": "https://www.thecontrail.org/paris-cdg-fog-delays/",
+        "severity": 1
+      },
       {
         "date": "2026-11-28T12:00:00+01:00",
         "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
@@ -27,11 +35,11 @@
     ],
     "LIRF": [
       {
-        "date": "2026-11-23T12:00:00+01:00",
-        "title": "Grève de 24 h des services au sol à Rome le 14 décembre",
-        "summary": "Une grève de 24 heures du personnel d'assistance au sol est annoncée à Rome-Fiumicino et Ciampino le 14 décembre. Retards et annulations possibles.",
-        "source": "Travelers Today",
-        "url": "https://www.travelerstoday.com/articles/61370/20261123/italy-flight-strikes-move-december-after-malpensa-walkout-rome-bologna-dates-next.htm",
+        "date": "2026-12-05T13:30:00+01:00",
+        "title": "Grève à Rome le 14 décembre : services au sol et sûreté",
+        "summary": "Une grève de 24 h des services au sol est annoncée à Fiumicino et Ciampino, avec un arrêt des agents de sûreté de 10 h à 18 h.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
         "start": "2026-12-14T00:00:00+01:00",
         "end": "2026-12-14T23:59:00+01:00"
@@ -51,13 +59,23 @@
     ],
     "LEBL": [
       {
-        "date": "2026-12-04T12:00:00+01:00",
-        "title": "Grève des agents de sécurité à Barcelone jusqu'au 7 janvier",
-        "summary": "Des agents des contrôles de sûreté de Barcelone-El Prat mènent des actions de grève, prévues jusqu'au 7 janvier sauf accord. De longues files d'attente sont possibles.",
-        "source": "AirHelp",
-        "url": "https://www.airhelp.com/en/flight-disruptions/barcelona-el-prat-airport-security-strike-04122026/",
+        "date": "2026-12-05T13:30:00+01:00",
+        "title": "Grève des agents de sûreté à Barcelone ce mardi 8 décembre",
+        "summary": "Des agents des contrôles de sûreté sont appelés à la grève. De longues files d'attente sont possibles.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
-        "start": "2026-12-04T00:00:00+01:00",
+        "start": "2026-12-08T00:00:00+01:00",
+        "end": "2026-12-08T23:59:00+01:00"
+      },
+      {
+        "date": "2026-12-05T13:30:00+01:00",
+        "title": "Grève de la sûreté à Barcelone prévue du 21 décembre au 7 janvier",
+        "summary": "Sans accord, les agents des contrôles de sûreté seront de nouveau en grève pendant les fêtes.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
+        "severity": 1,
+        "start": "2026-12-21T00:00:00+01:00",
         "end": "2027-01-07T23:59:00+01:00"
       }
     ],
@@ -83,19 +101,15 @@
         "end": "2026-12-31T23:59:00+03:00"
       }
     ],
-    "CYUL": [
-      {
-        "date": "2026-12-07T12:00:00+01:00",
-        "title": "Vents forts à Montréal : retards possibles le 7 décembre",
-        "summary": "Air Canada permet de modifier sans frais certains vols de ce lundi à cause du vent.",
-        "source": "RusTourismNews",
-        "url": "https://www.rustourismnews.com/2026/12/07/air-canada-issues-travel-waivers-as-strong-winds-threaten-us-and-canadian-flights/",
-        "severity": 1,
-        "start": "2026-12-07T00:00:00-05:00",
-        "end": "2026-12-07T23:59:00-05:00"
-      }
-    ],
     "EHAM": [
+      {
+        "date": "2026-12-07T16:38:00+01:00",
+        "title": "Brouillard à Amsterdam : des dizaines de vols perturbés lundi",
+        "summary": "Le brouillard a causé des dizaines d'annulations et de retards lundi, surtout vers le Royaume-Uni.",
+        "source": "Routes News",
+        "url": "https://routes-news.com/fog-disrupts-flights-between-amsterdam-schiphol-and-the-uk",
+        "severity": 1
+      },
       {
         "date": "2026-12-07T12:00:00+01:00",
         "title": "KLM supprime 92 vols long-courriers à Amsterdam fin décembre",
@@ -105,18 +119,6 @@
         "severity": 1,
         "start": "2026-12-16T00:00:00+01:00",
         "end": "2026-12-31T23:59:00+01:00"
-      }
-    ],
-    "CYYZ": [
-      {
-        "date": "2026-12-07T12:00:00-05:00",
-        "source": "Open Jaw",
-        "url": "https://openjaw.com/newsroom/airline/2026/12/07/toronto-montreal-ottawa-new-york-airports-under-wind-advisories/",
-        "start": "2026-12-07T00:00:00-05:00",
-        "end": "2026-12-07T23:59:00-05:00",
-        "title": "Vents forts à Toronto : retards possibles le 7 décembre",
-        "summary": "Air Canada prévient que le vent peut perturber les vols toute la journée de lundi. Les arrivées avaient déjà été limitées dimanche soir.",
-        "severity": 1
       }
     ],
     "LEMD": [
@@ -129,6 +131,26 @@
         "severity": 1,
         "start": "2026-12-01T00:00:00+01:00",
         "end": "2027-01-31T23:59:00+01:00"
+      }
+    ],
+    "KLGA": [
+      {
+        "date": "2026-12-07T21:00:00-05:00",
+        "title": "Vent à LaGuardia : longs retards lundi soir",
+        "summary": "Les arrivées ont été suspendues puis ralenties lundi, avec 2 h 42 de retard en moyenne. Les restrictions sont levées, mais des retards restent possibles mardi.",
+        "source": "The Contrail",
+        "url": "https://www.thecontrail.org/east-coast-flight-delays-today-wind/",
+        "severity": 1
+      }
+    ],
+    "KBOS": [
+      {
+        "date": "2026-12-07T21:00:00-05:00",
+        "title": "Vent à Boston : arrivées suspendues puis ralenties lundi",
+        "summary": "Les vols vers Boston ont eu environ 1 h 07 de retard en moyenne lundi. Les restrictions ont été levées dans la soirée.",
+        "source": "The Contrail",
+        "url": "https://www.thecontrail.org/east-coast-flight-delays-today-wind/",
+        "severity": 1
       }
     ]
   }
