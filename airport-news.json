@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T22:31:25+01:00",
+  "updated": "2026-12-09T00:16:48+01:00",
   "airports": {
     "LFPG": [
       {
@@ -59,16 +59,6 @@
     ],
     "LEBL": [
       {
-        "date": "2026-12-05T13:30:00+01:00",
-        "title": "Grève des agents de sûreté à Barcelone ce mardi 8 décembre",
-        "summary": "Des agents des contrôles de sûreté sont appelés à la grève. De longues files d'attente sont possibles.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
-        "severity": 1,
-        "start": "2026-12-08T00:00:00+01:00",
-        "end": "2026-12-08T23:59:00+01:00"
-      },
-      {
         "date": "2026-12-07T12:00:00+01:00",
         "title": "Grève de la sûreté à Barcelone prévue du 21 décembre au 7 janvier",
         "summary": "Sans accord, les agents des contrôles de sûreté seront de nouveau en grève pendant les fêtes. Une médiation est prévue le 11 décembre.",
@@ -77,16 +67,6 @@
         "severity": 1,
         "start": "2026-12-21T00:00:00+01:00",
         "end": "2027-01-07T23:59:00+01:00"
-      }
-    ],
-    "KDEN": [
-      {
-        "date": "2026-12-07T12:00:00+01:00",
-        "title": "Neige à Denver : plus de 750 vols retardés dimanche",
-        "summary": "La neige et le verglas ont retardé 757 vols le 6 décembre, avec seulement 3 annulations. La suspension des arrivées a été levée dimanche matin.",
-        "source": "AirHelp",
-        "url": "https://www.airhelp.com/en/flight-disruptions/denver-airport-snow-delays-cancellations-06122026/",
-        "severity": 1
       }
     ],
     "OERK": [
