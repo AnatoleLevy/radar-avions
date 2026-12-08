@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T13:42:28+01:00",
+  "updated": "2026-12-08T17:25:52+01:00",
   "airports": {
     "LFPG": [
       {
@@ -91,11 +91,11 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-01T12:00:00+11:00",
-        "title": "Riyad : terminal 3 fermé et vols suspendus par plusieurs compagnies",
-        "summary": "Après les attaques d'octobre, l'aéroport n'est que partiellement ouvert (situation au 1er décembre). Etihad a annulé ses vols vers Riyad jusqu'au 31 décembre.",
-        "source": "IBTimes Australia",
-        "url": "https://ibtimes.com.au/middle-east-airport-status-dubai-riyadh-tehran-1879645",
+        "date": "2026-12-08T08:37:00+00:00",
+        "title": "Riyad : plusieurs compagnies prolongent l'arrêt de leurs vols",
+        "summary": "Etihad suspend ses vols entre Abou Dabi et Riyad jusqu'au 31 décembre. Emirates n'a pas repris ses vols passagers et British Airways ne reviendra pas avant le 11 janvier.",
+        "source": "Routes News",
+        "url": "https://routes-news.com/etihad-extends-riyadh-and-dammam-flight-suspensions-to-31-december",
         "severity": 1,
         "start": "2026-12-01T00:00:00+03:00",
         "end": "2026-12-31T23:59:00+03:00"
