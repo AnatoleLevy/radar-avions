@@ -219,6 +219,26 @@
     glider: build({ fw: 1.7, nose: 13, tail: 57, noseLen: 5, tailLen: 16,
       wing: { y: 24, root: 5, span: 30.5, sweep: 0.5, tip: 2, fillet: 0 },
       tailp: { y: 53, span: 7, sweep: 0, root: 3.6, tip: 2.6 } }),
+    // Bombardier B-52 : plus large que long, ailes fines très en flèche,
+    // 8 réacteurs groupés par deux sous les ailes
+    b52: build({ fw: 2.5, nose: 5, tail: 59, noseLen: 5, tailLen: 11, tailTip: 0.3, fin: true,
+      wing: { y: 17, root: 9.5, span: 31, sweep: 19, tip: 3.6, fillet: 2.5 },
+      tailp: { y: 49.5, span: 10, sweep: 5.5, root: 5.5, tip: 2.6 },
+      engines: [9.2, 12.2, 18.2, 21.2].map((dx) => ({ dx, w: 2.1, l: 7.5, fwd: 0.8 })) }),
+    // Bombardier B-1 : long nez pointu, ailes mobiles, 4 réacteurs groupés sous le ventre
+    b1: (() => {
+      const d = build({ fw: 2.9, nose: 2, tail: 62, noseLen: 15, tailLen: 14, tailTip: 0.12, fin: true,
+        wing: { y: 29, root: 11, span: 28, sweep: 11, tip: 2.6, fillet: 0 },
+        tailp: { y: 52, span: 10, sweep: 5, root: 6, tip: 2.4 },
+        rear: [{ y: 36, w: 4, l: 14 }] });
+      d.base += ' ' + both([[34.5, 15, 0], [42, 33, 1], [40, 42, 1], [34, 42, 0]]).join(' ');
+      return d;
+    })(),
+    // Bombardier furtif B-2 : aile volante, sans fuselage ni queue
+    b2: {
+      base: roundPoly(mirror([[32, 18, 0], [62, 41.5, 1], [59.5, 44.5, 0.8], [50, 38, 0.5], [43.5, 43.5, 0.5], [37.5, 39, 0.5], [32, 44, 0]])),
+      detail: '',
+    },
     fighter: {
       base: roundPoly(mirror([[32, 2, 0], [33.8, 8, 2], [35, 16, 0], [35.2, 21, 0], [41, 25.5, 0.6], [41, 27.2, 0.6],
         [35.5, 27.5, 0], [35.8, 29, 0], [56, 47, 1.4], [56, 51, 1], [37.5, 51, 0], [35.6, 58, 0.6], [33.2, 61.5, 0.6]])),
@@ -237,13 +257,13 @@
 
   // Taille à l'écran (en pixels) : un A380 apparaît plus gros qu'un Cessna
   const SIZES = { trainer: 24, jumbo4: 39, b747: 40, b777: 37, a350: 35, quad4: 36, tri: 36, wide: 35, narrow: 30, rearjet: 27, turboprop: 27,
-    turboprop4: 33, bizjet: 24, light: 22, glider: 23, fighter: 26, heli: 27, vehicle: 12 };
+    turboprop4: 33, bizjet: 24, light: 22, glider: 23, b52: 42, b1: 36, b2: 36, fighter: 26, heli: 27, vehicle: 12 };
 
   // Noms en français (affichés dans le panneau d'informations)
   const LABELS = { trainer: 'Avion d\'entraînement à hélice', jumbo4: 'Très gros porteur à deux ponts, 4 réacteurs', b747: 'Boeing 747, 4 réacteurs', b777: 'Boeing 777, 2 très gros réacteurs', a350: 'Airbus A350, 2 réacteurs', quad4: 'Long-courrier, 4 réacteurs', tri: 'Triréacteur',
     wide: 'Long-courrier, 2 réacteurs', narrow: 'Moyen-courrier, 2 réacteurs', rearjet: 'Jet régional (moteurs à l\'arrière)',
     turboprop: 'Bimoteur à hélices', turboprop4: 'Quadrimoteur à hélices', bizjet: 'Jet d\'affaires', light: 'Avion léger',
-    glider: 'Planeur', fighter: 'Avion militaire / de chasse', heli: 'Hélicoptère', vehicle: 'Véhicule au sol' };
+    glider: 'Planeur', b52: 'Bombardier B-52, 8 réacteurs', b1: 'Bombardier B-1, 4 réacteurs', b2: 'Bombardier furtif B-2, aile volante', fighter: 'Avion militaire / de chasse', heli: 'Hélicoptère', vehicle: 'Véhicule au sol' };
 
   // ---------------------------------------------------------------
   // Type d'appareil (champ « t », code OACI comme A388) -> silhouette
@@ -261,7 +281,10 @@
     ['wide', /^(A30\d|A30B|A310|A33\d|B76\d|B78\d|B78X|IL86|K46|KC46|MRTT)/],
     ['turboprop4', /^(A400|C130|C30J|L188|AN12|DHC7|P3$|ATL2|E2C|E2D|C160)/],
     ['trainer', /^(PC21|PC7|PC9|PC9M|T6$|TEX2|TUCA|EMB314|T27|F260|SF26|G12T)/],
-    ['fighter', /^(EUFI|RFAL|F16|F15|F18|FA18|F35|F22|F14|F4$|F5$|M2000|MIR2|MIR4|GRIF|TORN|HAWK|ALPH|A10|L39|L159|M346|M345|T38|T45|SU2[4-7]|SU3[0-5]|MG29|MG31|J39|AJET|B1$|B1B|B2$|B52|K8|MB339|SB39)/],
+    ['b52', /^B52/],
+    ['b1', /^B1B?$/],
+    ['b2', /^B2$/],
+    ['fighter', /^(EUFI|RFAL|F16|F15|F18|FA18|F35|F22|F14|F4$|F5$|M2000|MIR2|MIR4|GRIF|TORN|HAWK|ALPH|A10|L39|L159|M346|M345|T38|T45|SU2[4-7]|SU3[0-5]|MG29|MG31|J39|AJET|K8|MB339|SB39)/],
     ['rearjet', /^(CRJ\d|T134|CRJX|E135|E145|E35L|F100|F70|F28|MD8\d|MD9\d|B712|DC9\d|SU95|ARJ21)/],
     ['bizjet', /^(C25[A-C]|C500|C501|C510|C525|C526|C550|C551|C55B|C560|C56X|C650|C680|C68A|C700|C750|CL30|CL35|CL60|CL64|GL5T|GL6T|GL7T|GLEX|GLF\d|G150|G200|G280|GA[5-8]C|F2TH|F900|FA50|FA6X|FA7X|FA8X|FA10|FA20|E50P|E55P|E545|E550|E500|LJ\d\d|PC24|H25[A-C]|HA4T|HDJT|PRM1|EA50|SF50|BE40|PRM|ASTR|WW24|GALX|C68|D328J|J328)/],
     ['narrow', /^(A31[89]|A32\d|A3[12]N|A19N|A20N|A21N|A22[01]|BCS[13]|B73\d|B3[789]M|B3XM|B75\d|E17\d|E19\d|E2\d\d|E75[LS]|E290|E295|C919|SU9|T204|TU34|A148|MC21|BA11|B721|B722)/],

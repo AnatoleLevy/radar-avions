@@ -432,7 +432,7 @@ const airlineCode = (ac) => { const m = /^([A-Z]{3})\d/.exec(callsignOf(ac)); re
 function categoryOf(ac) {
   const code = airlineCode(ac);
   const shape = SHAPES.shapeOf(ac);
-  if ((isNum(ac.dbFlags) && ac.dbFlags & 1) || MIL_OPS.has(code) || shape === 'fighter') return 'military';
+  if ((isNum(ac.dbFlags) && ac.dbFlags & 1) || MIL_OPS.has(code) || ['fighter', 'b52', 'b1', 'b2'].includes(shape)) return 'military';
   if (shape === 'heli') return 'heli';
   if (shape === 'vehicle') return 'other';
   if ((code && CARGO_OPS.has(code)) || /cargo|freight/i.test(ac.ownOp || '')) return 'cargo';
@@ -1143,7 +1143,7 @@ const PRESIDENTIAL = {
   '92-9000': 'VC-25A, avion présidentiel américain (« Air Force One » quand le président est à bord)',
   '25-33000': 'Boeing 747-8 présidentiel américain (« Air Force One » quand le président est à bord)',
 };
-const BIG_SHAPES = new Set(['narrow', 'wide', 'b777', 'a350', 'b747', 'jumbo4', 'quad4', 'tri', 'turboprop4']);
+const BIG_SHAPES = new Set(['narrow', 'wide', 'b777', 'a350', 'b747', 'jumbo4', 'quad4', 'tri', 'turboprop4', 'b52', 'b1', 'b2']);
 
 // Vols spéciaux reconnus par leur immatriculation ou leur indicatif : [points, raison]
 const SPECIAL_REGS = {
