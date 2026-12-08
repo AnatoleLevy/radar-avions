@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T21:56:40+01:00",
+  "updated": "2026-12-08T01:33:13+01:00",
   "airports": {
     "LFPG": [
       {
@@ -107,7 +107,7 @@
     ],
     "KBOS": [
       {
-        "date": "2026-12-07T20:55:49+00:00",
+        "date": "2026-12-08T00:16:18+00:00",
         "source": "FAA",
         "url": "https://nasstatus.faa.gov/api/airport-status-information",
         "start": "2026-12-07T00:00:00-05:00",
@@ -117,27 +117,15 @@
         "severity": 1
       }
     ],
-    "KEWR": [
-      {
-        "date": "2026-12-07T20:55:49+00:00",
-        "title": "Vents forts à Newark : arrivées retardées lundi",
-        "summary": "La FAA limite les arrivées à cause du vent. Retards : 38 minutes en moyenne, jusqu'à 1 h 24.",
-        "source": "FAA",
-        "url": "https://nasstatus.faa.gov/api/airport-status-information",
-        "severity": 1,
-        "start": "2026-12-07T00:00:00-05:00",
-        "end": "2026-12-07T23:59:00-05:00"
-      }
-    ],
     "KLGA": [
       {
-        "date": "2026-12-07T20:55:49+00:00",
+        "date": "2026-12-08T00:16:18+00:00",
         "source": "FAA",
         "url": "https://nasstatus.faa.gov/api/airport-status-information",
         "start": "2026-12-07T00:00:00-05:00",
         "end": "2026-12-07T23:59:00-05:00",
-        "title": "Vents forts à LaGuardia : jusqu'à 6 heures de retard lundi",
-        "summary": "La FAA limite les arrivées à cause du vent. Retards : 2 h 11 en moyenne, jusqu'à 6 h 09. Les départs ont plus d'une heure de retard.",
+        "title": "Vents forts à LaGuardia : arrivées très retardées lundi",
+        "summary": "La FAA limite les arrivées à cause du vent. Retards : 2 h 42 en moyenne, jusqu'à 11 h 42. Les départs ont plus d'une heure de retard.",
         "severity": 2
       }
     ],
@@ -163,16 +151,6 @@
         "severity": 1,
         "start": "2026-12-16T00:00:00+01:00",
         "end": "2026-12-31T23:59:00+01:00"
-      }
-    ],
-    "SBGR": [
-      {
-        "date": "2026-12-07T12:00:00-03:00",
-        "title": "Tempête de vent à São Paulo : des vols de Guarulhos déroutés",
-        "summary": "Des vols de Guarulhos ont été déroutés lundi à cause du mauvais temps, qui a aussi coupé le courant dans la région.",
-        "source": "The Rio Times",
-        "url": "https://riotimesonline.com/congonhas-airport-power-failure-windstorm-sao-paulo",
-        "severity": 1
       }
     ],
     "CYYZ": [
