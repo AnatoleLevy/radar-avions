@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T08:10:14+01:00",
+  "updated": "2026-12-08T11:06:24+01:00",
   "airports": {
     "LFPG": [
       {
@@ -150,6 +150,16 @@
         "summary": "Les vols vers Boston ont eu environ 1 h 07 de retard en moyenne lundi. Les restrictions ont été levées dans la soirée.",
         "source": "The Contrail",
         "url": "https://www.thecontrail.org/east-coast-flight-delays-today-wind/",
+        "severity": 1
+      }
+    ],
+    "KATL": [
+      {
+        "date": "2026-12-07T20:15:00-05:00",
+        "title": "Atlanta : retards et annulations chez Delta lundi",
+        "summary": "Après les arrêts de trafic de dimanche soir, l'aéroport comptait lundi matin 21 annulations et 105 retards.",
+        "source": "The Contrail",
+        "url": "https://www.thecontrail.org/atlanta-airport-ground-stop-today/",
         "severity": 1
       }
     ]
