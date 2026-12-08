@@ -234,6 +234,10 @@
       d.base += ' ' + both([[34.5, 15, 0], [42, 33, 1], [40, 42, 1], [34, 42, 0]]).join(' ');
       return d;
     })(),
+    // U-2 (et drone Global Hawk) : immenses ailes fines et droites, petit fuselage
+    u2: build({ fw: 2.3, nose: 13, tail: 55, noseLen: 9, tailLen: 14, fin: true,
+      wing: { y: 28, root: 7, span: 31, sweep: 2.5, tip: 2.4, fillet: 2 },
+      tailp: { y: 48.5, span: 9, sweep: 1.5, root: 4.5, tip: 2.4 } }),
     // Bombardier furtif B-2 : aile volante, sans fuselage ni queue
     b2: {
       base: roundPoly(mirror([[32, 18, 0], [62, 41.5, 1], [59.5, 44.5, 0.8], [50, 38, 0.5], [43.5, 43.5, 0.5], [37.5, 39, 0.5], [32, 44, 0]])),
@@ -257,13 +261,13 @@
 
   // Taille à l'écran (en pixels) : un A380 apparaît plus gros qu'un Cessna
   const SIZES = { trainer: 24, jumbo4: 39, b747: 40, b777: 37, a350: 35, quad4: 36, tri: 36, wide: 35, narrow: 30, rearjet: 27, turboprop: 27,
-    turboprop4: 33, bizjet: 24, light: 22, glider: 23, b52: 42, b1: 36, b2: 36, fighter: 26, heli: 27, vehicle: 12 };
+    turboprop4: 33, bizjet: 24, light: 22, glider: 23, u2: 36, b52: 42, b1: 36, b2: 36, fighter: 26, heli: 27, vehicle: 12 };
 
   // Noms en français (affichés dans le panneau d'informations)
   const LABELS = { trainer: 'Avion d\'entraînement à hélice', jumbo4: 'Très gros porteur à deux ponts, 4 réacteurs', b747: 'Boeing 747, 4 réacteurs', b777: 'Boeing 777, 2 très gros réacteurs', a350: 'Airbus A350, 2 réacteurs', quad4: 'Long-courrier, 4 réacteurs', tri: 'Triréacteur',
     wide: 'Long-courrier, 2 réacteurs', narrow: 'Moyen-courrier, 2 réacteurs', rearjet: 'Jet régional (moteurs à l\'arrière)',
     turboprop: 'Bimoteur à hélices', turboprop4: 'Quadrimoteur à hélices', bizjet: 'Jet d\'affaires', light: 'Avion léger',
-    glider: 'Planeur', b52: 'Bombardier B-52, 8 réacteurs', b1: 'Bombardier B-1, 4 réacteurs', b2: 'Bombardier furtif B-2, aile volante', fighter: 'Avion militaire / de chasse', heli: 'Hélicoptère', vehicle: 'Véhicule au sol' };
+    glider: 'Planeur', u2: 'Avion espion de très haute altitude', b52: 'Bombardier B-52, 8 réacteurs', b1: 'Bombardier B-1, 4 réacteurs', b2: 'Bombardier furtif B-2, aile volante', fighter: 'Avion militaire / de chasse', heli: 'Hélicoptère', vehicle: 'Véhicule au sol' };
 
   // ---------------------------------------------------------------
   // Type d'appareil (champ « t », code OACI comme A388) -> silhouette
@@ -281,6 +285,7 @@
     ['wide', /^(A30\d|A30B|A310|A33\d|B76\d|B78\d|B78X|IL86|K46|KC46|MRTT)/],
     ['turboprop4', /^(A400|C130|C30J|L188|AN12|DHC7|P3$|ATL2|E2C|E2D|C160)/],
     ['trainer', /^(PC21|PC7|PC9|PC9M|T6$|TEX2|TUCA|EMB314|T27|F260|SF26|G12T)/],
+    ['u2', /^(U2|Q4|GLHK)/],
     ['b52', /^B52/],
     ['b1', /^B1B?$/],
     ['b2', /^B2$/],

@@ -432,7 +432,7 @@ const airlineCode = (ac) => { const m = /^([A-Z]{3})\d/.exec(callsignOf(ac)); re
 function categoryOf(ac) {
   const code = airlineCode(ac);
   const shape = SHAPES.shapeOf(ac);
-  if ((isNum(ac.dbFlags) && ac.dbFlags & 1) || MIL_OPS.has(code) || ['fighter', 'b52', 'b1', 'b2'].includes(shape)) return 'military';
+  if ((isNum(ac.dbFlags) && ac.dbFlags & 1) || MIL_OPS.has(code) || ['fighter', 'b52', 'b1', 'b2', 'u2'].includes(shape)) return 'military';
   if (shape === 'heli') return 'heli';
   if (shape === 'vehicle') return 'other';
   if ((code && CARGO_OPS.has(code)) || /cargo|freight/i.test(ac.ownOp || '')) return 'cargo';
@@ -1110,6 +1110,10 @@ let militaryAt = 0;
 
 // Types remarquables : [points, raison]
 const NOTABLE_TYPES = {
+  U2: [92, 'Avion espion U-2 Dragon Lady, capable de voler à plus de 20 km d\'altitude'],
+  F117: [92, 'Avion furtif F-117 Nighthawk'],
+  T160: [90, 'Bombardier russe Tu-160'],
+  T95: [88, 'Bombardier russe Tu-95 à hélices'],
   B2: [90, 'Bombardier furtif B-2 Spirit'],
   B52: [85, 'Bombardier stratégique B-52'],
   B1: [85, 'Bombardier B-1 Lancer'],
@@ -1143,6 +1147,14 @@ const PRESIDENTIAL = {
   '92-9000': 'VC-25A, avion présidentiel américain (« Air Force One » quand le président est à bord)',
   '25-33000': 'Boeing 747-8 présidentiel américain (« Air Force One » quand le président est à bord)',
 };
+// Avions militaires reconnus par leur nom complet (leur code est celui d'un avion ordinaire)
+const NOTABLE_DESC = [
+  [/EA-37B/i, 75, 'Avion de guerre électronique EA-37B, très récent'],
+  [/ATHENA/i, 70, 'Avion espion ATHENA de l\'armée américaine'],
+  [/WC-130J/i, 72, 'Chasseur d\'ouragans de l\'US Air Force (WC-130J)'],
+  [/C-32A/i, 68, 'Boeing C-32A, l\'avion du vice-président et des ministres américains'],
+  [/KC-46/i, 55, 'Avion ravitailleur en vol KC-46'],
+];
 const BIG_SHAPES = new Set(['narrow', 'wide', 'b777', 'a350', 'b747', 'jumbo4', 'quad4', 'tri', 'turboprop4', 'b52', 'b1', 'b2']);
 
 // Vols spéciaux reconnus par leur immatriculation ou leur indicatif : [points, raison]
@@ -1212,7 +1224,10 @@ function notability(ac) {
   else if (/E-4B/i.test(ac.desc || '')) { score += 80; reasons.push('Boeing E-4B « Nightwatch », poste de commandement volant américain'); }
   const t = SHAPES.typeTrusted(ac) ? String(ac.t || '').toUpperCase() : ''; // type périmé : on l'ignore
   if (special) { /* déjà décrit plus haut */ }
-  else if (mil && t === 'A332') { score += 55; reasons.push('Avion ravitailleur en vol A330 MRTT'); }
+  else if (mil && NOTABLE_DESC.some(([re]) => re.test(ac.desc || ''))) {
+    const [, pts, why] = NOTABLE_DESC.find(([re]) => re.test(ac.desc || ''));
+    score += pts; reasons.push(why);
+  } else if (mil && t === 'A332') { score += 55; reasons.push('Avion ravitailleur en vol A330 MRTT'); }
   else if (t === 'C919' && ac.lat > 18 && ac.lat < 54 && ac.lon > 73 && ac.lon < 135) { /* courant en Chine : pas remarquable */ }
   else if (NOTABLE_TYPES[t]) { score += NOTABLE_TYPES[t][0]; reasons.push(NOTABLE_TYPES[t][1]); }
   else if (shape === 'fighter') { score += 40; reasons.push('Avion de chasse ou d\'entraînement militaire'); }
