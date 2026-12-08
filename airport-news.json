@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T01:33:13+01:00",
+  "updated": "2026-12-08T04:54:49+01:00",
   "airports": {
     "LFPG": [
       {
@@ -49,18 +49,6 @@
         "end": "2027-01-09T00:00:00+01:00"
       }
     ],
-    "LPPT": [
-      {
-        "date": "2026-09-18T12:00:00+01:00",
-        "title": "Grève des équipages easyJet au Portugal du 19 au 23 décembre",
-        "summary": "Le personnel de cabine d'easyJet basé au Portugal prévoit cinq jours de grève. Des vols easyJet pourraient être annulés à Lisbonne.",
-        "source": "Euronews",
-        "url": "https://fr.euronews.com/business/2026/09/18/les-equipages-de-cabine-deasyjet-au-portugal-annoncent-des-greves-en-octobre-et-decembre",
-        "severity": 1,
-        "start": "2026-12-19T00:00:00+00:00",
-        "end": "2026-12-23T23:59:00+00:00"
-      }
-    ],
     "LEBL": [
       {
         "date": "2026-12-04T12:00:00+01:00",
@@ -83,16 +71,6 @@
         "severity": 1
       }
     ],
-    "KATL": [
-      {
-        "date": "2026-12-06T12:00:00-05:00",
-        "title": "Orages à Atlanta : vols retardés dimanche soir",
-        "summary": "Les arrivées ont été suspendues trois fois dimanche soir à cause des orages. Les suspensions sont levées, mais certains départs avaient plus de deux heures de retard.",
-        "source": "The Contrail",
-        "url": "https://www.thecontrail.org/atlanta-airport-ground-stop-today/",
-        "severity": 1
-      }
-    ],
     "OERK": [
       {
         "date": "2026-12-01T12:00:00+11:00",
@@ -103,30 +81,6 @@
         "severity": 1,
         "start": "2026-12-01T00:00:00+03:00",
         "end": "2026-12-31T23:59:00+03:00"
-      }
-    ],
-    "KBOS": [
-      {
-        "date": "2026-12-08T00:16:18+00:00",
-        "source": "FAA",
-        "url": "https://nasstatus.faa.gov/api/airport-status-information",
-        "start": "2026-12-07T00:00:00-05:00",
-        "end": "2026-12-07T23:59:00-05:00",
-        "title": "Vents forts à Boston : arrivées retardées lundi",
-        "summary": "La FAA limite les arrivées à cause du vent. Retards : 1 h 07 en moyenne, jusqu'à 2 h 37.",
-        "severity": 1
-      }
-    ],
-    "KLGA": [
-      {
-        "date": "2026-12-08T00:16:18+00:00",
-        "source": "FAA",
-        "url": "https://nasstatus.faa.gov/api/airport-status-information",
-        "start": "2026-12-07T00:00:00-05:00",
-        "end": "2026-12-07T23:59:00-05:00",
-        "title": "Vents forts à LaGuardia : arrivées très retardées lundi",
-        "summary": "La FAA limite les arrivées à cause du vent. Retards : 2 h 42 en moyenne, jusqu'à 11 h 42. Les départs ont plus d'une heure de retard.",
-        "severity": 2
       }
     ],
     "CYUL": [
@@ -163,6 +117,18 @@
         "title": "Vents forts à Toronto : retards possibles le 7 décembre",
         "summary": "Air Canada prévient que le vent peut perturber les vols toute la journée de lundi. Les arrivées avaient déjà été limitées dimanche soir.",
         "severity": 1
+      }
+    ],
+    "LEMD": [
+      {
+        "date": "2026-12-01T12:00:00+01:00",
+        "title": "Grève du système de bagages à Madrid jusqu'au 31 janvier",
+        "summary": "Des agents de maintenance du tri des bagages prévoient des arrêts de 5 h à 7 h et de 13 h à 15 h, sauf mardi et mercredi. Les bagages peuvent être retardés, sans annulation de vols annoncée.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/01/madrid-barajas-airport-baggage-system-strike-measures-extended-through-january-31/",
+        "severity": 1,
+        "start": "2026-12-01T00:00:00+01:00",
+        "end": "2027-01-31T23:59:00+01:00"
       }
     ]
   }
