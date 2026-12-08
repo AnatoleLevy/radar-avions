@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T18:04:35+01:00",
+  "updated": "2026-12-08T22:31:25+01:00",
   "airports": {
     "LFPG": [
       {
@@ -69,11 +69,11 @@
         "end": "2026-12-08T23:59:00+01:00"
       },
       {
-        "date": "2026-12-05T13:30:00+01:00",
+        "date": "2026-12-07T12:00:00+01:00",
         "title": "Grève de la sûreté à Barcelone prévue du 21 décembre au 7 janvier",
-        "summary": "Sans accord, les agents des contrôles de sûreté seront de nouveau en grève pendant les fêtes.",
+        "summary": "Sans accord, les agents des contrôles de sûreté seront de nouveau en grève pendant les fêtes. Une médiation est prévue le 11 décembre.",
         "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
+        "url": "https://www.flight-delayed.com/en/news/2026/12/01/barcelona-airport-security-strike-december-2026",
         "severity": 1,
         "start": "2026-12-21T00:00:00+01:00",
         "end": "2027-01-07T23:59:00+01:00"
@@ -91,11 +91,11 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-08T08:37:00+00:00",
-        "title": "Riyad : plusieurs compagnies prolongent l'arrêt de leurs vols",
-        "summary": "Etihad suspend ses vols entre Abou Dabi et Riyad jusqu'au 31 décembre. Emirates n'a pas repris ses vols passagers et British Airways ne reviendra pas avant le 11 janvier.",
-        "source": "Routes News",
-        "url": "https://routes-news.com/etihad-extends-riyadh-and-dammam-flight-suspensions-to-31-december",
+        "date": "2026-12-08T12:00:00+03:00",
+        "title": "Riyad : de nombreuses compagnies suspendent encore leurs vols",
+        "summary": "Etihad et Emirates ne desservent plus Riyad, Air France est absente jusqu'au 4 janvier et KLM jusqu'au 10. Qatar Airways et flydubai ont repris leurs vols.",
+        "source": "NonRev Travel News",
+        "url": "https://nonrevtravelnews.com/2026/12/08/saudi-arabia-riyadh-and-dammam-flight-suspensions-stretch-into-2027-as-canada-and-australia-keep-strict-warnings/",
         "severity": 1,
         "start": "2026-12-01T00:00:00+03:00",
         "end": "2026-12-31T23:59:00+03:00"
