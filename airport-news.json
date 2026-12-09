@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-09T06:30:00+01:00",
+  "updated": "2026-12-09T09:25:00+01:00",
   "airports": {
     "LFPG": [
       {
@@ -51,13 +51,13 @@
     ],
     "LEBL": [
       {
-        "date": "2026-12-07T12:00:00+01:00",
-        "title": "Grève de la sûreté à Barcelone prévue du 21 décembre au 7 janvier",
-        "summary": "Sans accord, les agents des contrôles de sûreté seront de nouveau en grève pendant les fêtes. Une médiation est prévue le 11 décembre.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en/news/2026/12/01/barcelona-airport-security-strike-december-2026",
+        "date": "2026-12-07T11:52:00+01:00",
+        "title": "Grève de la sûreté à Barcelone jusqu'au 7 janvier",
+        "summary": "Les agents de sûreté sont en grève depuis le 4 décembre, avec 90 % de service minimum. Des files d'attente sont possibles aux contrôles.",
+        "source": "Travel Tomorrow",
+        "url": "https://traveltomorrow.com/christmas-travel-disruption-looms-as-strikes-spread-across-european-airports/",
         "severity": 1,
-        "start": "2026-12-21T00:00:00+01:00",
+        "start": "2026-12-04T00:00:00+01:00",
         "end": "2027-01-07T23:59:00+01:00"
       }
     ],
