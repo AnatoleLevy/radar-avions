@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-09T00:16:48+01:00",
+  "updated": "2026-12-09T03:04:43+01:00",
   "airports": {
     "LFPG": [
       {
@@ -47,11 +47,11 @@
     ],
     "EBBR": [
       {
-        "date": "2026-12-02T08:04:00+01:00",
-        "title": "Préavis de grève des contrôleurs aériens belges dès le 9 décembre",
-        "summary": "Les syndicats de Skeyes ont déposé un préavis d'un mois. Une conciliation a débuté le 2 décembre et aucun jour de grève précis n'est connu.",
+        "date": "2026-12-08T12:00:00+01:00",
+        "title": "Préavis de grève des contrôleurs aériens belges depuis le 9 décembre",
+        "summary": "Le préavis chez Skeyes court jusqu'au 9 janvier. Le 8 décembre, aucun jour de grève précis n'était encore annoncé.",
         "source": "DH",
-        "url": "https://www.dhnet.be/dernieres-depeches/2026/12/02/debut-de-la-procedure-de-conciliation-chez-skeyes-3JEPFAWLYZBVZMPAIIKZZGCORY/",
+        "url": "https://dhnet.be/conso/vacances/2026/12/08/aviation-des-greves-pour-menacer-les-vacances-de-noel-un-preavis-chez-skeyes-le-kerosene-au-coeur-des-discussions-chez-ryanair-T7RLPAXCWRBSTL4WC5HR6T5Z7E",
         "severity": 1,
         "start": "2026-12-09T00:00:00+01:00",
         "end": "2027-01-09T00:00:00+01:00"
@@ -71,11 +71,11 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-08T12:00:00+03:00",
+        "date": "2026-12-08T08:08:00+04:00",
         "title": "Riyad : de nombreuses compagnies suspendent encore leurs vols",
-        "summary": "Etihad et Emirates ne desservent plus Riyad, Air France est absente jusqu'au 4 janvier et KLM jusqu'au 10. Qatar Airways et flydubai ont repris leurs vols.",
-        "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/08/saudi-arabia-riyadh-and-dammam-flight-suspensions-stretch-into-2027-as-canada-and-australia-keep-strict-warnings/",
+        "summary": "Etihad et IndiGo ne desservent plus Riyad jusqu'au 31 décembre, Air France jusqu'au 4 janvier, Lufthansa jusqu'au 7 et KLM jusqu'au 10. Qatar Airways et flydubai ont repris leurs vols.",
+        "source": "The National",
+        "url": "https://www.thenationalnews.com/travel/2026/12/08/saudi-arabia-flight-cancellations-riyadh-dammam/",
         "severity": 1,
         "start": "2026-12-01T00:00:00+03:00",
         "end": "2026-12-31T23:59:00+03:00"
