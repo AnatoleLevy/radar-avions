@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-09T09:25:00+01:00",
+  "updated": "2026-12-09T12:30:00+01:00",
   "airports": {
     "LFPG": [
       {
@@ -124,16 +124,6 @@
         "summary": "Après les arrêts de trafic de dimanche, plus de 100 vols ont encore été annulés lundi. Mardi matin, il n'y avait plus que 5 annulations et 17 retards.",
         "source": "TheTravel",
         "url": "https://thetravel.com/hartsfield-jackson-airport-triple-digit-cancellations-second-day-in-a-row-faa-temporarily-restricts-flights-3-northeast-hubs",
-        "severity": 1
-      }
-    ],
-    "KEWR": [
-      {
-        "date": "2026-12-07T21:17:00+00:00",
-        "title": "Vent à Newark : arrivées ralenties lundi",
-        "summary": "Des rafales de plus de 80 km/h dans la région ont conduit la FAA à retarder des vols vers Newark, LaGuardia et Boston.",
-        "source": "AeroCorner",
-        "url": "https://aerocorner.com/news/laguardia-boston-logan-newark-wind-ground-delays-december-7/",
         "severity": 1
       }
     ]
