@@ -1,15 +1,7 @@
 {
-  "updated": "2026-12-09T03:04:43+01:00",
+  "updated": "2026-12-09T06:30:00+01:00",
   "airports": {
     "LFPG": [
-      {
-        "date": "2026-12-07T16:45:00+01:00",
-        "title": "Brouillard à Roissy : 275 départs retardés lundi",
-        "summary": "Près de la moitié des départs comptés lundi après-midi étaient en retard, avec 4 annulations. Le brouillard devait durer jusqu'à mardi en fin de matinée.",
-        "source": "The Contrail",
-        "url": "https://www.thecontrail.org/paris-cdg-fog-delays/",
-        "severity": 1
-      },
       {
         "date": "2026-11-28T12:00:00+01:00",
         "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
@@ -82,14 +74,6 @@
       }
     ],
     "EHAM": [
-      {
-        "date": "2026-12-07T16:38:00+01:00",
-        "title": "Brouillard à Amsterdam : des dizaines de vols perturbés lundi",
-        "summary": "Le brouillard a causé des dizaines d'annulations et de retards lundi, surtout vers le Royaume-Uni.",
-        "source": "Routes News",
-        "url": "https://routes-news.com/fog-disrupts-flights-between-amsterdam-schiphol-and-the-uk",
-        "severity": 1
-      },
       {
         "date": "2026-12-07T12:00:00+01:00",
         "title": "KLM supprime 92 vols long-courriers à Amsterdam fin décembre",
