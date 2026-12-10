@@ -1,6 +1,18 @@
 {
-  "updated": "2026-12-10T01:50:00+01:00",
+  "updated": "2026-12-10T05:55:00+01:00",
   "airports": {
+    "LPPT": [
+      {
+        "date": "2026-09-29T12:00:00+01:00",
+        "title": "Grève du personnel de cabine d'easyJet au Portugal du 19 au 23 décembre",
+        "summary": "Le syndicat SNPVAC appelle le personnel de cabine d'easyJet à la grève à Lisbonne, Porto et Faro. Des services minimums sont prévus, mais beaucoup de vols easyJet pourraient être annulés.",
+        "source": "DNoticias",
+        "url": "https://www.dnoticias.pt/2026/9/29/507191-greves-na-easyjet-em-outubro-e-dezembro-ja-tem-servicos-minimos-decretados/",
+        "severity": 1,
+        "start": "2026-12-19T00:00:00+00:00",
+        "end": "2026-12-23T23:59:00+00:00"
+      }
+    ],
     "LFPG": [
       {
         "date": "2026-11-28T12:00:00+01:00",
