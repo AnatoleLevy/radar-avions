@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-09T22:19:40+01:00",
+  "updated": "2026-12-10T01:50:00+01:00",
   "airports": {
     "LFPG": [
       {
@@ -95,36 +95,6 @@
         "severity": 1,
         "start": "2026-12-01T00:00:00+01:00",
         "end": "2027-01-31T23:59:00+01:00"
-      }
-    ],
-    "KLGA": [
-      {
-        "date": "2026-12-08T06:31:00-05:00",
-        "title": "Vent à LaGuardia : 80 vols annulés lundi",
-        "summary": "Les arrivées ont été suspendues lundi après-midi à cause du vent. Plus de la moitié des vols ont été retardés.",
-        "source": "TheTravel",
-        "url": "https://thetravel.com/hartsfield-jackson-airport-triple-digit-cancellations-second-day-in-a-row-faa-temporarily-restricts-flights-3-northeast-hubs",
-        "severity": 1
-      }
-    ],
-    "KBOS": [
-      {
-        "date": "2026-12-08T06:31:00-05:00",
-        "title": "Vent à Boston : 64 vols annulés lundi",
-        "summary": "Les arrivées ont été suspendues lundi après-midi à cause du vent.",
-        "source": "TheTravel",
-        "url": "https://thetravel.com/hartsfield-jackson-airport-triple-digit-cancellations-second-day-in-a-row-faa-temporarily-restricts-flights-3-northeast-hubs",
-        "severity": 1
-      }
-    ],
-    "KATL": [
-      {
-        "date": "2026-12-08T06:31:00-05:00",
-        "title": "Atlanta : plus de 100 vols annulés lundi, retour au calme mardi",
-        "summary": "Après les arrêts de trafic de dimanche, plus de 100 vols ont encore été annulés lundi. Mardi matin, il n'y avait plus que 5 annulations et 17 retards.",
-        "source": "TheTravel",
-        "url": "https://thetravel.com/hartsfield-jackson-airport-triple-digit-cancellations-second-day-in-a-row-faa-temporarily-restricts-flights-3-northeast-hubs",
-        "severity": 1
       }
     ]
   }
