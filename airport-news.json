@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-11T04:17:25+01:00",
+  "updated": "2026-12-11T06:55:00+01:00",
   "airports": {
     "LFPG": [
       {
@@ -11,6 +11,16 @@
         "severity": 1,
         "start": "2026-12-17T05:00:00+01:00",
         "end": "2026-12-20T23:59:00+01:00"
+      },
+      {
+        "date": "2026-12-08T22:10:00+01:00",
+        "title": "Préavis de grève des équipages Air France et Transavia du 17 au 26 décembre",
+        "summary": "Des syndicats de pilotes et de personnel de cabine ont déposé un préavis couvrant Noël. Le nombre de vols annulés n'est pas encore connu.",
+        "source": "TourMaG",
+        "url": "https://www.tourmag.com/Air-France-Transavia-des-syndicats-deposent-un-preavis-de-greve-pour-les-vacances-de-Noel-_a134386.html",
+        "severity": 1,
+        "start": "2026-12-17T00:00:00+01:00",
+        "end": "2026-12-26T23:59:00+01:00"
       }
     ],
     "LFPO": [
@@ -23,6 +33,16 @@
         "severity": 1,
         "start": "2026-12-17T05:00:00+01:00",
         "end": "2026-12-20T23:59:00+01:00"
+      },
+      {
+        "date": "2026-12-08T22:10:00+01:00",
+        "title": "Préavis de grève des équipages Air France et Transavia du 17 au 26 décembre",
+        "summary": "Des syndicats de pilotes et de personnel de cabine ont déposé un préavis couvrant Noël. Le nombre de vols annulés n'est pas encore connu.",
+        "source": "TourMaG",
+        "url": "https://www.tourmag.com/Air-France-Transavia-des-syndicats-deposent-un-preavis-de-greve-pour-les-vacances-de-Noel-_a134386.html",
+        "severity": 1,
+        "start": "2026-12-17T00:00:00+01:00",
+        "end": "2026-12-26T23:59:00+01:00"
       }
     ],
     "LIRF": [
