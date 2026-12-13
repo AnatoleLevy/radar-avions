@@ -1,0 +1,545 @@
+{
+  "aide": "Un aéroport = une entrée. Mode d'emploi : README, partie « Écouter le contrôle aérien (ATC) ».",
+  "verifie": "2026-12-12",
+  "airports": [
+    {"icao": "LFPG", "iata": "CDG", "nom": "Charles de Gaulle International Airport", "ville": "Paris", "pays": "FR", "latitude": 49.009, "longitude": 2.5541, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 127.125, "url": "https://www.liveatc.net/search/?icao=LFPG", "type": "page"},
+      {"nom": "Sol", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=LFPG", "type": "page"},
+      {"nom": "Sol", "frequence": 121.6, "url": "https://www.liveatc.net/search/?icao=LFPG", "type": "page"},
+      {"nom": "Tour", "frequence": 119.25, "url": "https://www.liveatc.net/search/?icao=LFPG", "type": "page"},
+      {"nom": "Tour", "frequence": 120.65, "url": "https://www.liveatc.net/search/?icao=LFPG", "type": "page"},
+      {"nom": "Approche", "frequence": 121.15, "url": "https://www.liveatc.net/search/?icao=LFPG", "type": "page"},
+      {"nom": "Approche", "frequence": 136.275, "url": "https://www.liveatc.net/search/?icao=LFPG", "type": "page"},
+      {"nom": "Départ", "frequence": 124.35, "url": "https://www.liveatc.net/search/?icao=LFPG", "type": "page"}
+    ]},
+    {"icao": "LFPO", "iata": "ORY", "nom": "Paris-Orly Airport", "ville": "Paris", "pays": "FR", "latitude": 48.7295, "longitude": 2.359, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 131.35, "url": "https://www.liveatc.net/search/?icao=LFPO", "type": "page"},
+      {"nom": "Sol", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=LFPO", "type": "page"},
+      {"nom": "Tour", "frequence": 118.7, "url": "https://www.liveatc.net/search/?icao=LFPO", "type": "page"},
+      {"nom": "Approche", "frequence": 123.875, "url": "https://www.liveatc.net/search/?icao=LFPO", "type": "page"},
+      {"nom": "Départ", "frequence": 127.75, "url": "https://www.liveatc.net/search/?icao=LFPO", "type": "page"}
+    ]},
+    {"icao": "LFML", "iata": "MRS", "nom": "Marseille Provence Airport", "ville": "Marseille", "pays": "FR", "latitude": 43.4381, "longitude": 5.2125, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 125.35, "url": "https://www.liveatc.net/search/?icao=LFML", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=LFML", "type": "page"},
+      {"nom": "Tour", "frequence": 118.375, "url": "https://www.liveatc.net/search/?icao=LFML", "type": "page"},
+      {"nom": "Approche", "frequence": 120.2, "url": "https://www.liveatc.net/search/?icao=LFML", "type": "page"}
+    ]},
+    {"icao": "LFLL", "iata": "LYS", "nom": "Lyon Saint-Exupéry Airport", "ville": "Lyon", "pays": "FR", "latitude": 45.726, "longitude": 5.0901, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 126.175, "url": "https://www.liveatc.net/search/?icao=LFLL", "type": "page"},
+      {"nom": "Sol", "frequence": 121.825, "url": "https://www.liveatc.net/search/?icao=LFLL", "type": "page"},
+      {"nom": "Tour", "frequence": 120.45, "url": "https://www.liveatc.net/search/?icao=LFLL", "type": "page"}
+    ]},
+    {"icao": "LFMN", "iata": "NCE", "nom": "Nice-Côte d'Azur Airport", "ville": "Nice", "pays": "FR", "latitude": 43.6584, "longitude": 7.2159, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 129.6, "url": "https://www.liveatc.net/search/?icao=LFMN", "type": "page"},
+      {"nom": "Sol", "frequence": 121.775, "url": "https://www.liveatc.net/search/?icao=LFMN", "type": "page"},
+      {"nom": "Tour", "frequence": 118.7, "url": "https://www.liveatc.net/search/?icao=LFMN", "type": "page"}
+    ]},
+    {"icao": "EGLL", "iata": "LHR", "nom": "London Heathrow Airport", "ville": "Londres", "pays": "GB", "latitude": 51.4707, "longitude": -0.4599, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 121.935, "url": "https://www.liveatc.net/search/?icao=EGLL", "type": "page"},
+      {"nom": "Sol", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=EGLL", "type": "page"},
+      {"nom": "Sol", "frequence": 121.85, "url": "https://www.liveatc.net/search/?icao=EGLL", "type": "page"},
+      {"nom": "Tour", "frequence": 118.5, "url": "https://www.liveatc.net/search/?icao=EGLL", "type": "page"},
+      {"nom": "Tour", "frequence": 118.7, "url": "https://www.liveatc.net/search/?icao=EGLL", "type": "page"}
+    ]},
+    {"icao": "EGKK", "iata": "LGW", "nom": "London Gatwick Airport", "ville": "Londres", "pays": "GB", "latitude": 51.1487, "longitude": -0.1857, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 136.525, "url": "https://www.liveatc.net/search/?icao=EGKK", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.955, "url": "https://www.liveatc.net/search/?icao=EGKK", "type": "page"},
+      {"nom": "Sol", "frequence": 121.805, "url": "https://www.liveatc.net/search/?icao=EGKK", "type": "page"},
+      {"nom": "Tour", "frequence": 124.23, "url": "https://www.liveatc.net/search/?icao=EGKK", "type": "page"},
+      {"nom": "Approche", "frequence": 126.825, "url": "https://www.liveatc.net/search/?icao=EGKK", "type": "page"}
+    ]},
+    {"icao": "EIDW", "iata": "DUB", "nom": "Dublin Airport", "ville": "Dublin", "pays": "IE", "latitude": 53.4287, "longitude": -6.2621, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 124.525, "url": "https://www.liveatc.net/search/?icao=EIDW", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.875, "url": "https://www.liveatc.net/search/?icao=EIDW", "type": "page"},
+      {"nom": "Sol", "frequence": 121.8, "url": "https://www.liveatc.net/search/?icao=EIDW", "type": "page"},
+      {"nom": "Tour", "frequence": 118.6, "url": "https://www.liveatc.net/search/?icao=EIDW", "type": "page"},
+      {"nom": "Approche", "frequence": 121.1, "url": "https://www.liveatc.net/search/?icao=EIDW", "type": "page"}
+    ]},
+    {"icao": "EDDF", "iata": "FRA", "nom": "Frankfurt Main Airport", "ville": "Francfort", "pays": "DE", "latitude": 50.0267, "longitude": 8.5584, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 118.03, "url": "https://www.liveatc.net/search/?icao=EDDF", "type": "page"},
+      {"nom": "Clairance", "frequence": 122.035, "url": "https://www.liveatc.net/search/?icao=EDDF", "type": "page"},
+      {"nom": "Sol", "frequence": 121.805, "url": "https://www.liveatc.net/search/?icao=EDDF", "type": "page"},
+      {"nom": "Tour", "frequence": 119.905, "url": "https://www.liveatc.net/search/?icao=EDDF", "type": "page"},
+      {"nom": "Tour", "frequence": 124.855, "url": "https://www.liveatc.net/search/?icao=EDDF", "type": "page"}
+    ]},
+    {"icao": "EDDM", "iata": "MUC", "nom": "Munich Airport", "ville": "Munich", "pays": "DE", "latitude": 48.3538, "longitude": 11.7861, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 123.13, "url": "https://www.liveatc.net/search/?icao=EDDM", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.73, "url": "https://www.liveatc.net/search/?icao=EDDM", "type": "page"},
+      {"nom": "Sol", "frequence": 121.83, "url": "https://www.liveatc.net/search/?icao=EDDM", "type": "page"},
+      {"nom": "Sol", "frequence": 121.98, "url": "https://www.liveatc.net/search/?icao=EDDM", "type": "page"},
+      {"nom": "Tour", "frequence": 118.705, "url": "https://www.liveatc.net/search/?icao=EDDM", "type": "page"},
+      {"nom": "Tour", "frequence": 119.405, "url": "https://www.liveatc.net/search/?icao=EDDM", "type": "page"}
+    ]},
+    {"icao": "EHAM", "iata": "AMS", "nom": "Amsterdam Airport Schiphol", "ville": "Amsterdam", "pays": "NL", "latitude": 52.3086, "longitude": 4.7639, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 122.2, "url": "https://www.liveatc.net/search/?icao=EHAM", "type": "page"},
+      {"nom": "Sol", "frequence": 121.56, "url": "https://www.liveatc.net/search/?icao=EHAM", "type": "page"},
+      {"nom": "Sol", "frequence": 121.59, "url": "https://www.liveatc.net/search/?icao=EHAM", "type": "page"},
+      {"nom": "Tour", "frequence": 118.105, "url": "https://www.liveatc.net/search/?icao=EHAM", "type": "page"},
+      {"nom": "Tour", "frequence": 118.28, "url": "https://www.liveatc.net/search/?icao=EHAM", "type": "page"}
+    ]},
+    {"icao": "EBBR", "iata": "BRU", "nom": "Brussels Airport", "ville": "Bruxelles", "pays": "BE", "latitude": 50.9014, "longitude": 4.4844, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 121.755, "url": "https://www.liveatc.net/search/?icao=EBBR", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.95, "url": "https://www.liveatc.net/search/?icao=EBBR", "type": "page"},
+      {"nom": "Sol", "frequence": 118.055, "url": "https://www.liveatc.net/search/?icao=EBBR", "type": "page"},
+      {"nom": "Sol", "frequence": 121.88, "url": "https://www.liveatc.net/search/?icao=EBBR", "type": "page"},
+      {"nom": "Tour", "frequence": 118.605, "url": "https://www.liveatc.net/search/?icao=EBBR", "type": "page"},
+      {"nom": "Tour", "frequence": 120.78, "url": "https://www.liveatc.net/search/?icao=EBBR", "type": "page"},
+      {"nom": "Approche", "frequence": 118.255, "url": "https://www.liveatc.net/search/?icao=EBBR", "type": "page"},
+      {"nom": "Départ", "frequence": 126.63, "url": "https://www.liveatc.net/search/?icao=EBBR", "type": "page"}
+    ]},
+    {"icao": "LEMD", "iata": "MAD", "nom": "Adolfo Suárez Madrid–Barajas Airport", "ville": "Madrid", "pays": "ES", "latitude": 40.4934, "longitude": -3.5722, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 118.25, "url": "https://www.liveatc.net/search/?icao=LEMD", "type": "page"},
+      {"nom": "Clairance", "frequence": 130.075, "url": "https://www.liveatc.net/search/?icao=LEMD", "type": "page"},
+      {"nom": "Sol", "frequence": 121.85, "url": "https://www.liveatc.net/search/?icao=LEMD", "type": "page"},
+      {"nom": "Tour", "frequence": 118.07, "url": "https://www.liveatc.net/search/?icao=LEMD", "type": "page"},
+      {"nom": "Tour", "frequence": 118.15, "url": "https://www.liveatc.net/search/?icao=LEMD", "type": "page"},
+      {"nom": "Approche", "frequence": 127.5, "url": "https://www.liveatc.net/search/?icao=LEMD", "type": "page"}
+    ]},
+    {"icao": "LEBL", "iata": "BCN", "nom": "Josep Tarradellas Barcelona-El Prat Airport", "ville": "Barcelone", "pays": "ES", "latitude": 41.2971, "longitude": 2.0785, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 118.65, "url": "https://www.liveatc.net/search/?icao=LEBL", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.8, "url": "https://www.liveatc.net/search/?icao=LEBL", "type": "page"},
+      {"nom": "Sol", "frequence": 121.65, "url": "https://www.liveatc.net/search/?icao=LEBL", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=LEBL", "type": "page"},
+      {"nom": "Approche", "frequence": 119.1, "url": "https://www.liveatc.net/search/?icao=LEBL", "type": "page"}
+    ]},
+    {"icao": "LIRF", "iata": "FCO", "nom": "Rome–Fiumicino Leonardo da Vinci International Airport", "ville": "Rome", "pays": "IT", "latitude": 41.8045, "longitude": 12.252, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 121.85, "url": "https://www.liveatc.net/search/?icao=LIRF", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.725, "url": "https://www.liveatc.net/search/?icao=LIRF", "type": "page"},
+      {"nom": "Sol", "frequence": 121.8, "url": "https://www.liveatc.net/search/?icao=LIRF", "type": "page"},
+      {"nom": "Tour", "frequence": 118.7, "url": "https://www.liveatc.net/search/?icao=LIRF", "type": "page"},
+      {"nom": "Approche", "frequence": 120.175, "url": "https://www.liveatc.net/search/?icao=LIRF", "type": "page"}
+    ]},
+    {"icao": "LIMC", "iata": "MXP", "nom": "Milan Malpensa International Airport", "ville": "Milan", "pays": "IT", "latitude": 45.6306, "longitude": 8.7281, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 120.025, "url": "https://www.liveatc.net/search/?icao=LIMC", "type": "page"},
+      {"nom": "Clairance", "frequence": 120.9, "url": "https://www.liveatc.net/search/?icao=LIMC", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=LIMC", "type": "page"},
+      {"nom": "Tour", "frequence": 119, "url": "https://www.liveatc.net/search/?icao=LIMC", "type": "page"},
+      {"nom": "Approche", "frequence": 132.7, "url": "https://www.liveatc.net/search/?icao=LIMC", "type": "page"},
+      {"nom": "Départ", "frequence": 126.75, "url": "https://www.liveatc.net/search/?icao=LIMC", "type": "page"}
+    ]},
+    {"icao": "LSZH", "iata": "ZRH", "nom": "Zürich Airport", "ville": "Zurich", "pays": "CH", "latitude": 47.4581, "longitude": 8.5481, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 125.725, "url": "https://www.liveatc.net/search/?icao=LSZH", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.925, "url": "https://www.liveatc.net/search/?icao=LSZH", "type": "page"},
+      {"nom": "Sol", "frequence": 121.902, "url": "https://www.liveatc.net/search/?icao=LSZH", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=LSZH", "type": "page"},
+      {"nom": "Approche", "frequence": 125.325, "url": "https://www.liveatc.net/search/?icao=LSZH", "type": "page"},
+      {"nom": "Départ", "frequence": 125.95, "url": "https://www.liveatc.net/search/?icao=LSZH", "type": "page"}
+    ]},
+    {"icao": "LSGG", "iata": "GVA", "nom": "Geneva International Airport", "ville": "Genève", "pays": "CH", "latitude": 46.2381, "longitude": 6.109, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 135.575, "url": "https://www.liveatc.net/search/?icao=LSGG", "type": "page"},
+      {"nom": "Sol", "frequence": 121.675, "url": "https://www.liveatc.net/search/?icao=LSGG", "type": "page"},
+      {"nom": "Tour", "frequence": 118.7, "url": "https://www.liveatc.net/search/?icao=LSGG", "type": "page"},
+      {"nom": "Approche", "frequence": 120.3, "url": "https://www.liveatc.net/search/?icao=LSGG", "type": "page"},
+      {"nom": "Approche", "frequence": 136.25, "url": "https://www.liveatc.net/search/?icao=LSGG", "type": "page"},
+      {"nom": "Départ", "frequence": 119.525, "url": "https://www.liveatc.net/search/?icao=LSGG", "type": "page"}
+    ]},
+    {"icao": "LOWW", "iata": "VIE", "nom": "Vienna International Airport", "ville": "Vienne", "pays": "AT", "latitude": 48.1103, "longitude": 16.5697, "couverture": "interdit", "flux": [
+      {"nom": "ATIS", "frequence": 121.73, "url": "https://www.liveatc.net/search/?icao=LOWW", "type": "page"},
+      {"nom": "Clairance", "frequence": 122.125, "url": "https://www.liveatc.net/search/?icao=LOWW", "type": "page"},
+      {"nom": "Sol", "frequence": 121.6, "url": "https://www.liveatc.net/search/?icao=LOWW", "type": "page"},
+      {"nom": "Tour", "frequence": 119.4, "url": "https://www.liveatc.net/search/?icao=LOWW", "type": "page"},
+      {"nom": "Approche", "frequence": 134.675, "url": "https://www.liveatc.net/search/?icao=LOWW", "type": "page"}
+    ]},
+    {"icao": "LPPT", "iata": "LIS", "nom": "Lisbon Humberto Delgado Airport", "ville": "Lisbonne", "pays": "PT", "latitude": 38.7813, "longitude": -9.1359, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 124.15, "url": "https://www.liveatc.net/search/?icao=LPPT", "type": "page"},
+      {"nom": "Clairance", "frequence": 118.95, "url": "https://www.liveatc.net/search/?icao=LPPT", "type": "page"},
+      {"nom": "Sol", "frequence": 121.75, "url": "https://www.liveatc.net/search/?icao=LPPT", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=LPPT", "type": "page"},
+      {"nom": "Approche", "frequence": 119.1, "url": "https://www.liveatc.net/search/?icao=LPPT", "type": "page"}
+    ]},
+    {"icao": "EKCH", "iata": "CPH", "nom": "Copenhagen Kastrup Airport", "ville": "Copenhague", "pays": "DK", "latitude": 55.6179, "longitude": 12.656, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 122.75, "url": "https://www.liveatc.net/search/?icao=EKCH", "type": "page"},
+      {"nom": "Sol", "frequence": 121.625, "url": "https://www.liveatc.net/search/?icao=EKCH", "type": "page"},
+      {"nom": "Sol", "frequence": 121.725, "url": "https://www.liveatc.net/search/?icao=EKCH", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=EKCH", "type": "page"},
+      {"nom": "Tour", "frequence": 118.575, "url": "https://www.liveatc.net/search/?icao=EKCH", "type": "page"}
+    ]},
+    {"icao": "ESSA", "iata": "ARN", "nom": "Stockholm-Arlanda Airport", "ville": "Stockholm", "pays": "SE", "latitude": 59.6485, "longitude": 17.9288, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 119, "url": "https://www.liveatc.net/search/?icao=ESSA", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.825, "url": "https://www.liveatc.net/search/?icao=ESSA", "type": "page"},
+      {"nom": "Sol", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=ESSA", "type": "page"},
+      {"nom": "Tour", "frequence": 118.5, "url": "https://www.liveatc.net/search/?icao=ESSA", "type": "page"},
+      {"nom": "Approche", "frequence": 123.75, "url": "https://www.liveatc.net/search/?icao=ESSA", "type": "page"}
+    ]},
+    {"icao": "ENGM", "iata": "OSL", "nom": "Oslo-Gardermoen International Airport", "ville": "Oslo", "pays": "NO", "latitude": 60.1939, "longitude": 11.1004, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 126.125, "url": "https://www.liveatc.net/search/?icao=ENGM", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.6, "url": "https://www.liveatc.net/search/?icao=ENGM", "type": "page"},
+      {"nom": "Sol", "frequence": 121.925, "url": "https://www.liveatc.net/search/?icao=ENGM", "type": "page"},
+      {"nom": "Tour", "frequence": 118.3, "url": "https://www.liveatc.net/search/?icao=ENGM", "type": "page"},
+      {"nom": "Approche", "frequence": 119.975, "url": "https://www.liveatc.net/search/?icao=ENGM", "type": "page"}
+    ]},
+    {"icao": "EFHK", "iata": "HEL", "nom": "Helsinki Vantaa Airport", "ville": "Helsinki", "pays": "FI", "latitude": 60.3184, "longitude": 24.9633, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 135.075, "url": "https://www.liveatc.net/search/?icao=EFHK", "type": "page"},
+      {"nom": "Clairance", "frequence": 118.125, "url": "https://www.liveatc.net/search/?icao=EFHK", "type": "page"},
+      {"nom": "Sol", "frequence": 121.8, "url": "https://www.liveatc.net/search/?icao=EFHK", "type": "page"},
+      {"nom": "Tour", "frequence": 118.6, "url": "https://www.liveatc.net/search/?icao=EFHK", "type": "page"},
+      {"nom": "Tour", "frequence": 118.85, "url": "https://www.liveatc.net/search/?icao=EFHK", "type": "page"},
+      {"nom": "Approche", "frequence": 119.1, "url": "https://www.liveatc.net/search/?icao=EFHK", "type": "page"},
+      {"nom": "Approche", "frequence": 129.85, "url": "https://www.liveatc.net/search/?icao=EFHK", "type": "page"}
+    ]},
+    {"icao": "EPWA", "iata": "WAW", "nom": "Warsaw Chopin Airport", "ville": "Varsovie", "pays": "PL", "latitude": 52.1657, "longitude": 20.9671, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 120.455, "url": "https://www.liveatc.net/search/?icao=EPWA", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.605, "url": "https://www.liveatc.net/search/?icao=EPWA", "type": "page"},
+      {"nom": "Sol", "frequence": 121.905, "url": "https://www.liveatc.net/search/?icao=EPWA", "type": "page"},
+      {"nom": "Tour", "frequence": 118.305, "url": "https://www.liveatc.net/search/?icao=EPWA", "type": "page"},
+      {"nom": "Approche", "frequence": 125.055, "url": "https://www.liveatc.net/search/?icao=EPWA", "type": "page"},
+      {"nom": "Approche", "frequence": 128.805, "url": "https://www.liveatc.net/search/?icao=EPWA", "type": "page"}
+    ]},
+    {"icao": "LKPR", "iata": "PRG", "nom": "Václav Havel Airport Prague", "ville": "Prague", "pays": "CZ", "latitude": 50.1009, "longitude": 14.2599, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 122.16, "url": "https://www.liveatc.net/search/?icao=LKPR", "type": "page"},
+      {"nom": "Clairance", "frequence": 120.06, "url": "https://www.liveatc.net/search/?icao=LKPR", "type": "page"},
+      {"nom": "Sol", "frequence": 121.91, "url": "https://www.liveatc.net/search/?icao=LKPR", "type": "page"},
+      {"nom": "Tour", "frequence": 134.56, "url": "https://www.liveatc.net/search/?icao=LKPR", "type": "page"},
+      {"nom": "Approche", "frequence": 120.53, "url": "https://www.liveatc.net/search/?icao=LKPR", "type": "page"},
+      {"nom": "Approche", "frequence": 127.58, "url": "https://www.liveatc.net/search/?icao=LKPR", "type": "page"}
+    ]},
+    {"icao": "LHBP", "iata": "BUD", "nom": "Budapest Liszt Ferenc International Airport", "ville": "Budapest", "pays": "HU", "latitude": 47.4302, "longitude": 19.2624, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 132.375, "url": "https://www.liveatc.net/search/?icao=LHBP", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=LHBP", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=LHBP", "type": "page"},
+      {"nom": "Approche", "frequence": 119.5, "url": "https://www.liveatc.net/search/?icao=LHBP", "type": "page"}
+    ]},
+    {"icao": "LGAV", "iata": "ATH", "nom": "Athens Eleftherios Venizelos International Airport", "ville": "Athènes", "pays": "GR", "latitude": 37.9364, "longitude": 23.9445, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 136.125, "url": "https://www.liveatc.net/search/?icao=LGAV", "type": "page"},
+      {"nom": "Clairance", "frequence": 118.675, "url": "https://www.liveatc.net/search/?icao=LGAV", "type": "page"},
+      {"nom": "Sol", "frequence": 121.75, "url": "https://www.liveatc.net/search/?icao=LGAV", "type": "page"},
+      {"nom": "Tour", "frequence": 136.275, "url": "https://www.liveatc.net/search/?icao=LGAV", "type": "page"},
+      {"nom": "Approche", "frequence": 126.575, "url": "https://www.liveatc.net/search/?icao=LGAV", "type": "page"},
+      {"nom": "Approche", "frequence": 132.975, "url": "https://www.liveatc.net/search/?icao=LGAV", "type": "page"},
+      {"nom": "Départ", "frequence": 128.95, "url": "https://www.liveatc.net/search/?icao=LGAV", "type": "page"}
+    ]},
+    {"icao": "LTFM", "iata": "IST", "nom": "İstanbul Airport", "ville": "Istanbul", "pays": "TR", "latitude": 41.2749, "longitude": 28.7321, "couverture": "inconnue", "flux": [
+      {"nom": "Toutes les fréquences", "frequence": null, "url": "https://www.liveatc.net/search/?icao=LTFM", "type": "page"}
+    ]},
+    {"icao": "UUEE", "iata": "SVO", "nom": "Sheremetyevo International Airport", "ville": "Moscou", "pays": "RU", "latitude": 55.9775, "longitude": 37.3867, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 122.075, "url": "https://www.liveatc.net/search/?icao=UUEE", "type": "page"},
+      {"nom": "Sol", "frequence": 119, "url": "https://www.liveatc.net/search/?icao=UUEE", "type": "page"},
+      {"nom": "Sol", "frequence": 121.8, "url": "https://www.liveatc.net/search/?icao=UUEE", "type": "page"},
+      {"nom": "Tour", "frequence": 120.7, "url": "https://www.liveatc.net/search/?icao=UUEE", "type": "page"},
+      {"nom": "Tour", "frequence": 131.5, "url": "https://www.liveatc.net/search/?icao=UUEE", "type": "page"},
+      {"nom": "Approche", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=UUEE", "type": "page"},
+      {"nom": "Approche", "frequence": 123.6, "url": "https://www.liveatc.net/search/?icao=UUEE", "type": "page"}
+    ]},
+    {"icao": "KJFK", "iata": "JFK", "nom": "John F. Kennedy International Airport", "ville": "New York", "pays": "US", "latitude": 40.6394, "longitude": -73.7793, "couverture": "oui", "flux": [
+      {"nom": "Clairance", "frequence": 135.05, "url": "https://www.liveatc.net/search/?icao=KJFK", "type": "page"},
+      {"nom": "Sol", "frequence": 121.65, "url": "https://www.liveatc.net/search/?icao=KJFK", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=KJFK", "type": "page"},
+      {"nom": "Tour", "frequence": 119.1, "url": "https://www.liveatc.net/search/?icao=KJFK", "type": "page"},
+      {"nom": "Tour", "frequence": 123.9, "url": "https://www.liveatc.net/search/?icao=KJFK", "type": "page"},
+      {"nom": "Approche", "frequence": 125.7, "url": "https://www.liveatc.net/search/?icao=KJFK", "type": "page"},
+      {"nom": "Approche", "frequence": 127.4, "url": "https://www.liveatc.net/search/?icao=KJFK", "type": "page"},
+      {"nom": "Départ", "frequence": 135.9, "url": "https://www.liveatc.net/search/?icao=KJFK", "type": "page"}
+    ]},
+    {"icao": "KEWR", "iata": "EWR", "nom": "Newark Liberty International Airport", "ville": "New York", "pays": "US", "latitude": 40.6894, "longitude": -74.1705, "couverture": "inconnue", "flux": [
+      {"nom": "Clairance", "frequence": 118.85, "url": "https://www.liveatc.net/search/?icao=KEWR", "type": "page"},
+      {"nom": "Sol", "frequence": 121.8, "url": "https://www.liveatc.net/search/?icao=KEWR", "type": "page"},
+      {"nom": "Tour", "frequence": 118.3, "url": "https://www.liveatc.net/search/?icao=KEWR", "type": "page"},
+      {"nom": "Approche", "frequence": 127.6, "url": "https://www.liveatc.net/search/?icao=KEWR", "type": "page"},
+      {"nom": "Départ", "frequence": 119.2, "url": "https://www.liveatc.net/search/?icao=KEWR", "type": "page"}
+    ]},
+    {"icao": "KLAX", "iata": "LAX", "nom": "Los Angeles International Airport", "ville": "Los Angeles", "pays": "US", "latitude": 33.9425, "longitude": -118.408, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 133.8, "url": "https://www.liveatc.net/search/?icao=KLAX", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.4, "url": "https://www.liveatc.net/search/?icao=KLAX", "type": "page"},
+      {"nom": "Sol", "frequence": 121.65, "url": "https://www.liveatc.net/search/?icao=KLAX", "type": "page"},
+      {"nom": "Tour", "frequence": 119.8, "url": "https://www.liveatc.net/search/?icao=KLAX", "type": "page"},
+      {"nom": "Approche", "frequence": 124.3, "url": "https://www.liveatc.net/search/?icao=KLAX", "type": "page"},
+      {"nom": "Départ", "frequence": 124.3, "url": "https://www.liveatc.net/search/?icao=KLAX", "type": "page"}
+    ]},
+    {"icao": "KSFO", "iata": "SFO", "nom": "San Francisco International Airport", "ville": "San Francisco", "pays": "US", "latitude": 37.6198, "longitude": -122.3748, "couverture": "oui", "flux": [
+      {"nom": "Clairance", "frequence": 118.2, "url": "https://www.liveatc.net/search/?icao=KSFO", "type": "page"},
+      {"nom": "Sol", "frequence": 121.8, "url": "https://www.liveatc.net/search/?icao=KSFO", "type": "page"},
+      {"nom": "Tour", "frequence": 120.5, "url": "https://www.liveatc.net/search/?icao=KSFO", "type": "page"},
+      {"nom": "Approche", "frequence": 128.325, "url": "https://www.liveatc.net/search/?icao=KSFO", "type": "page"},
+      {"nom": "Approche", "frequence": 133.95, "url": "https://www.liveatc.net/search/?icao=KSFO", "type": "page"},
+      {"nom": "Départ", "frequence": 120.9, "url": "https://www.liveatc.net/search/?icao=KSFO", "type": "page"}
+    ]},
+    {"icao": "KORD", "iata": "ORD", "nom": "Chicago O'Hare International Airport", "ville": "Chicago", "pays": "US", "latitude": 41.9786, "longitude": -87.9048, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 135.4, "url": "https://www.liveatc.net/search/?icao=KORD", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.6, "url": "https://www.liveatc.net/search/?icao=KORD", "type": "page"},
+      {"nom": "Sol", "frequence": 121.675, "url": "https://www.liveatc.net/search/?icao=KORD", "type": "page"},
+      {"nom": "Tour", "frequence": 126.9, "url": "https://www.liveatc.net/search/?icao=KORD", "type": "page"},
+      {"nom": "Approche", "frequence": 119, "url": "https://www.liveatc.net/search/?icao=KORD", "type": "page"},
+      {"nom": "Départ", "frequence": 125, "url": "https://www.liveatc.net/search/?icao=KORD", "type": "page"}
+    ]},
+    {"icao": "KATL", "iata": "ATL", "nom": "Hartsfield Jackson Atlanta International Airport", "ville": "Atlanta", "pays": "US", "latitude": 33.6367, "longitude": -84.4281, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 119.65, "url": "https://www.liveatc.net/search/?icao=KATL", "type": "page"},
+      {"nom": "Clairance", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=KATL", "type": "page"},
+      {"nom": "Sol", "frequence": 121.65, "url": "https://www.liveatc.net/search/?icao=KATL", "type": "page"},
+      {"nom": "Tour", "frequence": 119.1, "url": "https://www.liveatc.net/search/?icao=KATL", "type": "page"},
+      {"nom": "Approche", "frequence": 127.9, "url": "https://www.liveatc.net/search/?icao=KATL", "type": "page"},
+      {"nom": "Approche", "frequence": 128, "url": "https://www.liveatc.net/search/?icao=KATL", "type": "page"},
+      {"nom": "Départ", "frequence": 121.225, "url": "https://www.liveatc.net/search/?icao=KATL", "type": "page"}
+    ]},
+    {"icao": "KBOS", "iata": "BOS", "nom": "Boston Logan International Airport", "ville": "Boston", "pays": "US", "latitude": 42.362, "longitude": -71.0079, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 135, "url": "https://www.liveatc.net/search/?icao=KBOS", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.65, "url": "https://www.liveatc.net/search/?icao=KBOS", "type": "page"},
+      {"nom": "Sol", "frequence": 121.75, "url": "https://www.liveatc.net/search/?icao=KBOS", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=KBOS", "type": "page"},
+      {"nom": "Tour", "frequence": 128.8, "url": "https://www.liveatc.net/search/?icao=KBOS", "type": "page"},
+      {"nom": "Tour", "frequence": 132.225, "url": "https://www.liveatc.net/search/?icao=KBOS", "type": "page"},
+      {"nom": "Approche", "frequence": 118.25, "url": "https://www.liveatc.net/search/?icao=KBOS", "type": "page"},
+      {"nom": "Approche", "frequence": 120.6, "url": "https://www.liveatc.net/search/?icao=KBOS", "type": "page"},
+      {"nom": "Départ", "frequence": 133, "url": "https://www.liveatc.net/search/?icao=KBOS", "type": "page"}
+    ]},
+    {"icao": "KMIA", "iata": "MIA", "nom": "Miami International Airport", "ville": "Miami", "pays": "US", "latitude": 25.796, "longitude": -80.2898, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 119.15, "url": "https://www.liveatc.net/search/?icao=KMIA", "type": "page"},
+      {"nom": "Clairance", "frequence": 120.35, "url": "https://www.liveatc.net/search/?icao=KMIA", "type": "page"},
+      {"nom": "Sol", "frequence": 121.8, "url": "https://www.liveatc.net/search/?icao=KMIA", "type": "page"},
+      {"nom": "Tour", "frequence": 118.3, "url": "https://www.liveatc.net/search/?icao=KMIA", "type": "page"},
+      {"nom": "Approche", "frequence": 120.5, "url": "https://www.liveatc.net/search/?icao=KMIA", "type": "page"},
+      {"nom": "Départ", "frequence": 119.45, "url": "https://www.liveatc.net/search/?icao=KMIA", "type": "page"}
+    ]},
+    {"icao": "KDEN", "iata": "DEN", "nom": "Denver International Airport", "ville": "Denver", "pays": "US", "latitude": 39.86, "longitude": -104.6738, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 125.6, "url": "https://www.liveatc.net/search/?icao=KDEN", "type": "page"},
+      {"nom": "Clairance", "frequence": 118.75, "url": "https://www.liveatc.net/search/?icao=KDEN", "type": "page"},
+      {"nom": "Sol", "frequence": 121.85, "url": "https://www.liveatc.net/search/?icao=KDEN", "type": "page"},
+      {"nom": "Tour", "frequence": 124.3, "url": "https://www.liveatc.net/search/?icao=KDEN", "type": "page"},
+      {"nom": "Approche", "frequence": 119.3, "url": "https://www.liveatc.net/search/?icao=KDEN", "type": "page"},
+      {"nom": "Départ", "frequence": 126.1, "url": "https://www.liveatc.net/search/?icao=KDEN", "type": "page"}
+    ]},
+    {"icao": "KSEA", "iata": "SEA", "nom": "Seattle–Tacoma International Airport", "ville": "Seattle", "pays": "US", "latitude": 47.4479, "longitude": -122.3103, "couverture": "inconnue", "flux": [
+      {"nom": "Clairance", "frequence": 128, "url": "https://www.liveatc.net/search/?icao=KSEA", "type": "page"},
+      {"nom": "Sol", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=KSEA", "type": "page"},
+      {"nom": "Tour", "frequence": 119.9, "url": "https://www.liveatc.net/search/?icao=KSEA", "type": "page"}
+    ]},
+    {"icao": "KDFW", "iata": "DFW", "nom": "Dallas Fort Worth International Airport", "ville": "Dallas", "pays": "US", "latitude": 32.8968, "longitude": -97.038, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 123.775, "url": "https://www.liveatc.net/search/?icao=KDFW", "type": "page"},
+      {"nom": "Clairance", "frequence": 128.25, "url": "https://www.liveatc.net/search/?icao=KDFW", "type": "page"},
+      {"nom": "Sol", "frequence": 121.65, "url": "https://www.liveatc.net/search/?icao=KDFW", "type": "page"},
+      {"nom": "Tour", "frequence": 124.15, "url": "https://www.liveatc.net/search/?icao=KDFW", "type": "page"},
+      {"nom": "Approche", "frequence": 119.875, "url": "https://www.liveatc.net/search/?icao=KDFW", "type": "page"},
+      {"nom": "Départ", "frequence": 118.55, "url": "https://www.liveatc.net/search/?icao=KDFW", "type": "page"}
+    ]},
+    {"icao": "KIAD", "iata": "IAD", "nom": "Washington Dulles International Airport", "ville": "Washington", "pays": "US", "latitude": 38.9445, "longitude": -77.4558, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 134.85, "url": "https://www.liveatc.net/search/?icao=KIAD", "type": "page"},
+      {"nom": "Clairance", "frequence": 135.7, "url": "https://www.liveatc.net/search/?icao=KIAD", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=KIAD", "type": "page"},
+      {"nom": "Tour", "frequence": 120.1, "url": "https://www.liveatc.net/search/?icao=KIAD", "type": "page"},
+      {"nom": "Approche", "frequence": 120.45, "url": "https://www.liveatc.net/search/?icao=KIAD", "type": "page"},
+      {"nom": "Départ", "frequence": 125.05, "url": "https://www.liveatc.net/search/?icao=KIAD", "type": "page"}
+    ]},
+    {"icao": "CYYZ", "iata": "YYZ", "nom": "Toronto Pearson International Airport", "ville": "Toronto", "pays": "CA", "latitude": 43.6759, "longitude": -79.6294, "couverture": "inconnue", "flux": [
+      {"nom": "Clairance", "frequence": 121.3, "url": "https://www.liveatc.net/search/?icao=CYYZ", "type": "page"},
+      {"nom": "Sol", "frequence": 119.1, "url": "https://www.liveatc.net/search/?icao=CYYZ", "type": "page"},
+      {"nom": "Sol", "frequence": 121.65, "url": "https://www.liveatc.net/search/?icao=CYYZ", "type": "page"},
+      {"nom": "Tour", "frequence": 118.35, "url": "https://www.liveatc.net/search/?icao=CYYZ", "type": "page"},
+      {"nom": "Tour", "frequence": 118.7, "url": "https://www.liveatc.net/search/?icao=CYYZ", "type": "page"},
+      {"nom": "Départ", "frequence": 127.575, "url": "https://www.liveatc.net/search/?icao=CYYZ", "type": "page"}
+    ]},
+    {"icao": "CYVR", "iata": "YVR", "nom": "Vancouver International Airport", "ville": "Vancouver", "pays": "CA", "latitude": 49.1939, "longitude": -123.184, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 124.6, "url": "https://www.liveatc.net/search/?icao=CYVR", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.4, "url": "https://www.liveatc.net/search/?icao=CYVR", "type": "page"},
+      {"nom": "Sol", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=CYVR", "type": "page"},
+      {"nom": "Tour", "frequence": 118.7, "url": "https://www.liveatc.net/search/?icao=CYVR", "type": "page"},
+      {"nom": "Approche", "frequence": 128.6, "url": "https://www.liveatc.net/search/?icao=CYVR", "type": "page"},
+      {"nom": "Départ", "frequence": 126.125, "url": "https://www.liveatc.net/search/?icao=CYVR", "type": "page"}
+    ]},
+    {"icao": "CYUL", "iata": "YUL", "nom": "Montreal / Pierre Elliott Trudeau International Airport", "ville": "Montréal", "pays": "CA", "latitude": 45.4678, "longitude": -73.7423, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 127.5, "url": "https://www.liveatc.net/search/?icao=CYUL", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=CYUL", "type": "page"},
+      {"nom": "Tour", "frequence": 119.9, "url": "https://www.liveatc.net/search/?icao=CYUL", "type": "page"},
+      {"nom": "Approche", "frequence": 118.9, "url": "https://www.liveatc.net/search/?icao=CYUL", "type": "page"},
+      {"nom": "Approche", "frequence": 126.9, "url": "https://www.liveatc.net/search/?icao=CYUL", "type": "page"},
+      {"nom": "Départ", "frequence": 118.9, "url": "https://www.liveatc.net/search/?icao=CYUL", "type": "page"}
+    ]},
+    {"icao": "MMMX", "iata": "MEX", "nom": "Mexico City Benito Juárez International Airport", "ville": "Mexico", "pays": "MX", "latitude": 19.4358, "longitude": -99.0703, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 127.65, "url": "https://www.liveatc.net/search/?icao=MMMX", "type": "page"},
+      {"nom": "Clairance", "frequence": 122.1, "url": "https://www.liveatc.net/search/?icao=MMMX", "type": "page"},
+      {"nom": "Sol", "frequence": 121, "url": "https://www.liveatc.net/search/?icao=MMMX", "type": "page"},
+      {"nom": "Tour", "frequence": 118.55, "url": "https://www.liveatc.net/search/?icao=MMMX", "type": "page"},
+      {"nom": "Approche", "frequence": 121.2, "url": "https://www.liveatc.net/search/?icao=MMMX", "type": "page"},
+      {"nom": "Approche", "frequence": 129.6, "url": "https://www.liveatc.net/search/?icao=MMMX", "type": "page"},
+      {"nom": "Départ", "frequence": 120.5, "url": "https://www.liveatc.net/search/?icao=MMMX", "type": "page"}
+    ]},
+    {"icao": "SBGR", "iata": "GRU", "nom": "São Paulo/Guarulhos–Governor André Franco Montoro International Airport", "ville": "São Paulo", "pays": "BR", "latitude": -23.4313, "longitude": -46.47, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 127.75, "url": "https://www.liveatc.net/search/?icao=SBGR", "type": "page"},
+      {"nom": "Clairance", "frequence": 121, "url": "https://www.liveatc.net/search/?icao=SBGR", "type": "page"},
+      {"nom": "Sol", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=SBGR", "type": "page"},
+      {"nom": "Tour", "frequence": 132.75, "url": "https://www.liveatc.net/search/?icao=SBGR", "type": "page"},
+      {"nom": "Approche", "frequence": 119.8, "url": "https://www.liveatc.net/search/?icao=SBGR", "type": "page"}
+    ]},
+    {"icao": "SAEZ", "iata": "EZE", "nom": "Ezeiza International Airport - Ministro Pistarini", "ville": "Buenos Aires", "pays": "AR", "latitude": -34.8222, "longitude": -58.5358, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 127.8, "url": "https://www.liveatc.net/search/?icao=SAEZ", "type": "page"},
+      {"nom": "Tour", "frequence": 118.6, "url": "https://www.liveatc.net/search/?icao=SAEZ", "type": "page"},
+      {"nom": "Approche", "frequence": 119.9, "url": "https://www.liveatc.net/search/?icao=SAEZ", "type": "page"}
+    ]},
+    {"icao": "SCEL", "iata": "SCL", "nom": "Comodoro Arturo Merino Benítez International Airport", "ville": "Santiago du Chili", "pays": "CL", "latitude": -33.3903, "longitude": -70.7947, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 132.1, "url": "https://www.liveatc.net/search/?icao=SCEL", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=SCEL", "type": "page"},
+      {"nom": "Sol", "frequence": 122.2, "url": "https://www.liveatc.net/search/?icao=SCEL", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=SCEL", "type": "page"},
+      {"nom": "Approche", "frequence": 126.3, "url": "https://www.liveatc.net/search/?icao=SCEL", "type": "page"},
+      {"nom": "Approche", "frequence": 128.1, "url": "https://www.liveatc.net/search/?icao=SCEL", "type": "page"}
+    ]},
+    {"icao": "SKBO", "iata": "BOG", "nom": "El Dorado International Airport", "ville": "Bogota", "pays": "CO", "latitude": 4.7016, "longitude": -74.1469, "couverture": "inconnue", "flux": [
+      {"nom": "Approche", "frequence": 119.5, "url": "https://www.liveatc.net/search/?icao=SKBO", "type": "page"},
+      {"nom": "Départ", "frequence": 119.5, "url": "https://www.liveatc.net/search/?icao=SKBO", "type": "page"}
+    ]},
+    {"icao": "SPJC", "iata": "LIM", "nom": "Jorge Chávez International Airport", "ville": "Lima", "pays": "PE", "latitude": -12.0219, "longitude": -77.1143, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 127.9, "url": "https://www.liveatc.net/search/?icao=SPJC", "type": "page"},
+      {"nom": "Clairance", "frequence": 118.5, "url": "https://www.liveatc.net/search/?icao=SPJC", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=SPJC", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=SPJC", "type": "page"},
+      {"nom": "Approche", "frequence": 119.7, "url": "https://www.liveatc.net/search/?icao=SPJC", "type": "page"}
+    ]},
+    {"icao": "OMDB", "iata": "DXB", "nom": "Dubai International Airport", "ville": "Dubaï", "pays": "AE", "latitude": 25.2498, "longitude": 55.371, "couverture": "inconnue", "flux": [
+      {"nom": "Sol", "frequence": 118.35, "url": "https://www.liveatc.net/search/?icao=OMDB", "type": "page"},
+      {"nom": "Tour", "frequence": 118.75, "url": "https://www.liveatc.net/search/?icao=OMDB", "type": "page"},
+      {"nom": "Approche", "frequence": 124.9, "url": "https://www.liveatc.net/search/?icao=OMDB", "type": "page"},
+      {"nom": "Départ", "frequence": 124.45, "url": "https://www.liveatc.net/search/?icao=OMDB", "type": "page"}
+    ]},
+    {"icao": "OTHH", "iata": "DOH", "nom": "Hamad International Airport", "ville": "Doha", "pays": "QA", "latitude": 25.2731, "longitude": 51.6081, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 128.85, "url": "https://www.liveatc.net/search/?icao=OTHH", "type": "page"}
+    ]},
+    {"icao": "OERK", "iata": "RUH", "nom": "King Khalid International Airport", "ville": "Riyad", "pays": "SA", "latitude": 24.9576, "longitude": 46.6988, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 127.15, "url": "https://www.liveatc.net/search/?icao=OERK", "type": "page"},
+      {"nom": "Sol", "frequence": 121.6, "url": "https://www.liveatc.net/search/?icao=OERK", "type": "page"},
+      {"nom": "Tour", "frequence": 118.6, "url": "https://www.liveatc.net/search/?icao=OERK", "type": "page"},
+      {"nom": "Approche", "frequence": 120, "url": "https://www.liveatc.net/search/?icao=OERK", "type": "page"}
+    ]},
+    {"icao": "LLBG", "iata": "TLV", "nom": "Ben Gurion International Airport", "ville": "Tel-Aviv", "pays": "IL", "latitude": 32.0114, "longitude": 34.8867, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 132.5, "url": "https://www.liveatc.net/search/?icao=LLBG", "type": "page"},
+      {"nom": "Sol", "frequence": 118.05, "url": "https://www.liveatc.net/search/?icao=LLBG", "type": "page"},
+      {"nom": "Sol", "frequence": 129.2, "url": "https://www.liveatc.net/search/?icao=LLBG", "type": "page"},
+      {"nom": "Tour", "frequence": 134.6, "url": "https://www.liveatc.net/search/?icao=LLBG", "type": "page"},
+      {"nom": "Approche", "frequence": 120.5, "url": "https://www.liveatc.net/search/?icao=LLBG", "type": "page"}
+    ]},
+    {"icao": "VHHH", "iata": "HKG", "nom": "Hong Kong International Airport", "ville": "Hong Kong", "pays": "HK", "latitude": 22.3118, "longitude": 113.9149, "couverture": "oui", "flux": [
+      {"nom": "Clairance", "frequence": 129.9, "url": "https://www.liveatc.net/search/?icao=VHHH", "type": "page"},
+      {"nom": "Sol", "frequence": 121.6, "url": "https://www.liveatc.net/search/?icao=VHHH", "type": "page"},
+      {"nom": "Sol", "frequence": 122.55, "url": "https://www.liveatc.net/search/?icao=VHHH", "type": "page"},
+      {"nom": "Tour", "frequence": 118.2, "url": "https://www.liveatc.net/search/?icao=VHHH", "type": "page"},
+      {"nom": "Tour", "frequence": 118.4, "url": "https://www.liveatc.net/search/?icao=VHHH", "type": "page"},
+      {"nom": "Approche", "frequence": 119.1, "url": "https://www.liveatc.net/search/?icao=VHHH", "type": "page"},
+      {"nom": "Approche", "frequence": 119.5, "url": "https://www.liveatc.net/search/?icao=VHHH", "type": "page"},
+      {"nom": "Départ", "frequence": 123.8, "url": "https://www.liveatc.net/search/?icao=VHHH", "type": "page"}
+    ]},
+    {"icao": "RJTT", "iata": "HND", "nom": "Tokyo Haneda International Airport", "ville": "Tokyo", "pays": "JP", "latitude": 35.5497, "longitude": 139.787, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 128.8, "url": "https://www.liveatc.net/search/?icao=RJTT", "type": "page"},
+      {"nom": "Sol", "frequence": 118.225, "url": "https://www.liveatc.net/search/?icao=RJTT", "type": "page"},
+      {"nom": "Sol", "frequence": 121.625, "url": "https://www.liveatc.net/search/?icao=RJTT", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=RJTT", "type": "page"},
+      {"nom": "Tour", "frequence": 118.575, "url": "https://www.liveatc.net/search/?icao=RJTT", "type": "page"},
+      {"nom": "Approche", "frequence": 119.1, "url": "https://www.liveatc.net/search/?icao=RJTT", "type": "page"}
+    ]},
+    {"icao": "RJAA", "iata": "NRT", "nom": "Narita International Airport", "ville": "Tokyo", "pays": "JP", "latitude": 35.7686, "longitude": 140.3887, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 128.25, "url": "https://www.liveatc.net/search/?icao=RJAA", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=RJAA", "type": "page"},
+      {"nom": "Sol", "frequence": 121.85, "url": "https://www.liveatc.net/search/?icao=RJAA", "type": "page"},
+      {"nom": "Sol", "frequence": 121.95, "url": "https://www.liveatc.net/search/?icao=RJAA", "type": "page"},
+      {"nom": "Tour", "frequence": 118.2, "url": "https://www.liveatc.net/search/?icao=RJAA", "type": "page"},
+      {"nom": "Tour", "frequence": 118.35, "url": "https://www.liveatc.net/search/?icao=RJAA", "type": "page"},
+      {"nom": "Approche", "frequence": 124.4, "url": "https://www.liveatc.net/search/?icao=RJAA", "type": "page"},
+      {"nom": "Départ", "frequence": 124.2, "url": "https://www.liveatc.net/search/?icao=RJAA", "type": "page"}
+    ]},
+    {"icao": "RKSI", "iata": "ICN", "nom": "Incheon International Airport", "ville": "Séoul", "pays": "KR", "latitude": 37.4691, "longitude": 126.451, "couverture": "inconnue", "flux": [
+      {"nom": "Clairance", "frequence": 121, "url": "https://www.liveatc.net/search/?icao=RKSI", "type": "page"},
+      {"nom": "Sol", "frequence": 121.4, "url": "https://www.liveatc.net/search/?icao=RKSI", "type": "page"},
+      {"nom": "Tour", "frequence": 118.2, "url": "https://www.liveatc.net/search/?icao=RKSI", "type": "page"},
+      {"nom": "Approche", "frequence": 120.8, "url": "https://www.liveatc.net/search/?icao=RKSI", "type": "page"},
+      {"nom": "Départ", "frequence": 121.35, "url": "https://www.liveatc.net/search/?icao=RKSI", "type": "page"}
+    ]},
+    {"icao": "WSSS", "iata": "SIN", "nom": "Singapore Changi Airport", "ville": "Singapour", "pays": "SG", "latitude": 1.3502, "longitude": 103.994, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 128.6, "url": "https://www.liveatc.net/search/?icao=WSSS", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.65, "url": "https://www.liveatc.net/search/?icao=WSSS", "type": "page"},
+      {"nom": "Sol", "frequence": 124.3, "url": "https://www.liveatc.net/search/?icao=WSSS", "type": "page"},
+      {"nom": "Tour", "frequence": 118.6, "url": "https://www.liveatc.net/search/?icao=WSSS", "type": "page"},
+      {"nom": "Approche", "frequence": 119.3, "url": "https://www.liveatc.net/search/?icao=WSSS", "type": "page"}
+    ]},
+    {"icao": "VTBS", "iata": "BKK", "nom": "Suvarnabhumi Airport", "ville": "Bangkok", "pays": "TH", "latitude": 13.6811, "longitude": 100.747, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 127.8, "url": "https://www.liveatc.net/search/?icao=VTBS", "type": "page"}
+    ]},
+    {"icao": "WMKK", "iata": "KUL", "nom": "Kuala Lumpur International Airport", "ville": "Kuala Lumpur", "pays": "MY", "latitude": 2.7456, "longitude": 101.71, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 126.45, "url": "https://www.liveatc.net/search/?icao=WMKK", "type": "page"},
+      {"nom": "Clairance", "frequence": 126, "url": "https://www.liveatc.net/search/?icao=WMKK", "type": "page"},
+      {"nom": "Sol", "frequence": 121.65, "url": "https://www.liveatc.net/search/?icao=WMKK", "type": "page"},
+      {"nom": "Sol", "frequence": 122.275, "url": "https://www.liveatc.net/search/?icao=WMKK", "type": "page"},
+      {"nom": "Tour", "frequence": 118.5, "url": "https://www.liveatc.net/search/?icao=WMKK", "type": "page"},
+      {"nom": "Tour", "frequence": 118.8, "url": "https://www.liveatc.net/search/?icao=WMKK", "type": "page"}
+    ]},
+    {"icao": "RPLL", "iata": "MNL", "nom": "Ninoy Aquino International Airport", "ville": "Manille", "pays": "PH", "latitude": 14.5086, "longitude": 121.02, "couverture": "oui", "flux": [
+      {"nom": "ATIS", "frequence": 126.4, "url": "https://www.liveatc.net/search/?icao=RPLL", "type": "page"},
+      {"nom": "Clairance", "frequence": 125.1, "url": "https://www.liveatc.net/search/?icao=RPLL", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=RPLL", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=RPLL", "type": "page"}
+    ]},
+    {"icao": "WIII", "iata": "CGK", "nom": "Soekarno-Hatta International Airport", "ville": "Jakarta", "pays": "ID", "latitude": -6.1256, "longitude": 106.656, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 126.85, "url": "https://www.liveatc.net/search/?icao=WIII", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.95, "url": "https://www.liveatc.net/search/?icao=WIII", "type": "page"},
+      {"nom": "Sol", "frequence": 121.6, "url": "https://www.liveatc.net/search/?icao=WIII", "type": "page"},
+      {"nom": "Tour", "frequence": 118.75, "url": "https://www.liveatc.net/search/?icao=WIII", "type": "page"},
+      {"nom": "Approche", "frequence": 119.75, "url": "https://www.liveatc.net/search/?icao=WIII", "type": "page"},
+      {"nom": "Approche", "frequence": 125.45, "url": "https://www.liveatc.net/search/?icao=WIII", "type": "page"}
+    ]},
+    {"icao": "VIDP", "iata": "DEL", "nom": "Indira Gandhi International Airport", "ville": "Delhi", "pays": "IN", "latitude": 28.5556, "longitude": 77.0952, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 126.4, "url": "https://www.liveatc.net/search/?icao=VIDP", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.95, "url": "https://www.liveatc.net/search/?icao=VIDP", "type": "page"},
+      {"nom": "Sol", "frequence": 121.625, "url": "https://www.liveatc.net/search/?icao=VIDP", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=VIDP", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=VIDP", "type": "page"},
+      {"nom": "Tour", "frequence": 118.25, "url": "https://www.liveatc.net/search/?icao=VIDP", "type": "page"},
+      {"nom": "Approche", "frequence": 126.35, "url": "https://www.liveatc.net/search/?icao=VIDP", "type": "page"}
+    ]},
+    {"icao": "YSSY", "iata": "SYD", "nom": "Sydney Kingsford Smith International Airport", "ville": "Sydney", "pays": "AU", "latitude": -33.9461, "longitude": 151.177, "couverture": "oui", "flux": [
+      {"nom": "Clairance", "frequence": 133.8, "url": "https://www.liveatc.net/search/?icao=YSSY", "type": "page"},
+      {"nom": "Sol", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=YSSY", "type": "page"},
+      {"nom": "Tour", "frequence": 120.5, "url": "https://www.liveatc.net/search/?icao=YSSY", "type": "page"},
+      {"nom": "Approche", "frequence": 135.1, "url": "https://www.liveatc.net/search/?icao=YSSY", "type": "page"},
+      {"nom": "Départ", "frequence": 123, "url": "https://www.liveatc.net/search/?icao=YSSY", "type": "page"}
+    ]},
+    {"icao": "YMML", "iata": "MEL", "nom": "Melbourne Airport", "ville": "Melbourne", "pays": "AU", "latitude": -37.6707, "longitude": 144.8379, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 118, "url": "https://www.liveatc.net/search/?icao=YMML", "type": "page"},
+      {"nom": "Clairance", "frequence": 127.2, "url": "https://www.liveatc.net/search/?icao=YMML", "type": "page"},
+      {"nom": "Sol", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=YMML", "type": "page"},
+      {"nom": "Tour", "frequence": 120.5, "url": "https://www.liveatc.net/search/?icao=YMML", "type": "page"},
+      {"nom": "Approche", "frequence": 132, "url": "https://www.liveatc.net/search/?icao=YMML", "type": "page"},
+      {"nom": "Départ", "frequence": 118.9, "url": "https://www.liveatc.net/search/?icao=YMML", "type": "page"}
+    ]},
+    {"icao": "NZAA", "iata": "AKL", "nom": "Auckland International Airport", "ville": "Auckland", "pays": "NZ", "latitude": -37.012, "longitude": 174.7863, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 127.8, "url": "https://www.liveatc.net/search/?icao=NZAA", "type": "page"},
+      {"nom": "Clairance", "frequence": 128.2, "url": "https://www.liveatc.net/search/?icao=NZAA", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=NZAA", "type": "page"},
+      {"nom": "Tour", "frequence": 118.7, "url": "https://www.liveatc.net/search/?icao=NZAA", "type": "page"},
+      {"nom": "Approche", "frequence": 124.3, "url": "https://www.liveatc.net/search/?icao=NZAA", "type": "page"}
+    ]},
+    {"icao": "FACT", "iata": "CPT", "nom": "Cape Town International Airport", "ville": "Le Cap", "pays": "ZA", "latitude": -33.974, "longitude": 18.6043, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 127, "url": "https://www.liveatc.net/search/?icao=FACT", "type": "page"},
+      {"nom": "Clairance", "frequence": 122.1, "url": "https://www.liveatc.net/search/?icao=FACT", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=FACT", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=FACT", "type": "page"},
+      {"nom": "Approche", "frequence": 119.7, "url": "https://www.liveatc.net/search/?icao=FACT", "type": "page"},
+      {"nom": "Approche", "frequence": 124.5, "url": "https://www.liveatc.net/search/?icao=FACT", "type": "page"}
+    ]},
+    {"icao": "FAOR", "iata": "JNB", "nom": "O.R. Tambo International Airport", "ville": "Johannesburg", "pays": "ZA", "latitude": -26.1401, "longitude": 28.2468, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 126.2, "url": "https://www.liveatc.net/search/?icao=FAOR", "type": "page"},
+      {"nom": "Clairance", "frequence": 121.7, "url": "https://www.liveatc.net/search/?icao=FAOR", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=FAOR", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=FAOR", "type": "page"},
+      {"nom": "Tour", "frequence": 118.6, "url": "https://www.liveatc.net/search/?icao=FAOR", "type": "page"},
+      {"nom": "Approche", "frequence": 123.7, "url": "https://www.liveatc.net/search/?icao=FAOR", "type": "page"},
+      {"nom": "Approche", "frequence": 124.5, "url": "https://www.liveatc.net/search/?icao=FAOR", "type": "page"}
+    ]},
+    {"icao": "HECA", "iata": "CAI", "nom": "Cairo International Airport", "ville": "Le Caire", "pays": "EG", "latitude": 30.1115, "longitude": 31.3967, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 122.6, "url": "https://www.liveatc.net/search/?icao=HECA", "type": "page"},
+      {"nom": "Sol", "frequence": 121.9, "url": "https://www.liveatc.net/search/?icao=HECA", "type": "page"},
+      {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=HECA", "type": "page"},
+      {"nom": "Approche", "frequence": 119.05, "url": "https://www.liveatc.net/search/?icao=HECA", "type": "page"}
+    ]},
+    {"icao": "GMMN", "iata": "CMN", "nom": "Mohammed V International Airport", "ville": "Casablanca", "pays": "MA", "latitude": 33.3675, "longitude": -7.59, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 126.3, "url": "https://www.liveatc.net/search/?icao=GMMN", "type": "page"},
+      {"nom": "Tour", "frequence": 118.5, "url": "https://www.liveatc.net/search/?icao=GMMN", "type": "page"},
+      {"nom": "Approche", "frequence": 119.9, "url": "https://www.liveatc.net/search/?icao=GMMN", "type": "page"},
+      {"nom": "Approche", "frequence": 121.3, "url": "https://www.liveatc.net/search/?icao=GMMN", "type": "page"}
+    ]},
+    {"icao": "HKJK", "iata": "NBO", "nom": "Jomo Kenyatta International Airport", "ville": "Nairobi", "pays": "KE", "latitude": -1.3189, "longitude": 36.9282, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 126.2, "url": "https://www.liveatc.net/search/?icao=HKJK", "type": "page"},
+      {"nom": "Tour", "frequence": 118.7, "url": "https://www.liveatc.net/search/?icao=HKJK", "type": "page"},
+      {"nom": "Approche", "frequence": 122.3, "url": "https://www.liveatc.net/search/?icao=HKJK", "type": "page"}
+    ]},
+    {"icao": "DNMM", "iata": "LOS", "nom": "Murtala Muhammed International Airport", "ville": "Lagos", "pays": "NG", "latitude": 6.5774, "longitude": 3.3212, "couverture": "inconnue", "flux": [
+      {"nom": "ATIS", "frequence": 123.8, "url": "https://www.liveatc.net/search/?icao=DNMM", "type": "page"},
+      {"nom": "Approche", "frequence": 124.3, "url": "https://www.liveatc.net/search/?icao=DNMM", "type": "page"}
+    ]}
+  ]
+}
