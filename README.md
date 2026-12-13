@@ -2,7 +2,7 @@
 
 ## 👉 [Ouvrir le site : radar-avions.onrender.com](https://radar-avions.onrender.com)
 
-Sur ordinateur, iPad ou iPhone. Un code d'accès peut être demandé, et le premier chargement
+Sur ordinateur, iPad ou iPhone. Projet personnel en cours d'évolution. Le premier chargement
 prend parfois une minute (le site se réveille).
 
 ---
@@ -259,6 +259,69 @@ Autres commandes possibles dans le dossier de l'application :
   source. Cette tâche tourne sur le Mac : elle ne se fait que si l'application Claude est
   ouverte. Les actualités de plus de 36 heures disparaissent toutes seules.
 
+### Écouter le contrôle aérien (ATC)
+
+- Le bouton **ATC** (à droite de la carte) ou l'interrupteur « ATC : écouter la radio » des Réglages
+  affiche les aéroports à écouter. Casque **jaune** : écoute connue (antenne publique proche ou flux
+  LiveATC) ; **gris** : flux non vérifié ; **pâle** : pays où la diffusion est interdite, selon LiveATC.
+- Les **antennes** (169, dans `public/atc-antennes.json`) sont reliées toutes seules à tous les
+  aéroports de la carte situés à moins de 150 km. Au-delà de 60 km, on n'entend que les avions en vol.
+- **Clic sur un aéroport** : d'abord les **antennes publiques** proches (OpenWebRX, trouvées sur
+  receiverbook.de) ; toucher une fréquence ouvre l'antenne dans une **fenêtre du site** (elle reste ouverte
+  pendant qu'on regarde les avions, et peut être réduite), réglée dessus si elle est
+  déjà sur le bon profil (sinon, choisir le profil indiqué puis retoucher la fréquence). Sinon, page LiveATC et
+  carte des récepteurs.
+- **Recherche** : la barre du haut trouve aussi un aéroport par code OACI ou IATA, nom ou ville.
+- **Fiche d'un avion** : « Écouter l'ATC » ouvre l'aéroport d'arrivée ou de départ s'il est connu,
+  sinon le plus proche. L'audio est diffusé **par fréquence**, jamais par avion.
+- Le site ne rediffuse, ne relaie et n'enregistre aucun flux. LiveATC interdit l'intégration de ses
+  flux sur un autre site : on ouvre donc sa page dans un nouvel onglet.
+- L'écoute de ces fréquences est réglementée dans certains pays : renseigne-toi sur les règles du tien.
+
+- **Avion en urgence** : le bouton « Chercher la raison » ouvre une recherche d'actualités avec ses
+  numéros de vol, son immatriculation et la date. « Voir sur X » cherche les messages publics récents
+  (non vérifiés, connexion à X parfois demandée).
+
+#### Ajouter un aéroport ATC
+
+Ajoute une entrée dans la liste `airports` de **`public/airports-atc.json`**, puis recharge la page :
+
+```json
+{"icao": "LFBO", "iata": "TLS", "nom": "Toulouse-Blagnac", "ville": "Toulouse", "pays": "FR",
+ "latitude": 43.629, "longitude": 1.364, "couverture": "inconnue", "flux": [
+  {"nom": "Tour", "frequence": 118.1, "url": "https://www.liveatc.net/search/?icao=LFBO", "type": "page"}
+]}
+```
+
+N'oublie pas la virgule entre deux entrées. Les champs à connaître :
+
+| Champ | Valeurs |
+|---|---|
+| `pays` | code à 2 lettres (`FR`, `US`…) |
+| `couverture` | `oui` (flux LiveATC confirmé), `inconnue`, `interdit` (diffusion interdite) |
+| `frequence` | en MHz, ou `null` si elle est inconnue |
+| `type` | `page` (ouvre un onglet), `direct` (lu dans le site) |
+
+N'utilise `direct` que pour un flux audio (MP3, AAC…) dont le propriétaire **autorise** l'écoute sur
+d'autres sites, par exemple ta propre antenne. Son adresse doit être en `https` pour marcher en ligne.
+
+#### Ajouter une antenne publique
+
+Ajoute une ligne dans **`public/atc-antennes.json`**. Les aéroports proches la proposent tout seuls :
+
+```json
+{"nom": "Mon antenne", "url": "https://exemple.fr/", "modele": "openwebrx", "lat": 48.85, "lon": 2.35,
+ "profils": [["AIR 118-120", 118, 120], ["AIR 120-122", 120, 122]]}
+```
+
+- `modele` : `openwebrx`, `websdr` ou `kiwisdr` (chacun se règle différemment par son adresse).
+- `profils` : nom du profil dans le menu de l'antenne, fréquence la plus basse et la plus haute (MHz).
+- `"fenetre": false` si son propriétaire refuse l'affichage sur un autre site : elle s'ouvre alors
+  dans un onglet. En ligne (https), c'est aussi le cas de toutes les antennes en `http`.
+
+Les antennes viennent de l'annuaire receiverbook.de ; leurs bandes ont été lues sur chaque antenne le
+12/12/2026. La liste de websdr.org n'est pas utilisée : son auteur interdit de la réutiliser.
+
 ## 4. Changer la zone de départ (ou d'autres réglages)
 
 Ouvre le fichier **`public/config.js`** avec un éditeur de texte (TextEdit sur Mac,
@@ -392,6 +455,9 @@ public/airlines.js   les compagnies : préfixe → nom, et préfixe → code pou
 public/shapes.js     les silhouettes d'avions et quel type reçoit quelle forme
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
 public/airports.json    les grands aéroports du monde (OurAirports, domaine public)
+public/airports-atc.json   les aéroports à écouter (ATC) : fréquences et liens, à compléter librement
+public/atc-antennes.json   les antennes radio publiques qui captent les avions
+public/atc.js        l'écoute du contrôle aérien : calque, lecteur, choix de l'aéroport
 public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
 render.yaml          la recette pour l'hébergeur gratuit Render (version en ligne)
 ```
