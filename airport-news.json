@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-13T12:06:23+01:00",
+  "updated": "2026-12-13T15:04:44+01:00",
   "airports": {
     "LFPG": [
       {
@@ -149,6 +149,16 @@
         "severity": 1,
         "start": "2026-12-10T00:00:00-05:00",
         "end": "2026-12-16T23:59:00-05:00"
+      }
+    ],
+    "KEWR": [
+      {
+        "date": "2026-12-12T12:00:00-05:00",
+        "title": "Newark : départs vers l'aéroport bloqués puis retards le 12 décembre",
+        "summary": "Des démonstrations aériennes pour un match de football américain ont réduit le trafic samedi. Après un arrêt temporaire, les retards étaient de 38 minutes en moyenne, avec des limites prévues jusqu'à 19 h.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/12/newark-airport-faces-flight-delays-as-army-navy-game-disrupts-air-traffic/",
+        "severity": 1
       }
     ]
   }
