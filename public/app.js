@@ -45,6 +45,8 @@ const settings = {
   basemap: localStorage.getItem('radar-basemap') || CFG.basemap || 'osmfr',
   // Points des aéroports sur la carte (affichés par défaut)
   airports: localStorage.getItem('radar-airports') !== '0',
+  // Calque des aéroports dont on peut écouter la radio (masqué par défaut)
+  atc: localStorage.getItem('radar-atc') === '1',
 };
 
 // ---------------------------------------------------------------------
@@ -365,6 +367,24 @@ function alertClues(p) {
   return clues;
 }
 
+// Recherche de la raison d'une urgence : presse et messages publics récents (la radio ne
+// peut pas être transcrite de façon fiable). Numéros de vol, immatriculation et date.
+function alertSearchHtml(p) {
+  if (SIMU && p.hex === simuHex) return '<p class="fa-note">Simulation : ce vol n\'est pas vraiment en urgence, il n\'y a rien à chercher.</p>';
+  const ac = p.ac;
+  const cs = callsignOf(ac);
+  const route = routeCache.get(cs);
+  const ids = [...new Set([cs, route && route.callsign_iata, ac.r].filter(Boolean))];
+  if (!ids.length) return '<p class="fa-note">Cet avion n\'émet ni numéro de vol ni immatriculation : impossible de chercher la raison.</p>';
+  const names = ids.map((x) => `"${x}"`).join(' OR ');
+  const since = new Date((alertSince.get(p.hex) || Date.now()) - 86400000).toISOString().slice(0, 10);
+  const news = `https://www.google.com/search?tbm=nws&q=${encodeURIComponent(`(${names}) after:${since}`)}`;
+  const posts = `https://x.com/search?f=live&q=${encodeURIComponent(`(${names}) since:${since}`)}`;
+  return `<div class="fa-search"><a class="atc-open" href="${esc(news)}" target="_blank" rel="noopener noreferrer">Chercher la raison</a>
+      <a class="atc-open plain" href="${esc(posts)}" target="_blank" rel="noopener noreferrer">Voir sur X</a></div>
+    <p class="fa-note">L'avion ne transmet pas la cause. La presse ou la compagnie la publie souvent de quelques minutes à quelques heures plus tard. Sur X, les messages ne sont pas vérifiés.</p>`;
+}
+
 function alertExplanationHtml(p) {
   const ac = p.ac;
   const info = SQUAWK_INFO[ac.squawk];
@@ -374,14 +394,12 @@ function alertExplanationHtml(p) {
   if (info) lines.push(info.text);
   if (em && EMERGENCY_INFO[em] && !(em === 'nordo' && ac.squawk === '7600')) lines.push(EMERGENCY_INFO[em]);
   const clues = alertClues(p);
-  const q = encodeURIComponent(`${callsignOf(ac) || ac.r || ''} ${info ? 'squawk ' + ac.squawk : 'emergency'}`.trim());
   return `<div class="fp-alert">
     <div class="fa-title">${esc(title)}</div>
     ${lines.map((l) => `<p>${esc(l)}</p>`).join('')}
     ${clues.length ? `<div class="fa-sub">Ce que montrent les données</div><ul>${clues.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${info ? `<p class="fa-causes">${esc(info.causes)}</p>` : ''}
-    <p class="fa-note">La cause exacte n'est pas transmise par l'avion : elle est souvent publiée plus tard par la compagnie ou la presse.
-      <a href="https://www.google.com/search?tbm=nws&q=${q}" target="_blank" rel="noopener">Chercher dans l'actualité ↗</a></p>
+    ${alertSearchHtml(p)}
   </div>`;
 }
 
@@ -1865,7 +1883,9 @@ function updateLegend() {
 // ---------------------------------------------------------------------
 function select(hex) {
   if (selectedHex === hex) return;
+  atcStop();
   selectedAirport = null; // ouvrir un vol ferme la fiche d'aéroport
+  atcFrom = null;
   const prev = selectedHex && planes.get(selectedHex);
   selectedHex = hex;
   if (prev) { prev.styleKey = ''; styleMarker(prev); }
@@ -2205,6 +2225,7 @@ function renderLive() {
   if (hasAlert(ac)) html += alertExplanationHtml(p);
   if (p.lost) html += `<div class="fp-lost">Plus de données depuis ${Math.round((Date.now() - p.lastSeenAt) / 1000)} s : avion hors de la zone ou signal perdu. Dernière position connue.</div>`;
   html += routeHtml(p);
+  html += atcPlaneHtml(p);
   html += trailInfo(p);
   html += `<div class="fp-grid">
     ${tile('Altitude', ground ? ['Au sol', ''] : vAlt(isNum(ac.alt_baro) ? ac.alt_baro : ac.alt_geom))}
@@ -2361,8 +2382,13 @@ function renderSearchResults() {
   const q = els.search.value;
   if (!q.trim()) { els.results.hidden = true; return; }
   const list = searchMatches(q);
-  els.results.innerHTML = list.length
-    ? list.map((p) => {
+  const airports = airportMatches(q);
+  const apHtml = airports.map(({ a, atc }) => `<button type="button" data-icao="${esc(a[0])}">
+          <span class="r-cs">${esc(a[1] || a[0])}</span>
+          <span class="r-alt">${atc ? 'ATC' : 'aéroport'}</span>
+          <span class="r-sub">${esc([a[0], atc ? atcByIcao.get(a[0]).ville : (a[3] || '').split(' (')[0], a[2]].filter(Boolean).join(' · '))}</span>
+        </button>`).join('');
+  const planesHtml = list.map((p) => {
         const ac = p.ac;
         const cs = callsignOf(ac);
         return `<button type="button" data-hex="${esc(p.hex)}">
@@ -2370,8 +2396,11 @@ function renderSearchResults() {
           <span class="r-alt">${altShort(altFt(ac), isGround(ac))}</span>
           <span class="r-sub">${esc([ac.t, ac.r, airlineOf(cs)].filter(Boolean).join(' · '))}</span>
         </button>`;
-      }).join('')
-    : '<div class="empty">Aucun avion trouvé dans la zone affichée.</div>';
+      }).join('');
+  // Un code exact (CDG, KJFK) ou un nom de ville : l'aéroport d'abord
+  const apFirst = airports.length && airports[0].s >= 60;
+  els.results.innerHTML = (apFirst ? apHtml + planesHtml : planesHtml + apHtml)
+    || '<div class="empty">Aucun avion dans la zone affichée, ni aucun aéroport, ne correspond.</div>';
   els.results.hidden = false;
 }
 
@@ -2387,16 +2416,23 @@ els.search.addEventListener('input', renderSearchResults);
 els.search.addEventListener('focus', renderSearchResults);
 els.search.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
-    const first = els.results.querySelector('button[data-hex]');
-    if (first) goTo(first.dataset.hex);
+    const first = els.results.querySelector('button');
+    if (first) first.click();
   } else if (e.key === 'Escape') {
     els.search.value = '';
     els.results.hidden = true;
   }
 });
 els.results.addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-hex]');
-  if (b) goTo(b.dataset.hex);
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.hex) { goTo(b.dataset.hex); return; }
+  const hit = airportMatches(els.search.value).find((x) => x.a[0] === b.dataset.icao);
+  if (!hit) return;
+  els.results.hidden = true;
+  els.search.blur();
+  atcFrom = null;
+  atcGoTo(hit.a);
 });
 
 // ---------------------------------------------------------------------
@@ -2690,6 +2726,7 @@ const FLTCAT_FR = {
 const ftToLen = (ft) => (isNum(ft) ? dual(metric() ? [`${nf0.format(ft * FT_TO_M)} m`, `${nf0.format(ft)} ft`] : [`${nf0.format(ft)} ft`, `${nf0.format(ft * FT_TO_M)} m`]) : '—');
 
 function openAirport(a) {
+  atcStop();
   if (selectedHex) deselect();
   toggleFeatured(false);
   toggleSettings(false);
@@ -2709,6 +2746,8 @@ function openAirport(a) {
 }
 
 function closeAirport() {
+  atcStop();
+  atcFrom = null;
   selectedAirport = null;
   clearTimeout(apTraffic.timer);
   els.panel.hidden = true;
@@ -2732,6 +2771,7 @@ function renderAirportStatic() {
       <button class="follow" id="ap-zoom" type="button" title="Zoomer sur l'aéroport">${ICON_LOCATE}<span>Zoomer</span></button>
       <button class="close" id="ap-close" type="button" aria-label="Fermer la fiche">${ICON_CLOSE}</button>
     </div>
+    <div id="ap-atc">${atcHtml(a)}</div>
     <div id="ap-metar">${metarHtml(a)}</div>
     <div id="ap-wiki">${wikiHtml(a)}</div>`;
   document.getElementById('ap-close').addEventListener('click', closeAirport);
@@ -3209,7 +3249,7 @@ async function loadAirports() {
         map.openTooltip(apHoverTip);
       });
       dot.on('mouseout', () => { dot.setRadius(AP_R); map.closeTooltip(apHoverTip); });
-      dot.on('click', () => { map.closeTooltip(apHoverTip); openAirport(a); }); // fiche complète dans le panneau de gauche
+      dot.on('click', () => { map.closeTooltip(apHoverTip); atcFrom = null; openAirport(a); }); // fiche complète dans le panneau de gauche
       airportLayer.addLayer(dot);
     }
     applyAirports();
@@ -3254,6 +3294,6 @@ document.getElementById('f-airports').addEventListener('change', (e) => {
 
 applySettings();
 refresh();
-loadAirports();
+atcInit(loadAirports()); // écoute du contrôle aérien (atc.js)
 setTimeout(pollAlerts, 2500); // après le premier chargement de la carte
 setTimeout(() => pollMilitary(), 4000); // vols remarquables (« À la une »)

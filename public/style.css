@@ -698,3 +698,76 @@ body { -webkit-tap-highlight-color: transparent; }
 
 .ap-news a { color: var(--accent, #f4c430); }
 .news-when { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: rgba(255,165,58,.16); color: #ffb36b; }
+
+/* ---------------- Écoute du contrôle aérien (ATC) ---------------- */
+.leaflet-bar .atc-btn { font: 600 11px var(--sans) !important; letter-spacing: .03em; }
+body.atc-on .leaflet-bar .atc-btn { color: var(--accent) !important; }
+.atc-pin {
+  display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  background: var(--surface); color: var(--text-2); border: 1.5px solid var(--line); box-shadow: 0 2px 6px var(--shadow);
+}
+.atc-pin svg, .atc-open svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.atc-pin.yes { background: var(--accent); color: var(--on-accent); border-color: var(--on-accent); } /* flux confirmé */
+.atc-pin.no { opacity: .6; } /* diffusion interdite dans ce pays */
+.atc-open {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 36px; padding: 7px 12px;
+  border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: 600 13px var(--sans); text-decoration: none; cursor: pointer;
+}
+.atc-open:hover { filter: brightness(1.08); }
+.atc-open.plain { justify-content: space-between; margin-top: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+.atc-freqs { list-style: none; margin: 10px 0 0; padding: 0; }
+.atc-freqs li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid var(--line); }
+.atc-freqs b, .atc-row b { font-weight: 500; white-space: nowrap; }
+.atc-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.atc-row b { margin-left: auto; }
+.atc-vol { display: flex; align-items: center; gap: 10px; padding: 8px 0; color: var(--text-2); }
+.atc-vol input { flex: 1; min-width: 0; height: 28px; accent-color: var(--accent); }
+.atc-err { margin: 6px 0 8px; color: var(--alert-text); }
+.atc-note { color: var(--text-2); }
+.atc-box .link { margin-bottom: 10px; min-height: 28px; }
+.atc-sdr { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.atc-sdr p { color: var(--text-2); }
+.fp-atc { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+.fp-atc .ap-src { margin-top: 6px; }
+@media (pointer: coarse) { .atc-open, .atc-box .link { min-height: 44px; } }
+.atc-ant + .atc-ant { margin-top: 14px; }
+.atc-ant > small, .atc-ant li small { color: var(--muted); }
+.atc-ant li a { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; color: var(--text); text-decoration: none; }
+.atc-ant li a:hover { color: var(--accent); }
+.atc-ant li a span { flex: 1; min-width: 0; }
+.atc-ant li a small { display: block; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atc-ant li svg { width: 18px; height: 18px; color: var(--accent); flex-shrink: 0; }
+@media (pointer: coarse) { .atc-ant li a { min-height: 44px; } }
+.atc-help { margin-top: 12px; color: var(--text-2); }
+.atc-help ol { margin: 4px 0 8px; padding-left: 18px; }
+/* Fenêtre d'écoute : elle reste ouverte pendant qu'on regarde d'autres avions */
+#atc-win {
+  position: fixed; right: 64px; bottom: calc(24px + var(--safe-b)); z-index: 1050; width: 500px; height: min(820px, calc(100vh - var(--bar) - 40px));
+  display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px var(--shadow);
+}
+#atc-win header { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; }
+#atc-win header div { flex: 1; min-width: 0; }
+#atc-win header b, #atc-win header small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#atc-win header b { font-size: 13.5px; font-weight: 600; }
+#atc-win header small { font-size: 12px; color: var(--muted); }
+#atc-win .close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#atc-win-min svg { transform: rotate(180deg); }
+#atc-win.min #atc-win-min svg { transform: none; }
+.atc-win-body { padding: 0 12px 10px; }
+.atc-win-body ol { margin: 0 0 8px; padding-left: 18px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.atc-win-body ol b { color: var(--text); }
+.atc-win-act { display: flex; gap: 8px; }
+.atc-win-act .plain { width: auto; margin: 0; }
+.atc-win-view { flex: 1; min-height: 0; overflow: hidden; }
+#atc-win iframe { display: block; border: 0; background: #fff; transform-origin: 0 0; }
+/* Réduite : le son continue */
+#atc-win.min { height: auto; }
+#atc-win.min .atc-win-body { display: none; }
+#atc-win.min .atc-win-view { flex: none; height: 0; }
+@media (max-width: 760px) {
+  #atc-win { left: 0; right: 0; bottom: 0; width: auto; height: 82vh; border-radius: 16px 16px 0 0; padding-bottom: var(--safe-b); }
+  #atc-win.min { top: calc(var(--bar) + 8px); bottom: auto; left: 8px; right: 8px; border-radius: 12px; padding-bottom: 0; }
+}
+.fa-search { display: flex; gap: 8px; margin-top: 10px; }
+.fp-alert .fa-search a { color: var(--on-accent); }
+.fp-alert .fa-search a.plain { width: auto; margin: 0; color: var(--text); }
