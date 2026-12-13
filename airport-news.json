@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-12T15:04:40+01:00",
+  "updated": "2026-12-13T12:06:23+01:00",
   "airports": {
     "LFPG": [
       {
@@ -149,16 +149,6 @@
         "severity": 1,
         "start": "2026-12-10T00:00:00-05:00",
         "end": "2026-12-16T23:59:00-05:00"
-      }
-    ],
-    "KSFO": [
-      {
-        "date": "2026-12-11T12:00:00-05:00",
-        "title": "San Francisco : arrivées retardées par des nuages bas",
-        "summary": "Le 11 décembre, certains vols à l'arrivée avaient en moyenne 1 à 2 heures de retard. La situation pouvait durer pendant le week-end.",
-        "source": "AirHelp",
-        "url": "https://www.airhelp.com/en-int/flight-disruptions/us-weather-flight-delays-boston-san-francisco-11122026/",
-        "severity": 1
       }
     ]
   }
