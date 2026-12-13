@@ -1,23 +1,23 @@
 {
-  "updated": "2026-12-13T15:04:44+01:00",
+  "updated": "2026-12-13T20:22:49+01:00",
   "airports": {
     "LFPG": [
       {
-        "date": "2026-11-28T12:00:00+01:00",
+        "date": "2026-12-13T10:00:00+01:00",
         "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
-        "summary": "La CGT et FO ont déposé des préavis de grève à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Des retards et annulations sont possibles.",
-        "source": "L'Écho touristique",
-        "url": "https://www.lechotouristique.com/transport/groupe-adp-roissy-et-orly-sous-la-menace-d-une-greve-pour-les-departs-de-noel",
+        "summary": "Les préavis de la CGT et de FO à Roissy et Orly sont toujours en vigueur, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'est annoncée pour l'instant.",
+        "source": "Air Journal",
+        "url": "https://www.air-journal.fr/2026-12-13-air-france-les-pilotes-levent-leur-preavis-de-greve-de-noel-mais-la-menace-persiste-chez-aeroports-de-paris-5280704.html",
         "severity": 1,
         "start": "2026-12-17T05:00:00+01:00",
         "end": "2026-12-20T23:59:00+01:00"
       },
       {
-        "date": "2026-12-08T22:10:00+01:00",
-        "title": "Préavis de grève des équipages Air France et Transavia du 17 au 26 décembre",
-        "summary": "Des syndicats de pilotes et de personnel de cabine ont déposé un préavis couvrant Noël. Le nombre de vols annulés n'est pas encore connu.",
-        "source": "TourMaG",
-        "url": "https://www.tourmag.com/Air-France-Transavia-des-syndicats-deposent-un-preavis-de-greve-pour-les-vacances-de-Noel-_a134386.html",
+        "date": "2026-12-13T10:00:00+01:00",
+        "title": "Air France : les pilotes lèvent leur préavis de Noël, pas encore la cabine",
+        "summary": "Les pilotes d'Air France ont renoncé le 12 décembre à leur grève du 17 au 26. Les syndicats d'hôtesses et stewards n'ont pas annoncé de retrait.",
+        "source": "Air Journal",
+        "url": "https://www.air-journal.fr/2026-12-13-air-france-les-pilotes-levent-leur-preavis-de-greve-de-noel-mais-la-menace-persiste-chez-aeroports-de-paris-5280704.html",
         "severity": 1,
         "start": "2026-12-17T00:00:00+01:00",
         "end": "2026-12-26T23:59:00+01:00"
@@ -25,21 +25,21 @@
     ],
     "LFPO": [
       {
-        "date": "2026-11-28T12:00:00+01:00",
+        "date": "2026-12-13T10:00:00+01:00",
         "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
-        "summary": "La CGT et FO ont déposé des préavis de grève à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Des retards et annulations sont possibles.",
-        "source": "L'Écho touristique",
-        "url": "https://www.lechotouristique.com/transport/groupe-adp-roissy-et-orly-sous-la-menace-d-une-greve-pour-les-departs-de-noel",
+        "summary": "Les préavis de la CGT et de FO à Roissy et Orly sont toujours en vigueur, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'est annoncée pour l'instant.",
+        "source": "Air Journal",
+        "url": "https://www.air-journal.fr/2026-12-13-air-france-les-pilotes-levent-leur-preavis-de-greve-de-noel-mais-la-menace-persiste-chez-aeroports-de-paris-5280704.html",
         "severity": 1,
         "start": "2026-12-17T05:00:00+01:00",
         "end": "2026-12-20T23:59:00+01:00"
       },
       {
-        "date": "2026-12-08T22:10:00+01:00",
-        "title": "Préavis de grève des équipages Air France et Transavia du 17 au 26 décembre",
-        "summary": "Des syndicats de pilotes et de personnel de cabine ont déposé un préavis couvrant Noël. Le nombre de vols annulés n'est pas encore connu.",
-        "source": "TourMaG",
-        "url": "https://www.tourmag.com/Air-France-Transavia-des-syndicats-deposent-un-preavis-de-greve-pour-les-vacances-de-Noel-_a134386.html",
+        "date": "2026-12-13T10:00:00+01:00",
+        "title": "Air France : les pilotes lèvent leur préavis de Noël, pas encore la cabine",
+        "summary": "Les pilotes d'Air France ont renoncé le 12 décembre à leur grève du 17 au 26. Les syndicats d'hôtesses et stewards n'ont pas annoncé de retrait.",
+        "source": "Air Journal",
+        "url": "https://www.air-journal.fr/2026-12-13-air-france-les-pilotes-levent-leur-preavis-de-greve-de-noel-mais-la-menace-persiste-chez-aeroports-de-paris-5280704.html",
         "severity": 1,
         "start": "2026-12-17T00:00:00+01:00",
         "end": "2026-12-26T23:59:00+01:00"
