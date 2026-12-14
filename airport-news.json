@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14T07:55:28+01:00",
+  "updated": "2026-12-14T08:47:25+01:00",
   "airports": {
     "LFPG": [
       {
@@ -47,11 +47,11 @@
     ],
     "LIRF": [
       {
-        "date": "2026-12-09T12:00:00+01:00",
+        "date": "2026-12-11T12:00:00+01:00",
         "title": "Grève à Rome le 14 décembre : services au sol et sûreté",
-        "summary": "Une grève de 24 h d'agents des services au sol est annoncée à Fiumicino et Ciampino, avec un arrêt des agents de sûreté de 10 h à 18 h. Les vols prévus de 7 h à 10 h et de 18 h à 21 h sont protégés.",
-        "source": "Travel Extra",
-        "url": "https://www.travelextra.ie/italian-aviation-strikes-scheduled-for-14-and-15-december-2026/",
+        "summary": "Grève de 24 h chez Aviation Services (services au sol) et arrêt des agents de sûreté de 10 h à 18 h. Files d'attente et changements de vols possibles ; les départs de 7 h à 10 h et de 18 h à 21 h sont garantis.",
+        "source": "Missionline",
+        "url": "https://www.missionline.it/?p=150011",
         "severity": 1,
         "start": "2026-12-14T00:00:00+01:00",
         "end": "2026-12-14T23:59:00+01:00"
@@ -159,6 +159,26 @@
         "source": "NJ.com / Yahoo",
         "url": "https://www.yahoo.com/news/us/articles/newark-airport-rebounds-army-navy-160532724.html",
         "severity": 1
+      }
+    ],
+    "VIDP": [
+      {
+        "date": "2026-12-14T12:00:00+05:30",
+        "title": "Delhi : 90 vols IndiGo annulés après une panne informatique",
+        "summary": "Une panne mondiale de Microsoft Azure a bloqué les systèmes d'IndiGo, qui annule environ 12 % de ses vols du 14 décembre. Le service est rétabli, mais le retour à la normale est progressif.",
+        "source": "NationPress",
+        "url": "https://www.nationpress.com/national/azure-outage-grounds-12percent-of-indigo-flights",
+        "severity": 2
+      }
+    ],
+    "VABB": [
+      {
+        "date": "2026-12-14T12:00:00+05:30",
+        "title": "Bombay : 53 vols IndiGo annulés après une panne informatique",
+        "summary": "Une panne mondiale de Microsoft Azure a bloqué les systèmes d'IndiGo, qui annule environ 12 % de ses vols du 14 décembre. Le service est rétabli, mais le retour à la normale est progressif.",
+        "source": "NationPress",
+        "url": "https://www.nationpress.com/national/azure-outage-grounds-12percent-of-indigo-flights",
+        "severity": 2
       }
     ]
   }
