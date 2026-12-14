@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14T12:59:04+01:00",
+  "updated": "2026-12-14T17:05:05+01:00",
   "airports": {
     "LFPG": [
       {
@@ -13,11 +13,11 @@
         "end": "2026-12-20T23:59:00+01:00"
       },
       {
-        "date": "2026-12-13T10:00:00+01:00",
-        "title": "Air France : les pilotes lèvent leur préavis de Noël, pas encore la cabine",
-        "summary": "Les pilotes d'Air France ont renoncé le 12 décembre à leur grève du 17 au 26. Les syndicats d'hôtesses et stewards n'ont pas annoncé de retrait.",
-        "source": "Air Journal",
-        "url": "https://www.air-journal.fr/2026-12-13-air-france-les-pilotes-levent-leur-preavis-de-greve-de-noel-mais-la-menace-persiste-chez-aeroports-de-paris-5280704.html",
+        "date": "2026-12-14T08:30:00+01:00",
+        "title": "Air France : préavis de grève de Noël presque tous levés",
+        "summary": "Les pilotes et deux syndicats d'hôtesses et stewards ont renoncé à la grève du 17 au 26 décembre. Le syndicat UNAC n'a pas encore dit s'il retirait son préavis.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
         "start": "2026-12-17T00:00:00+01:00",
         "end": "2026-12-26T23:59:00+01:00"
@@ -35,11 +35,11 @@
         "end": "2026-12-20T23:59:00+01:00"
       },
       {
-        "date": "2026-12-13T10:00:00+01:00",
-        "title": "Air France : les pilotes lèvent leur préavis de Noël, pas encore la cabine",
-        "summary": "Les pilotes d'Air France ont renoncé le 12 décembre à leur grève du 17 au 26. Les syndicats d'hôtesses et stewards n'ont pas annoncé de retrait.",
-        "source": "Air Journal",
-        "url": "https://www.air-journal.fr/2026-12-13-air-france-les-pilotes-levent-leur-preavis-de-greve-de-noel-mais-la-menace-persiste-chez-aeroports-de-paris-5280704.html",
+        "date": "2026-12-14T08:30:00+01:00",
+        "title": "Air France : préavis de grève de Noël presque tous levés",
+        "summary": "Les pilotes et deux syndicats d'hôtesses et stewards ont renoncé à la grève du 17 au 26 décembre. Le syndicat UNAC n'a pas encore dit s'il retirait son préavis.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
         "start": "2026-12-17T00:00:00+01:00",
         "end": "2026-12-26T23:59:00+01:00"
