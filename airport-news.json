@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-13T20:22:49+01:00",
+  "updated": "2026-12-14T07:55:28+01:00",
   "airports": {
     "LFPG": [
       {
@@ -93,11 +93,11 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-08T08:08:00+04:00",
-        "title": "Riyad : de nombreuses compagnies suspendent encore leurs vols",
-        "summary": "Etihad et IndiGo ne desservent plus Riyad jusqu'au 31 décembre, Air France jusqu'au 4 janvier, Lufthansa jusqu'au 7 et KLM jusqu'au 10. Qatar Airways et flydubai ont repris leurs vols.",
-        "source": "The National",
-        "url": "https://www.thenationalnews.com/travel/2026/12/08/saudi-arabia-flight-cancellations-riyadh-dammam/",
+        "date": "2026-12-14T06:41:20+03:00",
+        "title": "Riyad : aéroport en partie rouvert, beaucoup de vols suspendus",
+        "summary": "Etihad, IndiGo et Air India ne desservent pas Riyad jusqu'au 31 décembre, KLM jusqu'au 10 janvier. Des vols sont déroutés vers Qassim et Médine.",
+        "source": "Time Out Jeddah",
+        "url": "https://www.timeoutjeddah.com/news/jeddah-airport-flight-cancellations",
         "severity": 1,
         "start": "2026-12-01T00:00:00+03:00",
         "end": "2026-12-31T23:59:00+03:00"
@@ -129,11 +129,11 @@
     ],
     "OEJN": [
       {
-        "date": "2026-12-09T12:00:00+01:00",
-        "title": "Djeddah : Air India suspend ses vols jusqu'au 31 décembre",
-        "summary": "Air India et Air India Express ne desservent pas Djeddah jusqu'à la fin du mois. Emirates, Qatar Airways et IndiGo ont repris une partie de leurs vols.",
-        "source": "AirHelp",
-        "url": "https://www.airhelp.com/en-int/flight-disruptions/etihad-indigo-saudi-arabia-flight-cancellations-09122026/",
+        "date": "2026-12-14T06:41:20+03:00",
+        "title": "Djeddah : vols toujours annulés, surtout vers Riyad et Dammam",
+        "summary": "L'aéroport est ouvert. Air India ne revient pas avant le 31 décembre, et Riyadh Air suspend sa ligne Riyad-Djeddah jusqu'au 17 janvier. Etihad et IndiGo ont repris des vols.",
+        "source": "Time Out Jeddah",
+        "url": "https://www.timeoutjeddah.com/news/jeddah-airport-flight-cancellations",
         "severity": 1,
         "start": "2026-12-09T00:00:00+03:00",
         "end": "2026-12-31T23:59:00+03:00"
@@ -153,11 +153,11 @@
     ],
     "KEWR": [
       {
-        "date": "2026-12-12T12:00:00-05:00",
-        "title": "Newark : départs vers l'aéroport bloqués puis retards le 12 décembre",
-        "summary": "Des démonstrations aériennes pour un match de football américain ont réduit le trafic samedi. Après un arrêt temporaire, les retards étaient de 38 minutes en moyenne, avec des limites prévues jusqu'à 19 h.",
-        "source": "RusTourismNews",
-        "url": "https://www.rustourismnews.com/2026/12/12/newark-airport-faces-flight-delays-as-army-navy-game-disrupts-air-traffic/",
+        "date": "2026-12-13T17:05:00+01:00",
+        "title": "Newark : retards en baisse après deux arrêts du trafic samedi",
+        "summary": "Dimanche matin, les départs avaient encore au moins 30 minutes de retard. Samedi soir, les arrivées attendaient 2 heures en moyenne à cause d'un match près de l'aéroport.",
+        "source": "NJ.com / Yahoo",
+        "url": "https://www.yahoo.com/news/us/articles/newark-airport-rebounds-army-navy-160532724.html",
         "severity": 1
       }
     ]
