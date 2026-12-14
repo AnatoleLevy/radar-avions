@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14T08:47:25+01:00",
+  "updated": "2026-12-14T12:59:04+01:00",
   "airports": {
     "LFPG": [
       {
@@ -47,11 +47,11 @@
     ],
     "LIRF": [
       {
-        "date": "2026-12-11T12:00:00+01:00",
-        "title": "Grève à Rome le 14 décembre : services au sol et sûreté",
-        "summary": "Grève de 24 h chez Aviation Services (services au sol) et arrêt des agents de sûreté de 10 h à 18 h. Files d'attente et changements de vols possibles ; les départs de 7 h à 10 h et de 18 h à 21 h sont garantis.",
-        "source": "Missionline",
-        "url": "https://www.missionline.it/?p=150011",
+        "date": "2026-12-14T08:30:00+01:00",
+        "title": "Rome : grève des services au sol et de la sûreté ce 14 décembre",
+        "summary": "La grève est maintenue : 24 h chez Aviation Services (services au sol) et de 10 h à 18 h pour les agents de sûreté. Les vols de 18 h à 21 h sont protégés.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
         "start": "2026-12-14T00:00:00+01:00",
         "end": "2026-12-14T23:59:00+01:00"
@@ -59,11 +59,11 @@
     ],
     "EBBR": [
       {
-        "date": "2026-12-08T12:00:00+01:00",
-        "title": "Préavis de grève des contrôleurs aériens belges depuis le 9 décembre",
-        "summary": "Le préavis chez Skeyes court jusqu'au 9 janvier. Le 8 décembre, aucun jour de grève précis n'était encore annoncé.",
-        "source": "DH",
-        "url": "https://dhnet.be/conso/vacances/2026/12/08/aviation-des-greves-pour-menacer-les-vacances-de-noel-un-preavis-chez-skeyes-le-kerosene-au-coeur-des-discussions-chez-ryanair-T7RLPAXCWRBSTL4WC5HR6T5Z7E",
+        "date": "2026-12-14T08:30:00+01:00",
+        "title": "Belgique : préavis de grève des contrôleurs aériens jusqu'au 9 janvier",
+        "summary": "Aucun jour de grève n'est fixé chez Skeyes au 14 décembre. Les syndicats disent vouloir épargner les vacances de Noël.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
         "start": "2026-12-09T00:00:00+01:00",
         "end": "2027-01-09T00:00:00+01:00"
