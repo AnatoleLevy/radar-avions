@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14T20:03:55+01:00",
+  "updated": "2026-12-15T00:10:00+01:00",
   "airports": {
     "LFPG": [
       {
@@ -43,18 +43,6 @@
         "severity": 1,
         "start": "2026-12-17T00:00:00+01:00",
         "end": "2026-12-26T23:59:00+01:00"
-      }
-    ],
-    "LIRF": [
-      {
-        "date": "2026-12-14T08:30:00+01:00",
-        "title": "Rome : grève des services au sol et de la sûreté ce 14 décembre",
-        "summary": "La grève est maintenue : 24 h chez Aviation Services (services au sol) et de 10 h à 18 h pour les agents de sûreté. Les vols de 18 h à 21 h sont protégés.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
-        "severity": 1,
-        "start": "2026-12-14T00:00:00+01:00",
-        "end": "2026-12-14T23:59:00+01:00"
       }
     ],
     "EBBR": [
