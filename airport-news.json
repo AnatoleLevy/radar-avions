@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15T12:14:21+01:00",
+  "updated": "2026-12-15T15:56:40+01:00",
   "airports": {
     "LFPG": [
       {
@@ -160,6 +160,16 @@
       }
     ],
     "LPPT": [
+      {
+        "date": "2026-12-13T01:27:00+00:00",
+        "title": "Portugal : grève de l'assistance au sol de Ryanair les 27 et 28 décembre",
+        "summary": "Le syndicat SITAVA appelle à 48 heures de grève chez Groundlink, qui s'occupe des avions Ryanair, notamment à Lisbonne. Aucune annulation n'est annoncée pour l'instant.",
+        "source": "AeroCorner",
+        "url": "https://aerocorner.com/news/ryanair-portugal-ground-staff-strike-december-27-28/",
+        "severity": 1,
+        "start": "2026-12-27T00:00:00+00:00",
+        "end": "2026-12-28T23:59:00+00:00"
+      },
       {
         "date": "2026-12-13T19:29:00+01:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
