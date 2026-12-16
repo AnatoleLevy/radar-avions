@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15T15:56:40+01:00",
+  "updated": "2026-12-16T03:57:38+01:00",
   "airports": {
     "LFPG": [
       {
@@ -129,6 +129,14 @@
     ],
     "KMIA": [
       {
+        "date": "2026-12-15T11:11:00-05:00",
+        "title": "Miami : retards et annulations après de violents orages",
+        "summary": "Les vols vers Miami ont été suspendus un moment le 14 décembre, avec 267 retards et 72 annulations. Le 15 décembre à 11 h, on comptait encore 115 retards et 8 annulations.",
+        "source": "TheTravel",
+        "url": "https://www.thetravel.com/faa-halts-miami-international-airport-flights-cancellations-hit-triple-digits-us-airlines/",
+        "severity": 1
+      },
+      {
         "date": "2026-12-10T11:17:00-05:00",
         "title": "Miami : retards possibles pendant le sommet du G20, jusqu'au 16 décembre",
         "summary": "L'arrivée des avions officiels peut bloquer un moment les décollages et les atterrissages. Les vols commerciaux sont maintenus, mais l'aéroport conseille d'arriver 3 heures avant.",
@@ -137,26 +145,6 @@
         "severity": 1,
         "start": "2026-12-10T00:00:00-05:00",
         "end": "2026-12-16T23:59:00-05:00"
-      }
-    ],
-    "VIDP": [
-      {
-        "date": "2026-12-14T12:00:00+05:30",
-        "title": "Delhi : 90 vols IndiGo annulés après une panne informatique",
-        "summary": "Une panne mondiale de Microsoft Azure a bloqué les systèmes d'IndiGo, qui annule environ 12 % de ses vols du 14 décembre. Le service est rétabli, mais le retour à la normale est progressif.",
-        "source": "NationPress",
-        "url": "https://www.nationpress.com/national/azure-outage-grounds-12percent-of-indigo-flights",
-        "severity": 2
-      }
-    ],
-    "VABB": [
-      {
-        "date": "2026-12-14T12:00:00+05:30",
-        "title": "Bombay : 53 vols IndiGo annulés après une panne informatique",
-        "summary": "Une panne mondiale de Microsoft Azure a bloqué les systèmes d'IndiGo, qui annule environ 12 % de ses vols du 14 décembre. Le service est rétabli, mais le retour à la normale est progressif.",
-        "source": "NationPress",
-        "url": "https://www.nationpress.com/national/azure-outage-grounds-12percent-of-indigo-flights",
-        "severity": 2
       }
     ],
     "LPPT": [
@@ -179,6 +167,16 @@
         "severity": 1,
         "start": "2026-12-30T00:00:00+00:00",
         "end": "2027-01-03T23:59:00+00:00"
+      }
+    ],
+    "ZSPD": [
+      {
+        "date": "2026-12-15T12:00:00+08:00",
+        "title": "Shanghai-Pudong : 286 vols annulés à cause de la neige",
+        "summary": "Une tempête de neige touche le centre et l'est de la Chine. Mardi 15 décembre à 11 h, Pudong comptait 286 annulations et 40 retards.",
+        "source": "NonRev Travel News",
+        "url": "https://nonrevtravelnews.com/2026/12/15/pvg-snowstorm-cancels-hundreds-of-flights-at-shanghai-pudong-and-hongqiao-wuhan-hit-hardest/",
+        "severity": 2
       }
     ]
   }
