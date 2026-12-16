@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-16T12:50:01+01:00",
+  "updated": "2026-12-16T16:56:11+01:00",
   "airports": {
     "LFPG": [
       {
@@ -181,32 +181,54 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-15T12:00:00-05:00",
-        "title": "New York-JFK : vols retardés par des orages lundi soir",
-        "summary": "Les vols vers JFK ont été suspendus un moment le 14 décembre au soir, puis retardés de près de 2 heures. 26 vols ont été annulés.",
+        "date": "2026-12-16T12:00:00+01:00",
+        "title": "New York-JFK : 50 vols annulés mardi à cause des orages",
+        "summary": "Les vols vers JFK ont été suspendus environ 1 h 30 mardi 15 décembre au soir. Mercredi à 6 h, heure locale, 16 vols étaient encore annulés.",
         "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/15/jfk-storm-ground-stops-hit-all-three-new-york-airports-el-al-and-delta-connection-jets-clip-tails-overnight/",
+        "url": "https://nonrevtravelnews.com/2026/12/16/lga-tuesday-night-thunderstorm-ground-stops-leave-laguardia-with-the-most-u-s-cancellations/",
         "severity": 1
       }
     ],
     "KLGA": [
       {
-        "date": "2026-12-15T12:00:00-05:00",
-        "title": "LaGuardia : vols suspendus par l'orage et le vent lundi soir",
-        "summary": "Les vols vers LaGuardia ont été suspendus deux fois le 14 décembre au soir, puis retardés d'environ 1 heure. 30 vols ont été annulés.",
+        "date": "2026-12-16T12:00:00+01:00",
+        "title": "LaGuardia : 71 vols annulés mardi à cause des orages",
+        "summary": "Les vols vers LaGuardia ont été suspendus deux fois mardi 15 décembre au soir. Mercredi à 6 h, heure locale, 21 vols étaient encore annulés.",
         "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/15/jfk-storm-ground-stops-hit-all-three-new-york-airports-el-al-and-delta-connection-jets-clip-tails-overnight/",
+        "url": "https://nonrevtravelnews.com/2026/12/16/lga-tuesday-night-thunderstorm-ground-stops-leave-laguardia-with-the-most-u-s-cancellations/",
         "severity": 1
       }
     ],
     "KEWR": [
       {
-        "date": "2026-12-15T12:00:00-05:00",
-        "title": "Newark : retards après des orages lundi soir",
-        "summary": "Les vols vers Newark ont été suspendus environ 1 heure le 14 décembre au soir, puis retardés d'un peu plus d'une heure en moyenne.",
+        "date": "2026-12-16T12:00:00+01:00",
+        "title": "Newark : vols suspendus par des orages mardi soir",
+        "summary": "Les vols vers Newark ont été suspendus environ 1 h 30 mardi 15 décembre, de 20 h à 21 h 30, heure locale.",
         "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/15/jfk-storm-ground-stops-hit-all-three-new-york-airports-el-al-and-delta-connection-jets-clip-tails-overnight/",
+        "url": "https://nonrevtravelnews.com/2026/12/16/lga-tuesday-night-thunderstorm-ground-stops-leave-laguardia-with-the-most-u-s-cancellations/",
         "severity": 1
+      }
+    ],
+    "KBOS": [
+      {
+        "date": "2026-12-16T12:00:00+01:00",
+        "title": "Boston : 47 vols annulés mardi",
+        "summary": "Des retards ont aussi été imposés aux vols vers Boston dans la journée du 15 décembre, pendant les orages sur le nord-est des États-Unis.",
+        "source": "NonRev Travel News",
+        "url": "https://nonrevtravelnews.com/2026/12/16/lga-tuesday-night-thunderstorm-ground-stops-leave-laguardia-with-the-most-u-s-cancellations/",
+        "severity": 1
+      }
+    ],
+    "CYYZ": [
+      {
+        "date": "2026-12-16T12:00:00+01:00",
+        "title": "Toronto : grève possible des pilotes de Porter dès jeudi soir",
+        "summary": "Sans accord, les pilotes de Porter Airlines peuvent faire grève à partir du 17 décembre à 19 h, heure locale. Les discussions avancent et aucune annulation n'est annoncée.",
+        "source": "NonRev Travel News",
+        "url": "https://nonrevtravelnews.com/2026/12/16/update-porter-pilot-talks-show-significant-progress-but-strike-still-possible-from-7-p-m-et-thursday/",
+        "severity": 1,
+        "start": "2026-12-17T19:00:00-05:00",
+        "end": "2026-12-17T23:59:00-05:00"
       }
     ]
   }
