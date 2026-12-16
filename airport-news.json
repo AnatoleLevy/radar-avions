@@ -1,19 +1,19 @@
 {
-  "updated": "2026-12-16T03:57:38+01:00",
+  "updated": "2026-12-16T12:50:01+01:00",
   "airports": {
     "LFPG": [
       {
-        "date": "2026-12-13T10:00:00+01:00",
+        "date": "2026-12-15T20:00:00+01:00",
         "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
-        "summary": "Les préavis de la CGT et de FO à Roissy et Orly sont toujours en vigueur, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'est annoncée pour l'instant.",
-        "source": "Air Journal",
-        "url": "https://www.air-journal.fr/2026-12-13-air-france-les-pilotes-levent-leur-preavis-de-greve-de-noel-mais-la-menace-persiste-chez-aeroports-de-paris-5280704.html",
+        "summary": "La CGT et FO maintiennent leur préavis à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'était annoncée mardi 15 décembre au soir.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
         "start": "2026-12-17T05:00:00+01:00",
         "end": "2026-12-20T23:59:00+01:00"
       },
       {
-        "date": "2026-12-14T08:30:00+01:00",
+        "date": "2026-12-15T20:00:00+01:00",
         "title": "Air France : préavis de grève de Noël presque tous levés",
         "summary": "Les pilotes et deux syndicats d'hôtesses et stewards ont renoncé à la grève du 17 au 26 décembre. Le syndicat UNAC n'a pas encore dit s'il retirait son préavis.",
         "source": "Flight-Delayed",
@@ -25,17 +25,17 @@
     ],
     "LFPO": [
       {
-        "date": "2026-12-13T10:00:00+01:00",
+        "date": "2026-12-15T20:00:00+01:00",
         "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
-        "summary": "Les préavis de la CGT et de FO à Roissy et Orly sont toujours en vigueur, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'est annoncée pour l'instant.",
-        "source": "Air Journal",
-        "url": "https://www.air-journal.fr/2026-12-13-air-france-les-pilotes-levent-leur-preavis-de-greve-de-noel-mais-la-menace-persiste-chez-aeroports-de-paris-5280704.html",
+        "summary": "La CGT et FO maintiennent leur préavis à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'était annoncée mardi 15 décembre au soir.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
         "start": "2026-12-17T05:00:00+01:00",
         "end": "2026-12-20T23:59:00+01:00"
       },
       {
-        "date": "2026-12-14T08:30:00+01:00",
+        "date": "2026-12-15T20:00:00+01:00",
         "title": "Air France : préavis de grève de Noël presque tous levés",
         "summary": "Les pilotes et deux syndicats d'hôtesses et stewards ont renoncé à la grève du 17 au 26 décembre. Le syndicat UNAC n'a pas encore dit s'il retirait son préavis.",
         "source": "Flight-Delayed",
@@ -47,9 +47,9 @@
     ],
     "EBBR": [
       {
-        "date": "2026-12-14T08:30:00+01:00",
+        "date": "2026-12-15T20:00:00+01:00",
         "title": "Belgique : préavis de grève des contrôleurs aériens jusqu'au 9 janvier",
-        "summary": "Aucun jour de grève n'est fixé chez Skeyes au 14 décembre. Les syndicats disent vouloir épargner les vacances de Noël.",
+        "summary": "Aucun jour de grève n'était fixé chez Skeyes au 15 décembre. Les syndicats disent vouloir épargner les vacances de Noël.",
         "source": "Flight-Delayed",
         "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
@@ -61,7 +61,7 @@
       {
         "date": "2026-12-10T16:39:00+01:00",
         "title": "Barcelone : grève illimitée d'agents de sécurité annoncée dès le 21 décembre",
-        "summary": "Des agents d'I-SEC, chargés de la sécurité des installations, appellent à la grève. Une première médiation a échoué, une autre est prévue le 15 décembre.",
+        "summary": "Des agents d'I-SEC, chargés de la sécurité des installations, appellent à la grève. Une première médiation a échoué, une autre était prévue le 15 décembre.",
         "source": "Crónica Global",
         "url": "https://cronicaglobal.elespanol.com/business/20261210/lote-seguridad-huelga-prat-paros-indefinidos-navidad/1003742819402_0.html",
         "severity": 1,
@@ -177,6 +177,36 @@
         "source": "NonRev Travel News",
         "url": "https://nonrevtravelnews.com/2026/12/15/pvg-snowstorm-cancels-hundreds-of-flights-at-shanghai-pudong-and-hongqiao-wuhan-hit-hardest/",
         "severity": 2
+      }
+    ],
+    "KJFK": [
+      {
+        "date": "2026-12-15T12:00:00-05:00",
+        "title": "New York-JFK : vols retardés par des orages lundi soir",
+        "summary": "Les vols vers JFK ont été suspendus un moment le 14 décembre au soir, puis retardés de près de 2 heures. 26 vols ont été annulés.",
+        "source": "NonRev Travel News",
+        "url": "https://nonrevtravelnews.com/2026/12/15/jfk-storm-ground-stops-hit-all-three-new-york-airports-el-al-and-delta-connection-jets-clip-tails-overnight/",
+        "severity": 1
+      }
+    ],
+    "KLGA": [
+      {
+        "date": "2026-12-15T12:00:00-05:00",
+        "title": "LaGuardia : vols suspendus par l'orage et le vent lundi soir",
+        "summary": "Les vols vers LaGuardia ont été suspendus deux fois le 14 décembre au soir, puis retardés d'environ 1 heure. 30 vols ont été annulés.",
+        "source": "NonRev Travel News",
+        "url": "https://nonrevtravelnews.com/2026/12/15/jfk-storm-ground-stops-hit-all-three-new-york-airports-el-al-and-delta-connection-jets-clip-tails-overnight/",
+        "severity": 1
+      }
+    ],
+    "KEWR": [
+      {
+        "date": "2026-12-15T12:00:00-05:00",
+        "title": "Newark : retards après des orages lundi soir",
+        "summary": "Les vols vers Newark ont été suspendus environ 1 heure le 14 décembre au soir, puis retardés d'un peu plus d'une heure en moyenne.",
+        "source": "NonRev Travel News",
+        "url": "https://nonrevtravelnews.com/2026/12/15/jfk-storm-ground-stops-hit-all-three-new-york-airports-el-al-and-delta-connection-jets-clip-tails-overnight/",
+        "severity": 1
       }
     ]
   }
