@@ -1,0 +1,1510 @@
+// =====================================================================
+//  Générateur des modèles 3D d'avions (format glTF binaire : .glb)
+//
+//  Chaque avion est dessiné ici par des mesures en mètres (fuselage, ailes,
+//  moteurs, dérive…), puis écrit dans public/modeles/. Rien n'est copié
+//  d'ailleurs : les modèles appartiennent au projet et sont libres de droits
+//  (domaine public, CC0).
+//
+//  Pour les refaire après une modification :  node outils/modeles3d.mjs
+//  Aucune dépendance.
+//
+//  Repère glTF : l'avion regarde vers +Z, le haut est +Y, l'aile gauche est
+//  du côté +X. Les mesures « s » sont des distances depuis le nez, vers l'arrière.
+// =====================================================================
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SORTIE = process.env.SORTIE || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'modeles');
+const RAD = Math.PI / 180;
+
+// ---------------------------------------------------------------------
+// Matières. La page recolore « derive » selon la catégorie de l'avion (ligne,
+// cargo, militaire…), et remet en blanc les avions gris quand ils sont civils.
+// ---------------------------------------------------------------------
+const MATIERES = {
+  fuselage: { c: [0.90, 0.92, 0.95], m: 0.05, r: 0.42 },
+  aile: { c: [0.66, 0.69, 0.74], m: 0.15, r: 0.5 },
+  stab: { c: [0.72, 0.75, 0.79], m: 0.1, r: 0.5 }, // plan horizontal arrière
+  ailette: { c: [0.90, 0.92, 0.95], m: 0.05, r: 0.42 }, // bouts d'ailes relevés
+  carene: { c: [0.66, 0.69, 0.74], m: 0.1, r: 0.5 }, // rails des volets, sous l'aile
+  derive: { c: [0.90, 0.55, 0.03], m: 0.05, r: 0.42 },
+  moteur: { c: [0.82, 0.84, 0.88], m: 0.1, r: 0.4 },
+  metal: { c: [0.55, 0.57, 0.60], m: 0.75, r: 0.35 },
+  sombre: { c: [0.03, 0.035, 0.045], m: 0.1, r: 0.7 },
+  conduit: { c: [0.42, 0.44, 0.47], m: 0.3, r: 0.45 }, // intérieur des entrées d'air
+  aube: { c: [0.24, 0.25, 0.27], m: 0.8, r: 0.35 },
+  echappement: { c: [0.36, 0.34, 0.32], m: 0.8, r: 0.4 },
+  blanc: { c: [0.92, 0.93, 0.94], m: 0, r: 0.5 },
+  masque: { c: [0.012, 0.013, 0.016], m: 0.1, r: 0.25 }, // contour noir des vitres (A350, A330neo)
+  verre: { c: [0.015, 0.025, 0.045], m: 0.3, r: 0.12 },
+  pale: { c: [0.05, 0.055, 0.065], m: 0.1, r: 0.5 },
+  disque: { c: [0.55, 0.58, 0.62], m: 0, r: 0.9, a: 0.16 }, // hélice qui tourne vite : disque transparent
+  // Avions militaires et véhicules : couleurs fixes
+  gris: { c: [0.40, 0.43, 0.46], m: 0.1, r: 0.6 },
+  grisFonce: { c: [0.16, 0.18, 0.20], m: 0.1, r: 0.65 },
+  noir: { c: [0.035, 0.037, 0.042], m: 0.1, r: 0.7 },
+  jaune: { c: [0.95, 0.62, 0.02], m: 0.05, r: 0.5 },
+};
+
+// ---------------------------------------------------------------------
+// Maillage : une liste de triangles par matière
+// ---------------------------------------------------------------------
+class Maille {
+  constructor() { this.tris = new Map(); }
+  // rep : repère de peinture d'un réacteur { x, y, s, l, h } (centre, début, longueur, hauteur)
+  tri(mat, a, b, c, rep) {
+    if (!this.tris.has(mat)) this.tris.set(mat, []);
+    const t = [a, b, c];
+    if (rep) t.rep = rep;
+    this.tris.get(mat).push(t);
+  }
+  quad(mat, a, b, c, d) { this.tri(mat, a, b, c); this.tri(mat, a, c, d); }
+  ajoute(autre, f = (p) => p, inverse = false) {
+    for (const [mat, l] of autre.tris) for (const t of l) {
+      const [a, b, c] = t, rep = t.rep && (inverse ? { ...t.rep, x: -t.rep.x } : t.rep);
+      if (inverse) this.tri(mat, f(a), f(c), f(b), rep); else this.tri(mat, f(a), f(b), f(c), rep);
+    }
+    return this;
+  }
+  repere(rep) { for (const l of this.tris.values()) for (const t of l) t.rep = rep; return this; }
+  // Même pièce des deux côtés de l'avion
+  symetrique(piece) { return this.ajoute(piece).ajoute(piece, ([x, y, z]) => [-x, y, z], true); }
+}
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norme = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const lerp = (a, b, k) => a + (b - a) * k;
+const borne = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// Courbe douce qui passe par des mesures [[s, valeur], …] sans jamais les dépasser (interpolation monotone)
+function courbe(points) {
+  const n = points.length, X = points.map((p) => p[0]), Y = points.map((p) => p[1]);
+  const d = [], m = new Array(n).fill(0);
+  for (let i = 0; i + 1 < n; i++) d.push((Y[i + 1] - Y[i]) / (X[i + 1] - X[i] || 1e-9));
+  m[0] = d[0] || 0; m[n - 1] = d[n - 2] || 0;
+  for (let i = 1; i + 1 < n; i++) {
+    if (d[i - 1] * d[i] <= 0) continue;
+    const a = X[i] - X[i - 1], b = X[i + 1] - X[i], w1 = 2 * b + a, w2 = b + 2 * a;
+    m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+  }
+  return (x) => {
+    if (x <= X[0]) return Y[0];
+    if (x >= X[n - 1]) return Y[n - 1];
+    let i = 0;
+    while (X[i + 1] < x) i++;
+    const h = X[i + 1] - X[i], t = (x - X[i]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * Y[i] + (t3 - 2 * t2 + t) * h * m[i] + (3 * t2 - 2 * t3) * Y[i + 1] + (t3 - t2) * h * m[i + 1];
+  };
+}
+
+// Relie des contours successifs (mêmes nombres de points) en une surface fermée.
+// Le sens des triangles est corrigé tout seul pour que l'extérieur soit visible.
+function tube(mat, anneaux, { debut = true, fin = true, ferme = true, double = false } = {}) {
+  const m = new Maille();
+  const n = anneaux[0].length;
+  const tris = [];
+  const t = (a, b, c) => { if (Math.hypot(...cross(sub(b, a), sub(c, a))) > 1e-9) tris.push([a, b, c]); };
+  for (let i = 0; i + 1 < anneaux.length; i++) {
+    const A = anneaux[i], B = anneaux[i + 1];
+    for (let j = 0; j < (ferme ? n : n - 1); j++) {
+      const k = (j + 1) % n;
+      t(A[j], B[j], B[k]); t(A[j], B[k], A[k]);
+    }
+  }
+  const bouchon = (R, inv) => {
+    const c = R.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n, s[2] + p[2] / n], [0, 0, 0]);
+    for (let j = 0; j < n; j++) { const k = (j + 1) % n; if (inv) t(c, R[k], R[j]); else t(c, R[j], R[k]); }
+  };
+  if (debut) bouchon(anneaux[0], false);
+  if (fin) bouchon(anneaux[anneaux.length - 1], true);
+  // Volume signé : négatif = surface retournée
+  let v = 0;
+  for (const [a, b, c] of tris) v += dot(a, cross(b, c));
+  for (const [a, b, c] of tris) {
+    if (v >= 0) m.tri(mat, a, b, c); else m.tri(mat, a, c, b);
+    if (double) { if (v >= 0) m.tri(mat, a, c, b); else m.tri(mat, a, b, c); }
+  }
+  return m;
+}
+
+// ---------------------------------------------------------------------
+// Fuselage : une fonction donne le point de surface pour (s, angle),
+// ce qui permet d'y poser aussi les vitres et les hublots.
+// angle 0 = dessus, 90° = côté gauche (+X), 180° = dessous
+// ---------------------------------------------------------------------
+function fuselage(o) {
+  const T = o.coupes; // fuselage mesuré : [[s, haut, bas, demi-largeur], …]
+  const L = T ? T[T.length - 1][0] : o.long;
+  const R = T ? Math.max(...T.map((c) => c[3])) : o.l / 2, H = T ? Math.max(...T.map((c) => (c[1] - c[2]) / 2)) : (o.h || o.l) / 2;
+  const nez = o.nez, queue = o.queue;
+  const bosse = o.bosse && { haut: courbe(o.bosse.haut), r: courbe(o.bosse.r), de: o.bosse.haut[0][0], a: o.bosse.haut[o.bosse.haut.length - 1][0] }; // pont supérieur du 747
+  const mesure = T && [1, 2, 3].map((i) => courbe(T.map((c) => [c[0], c[i]])));
+  const profil = T ? (s) => {
+    const haut = mesure[0](s), bas = mesure[1](s);
+    const k = s < 0.14 ? Math.sqrt(1 - (1 - Math.max(0, s) / 0.14) ** 2) : 1; // pointe du nez arrondie
+    return { l: mesure[2](s) * k, h: ((haut - bas) / 2) * k, y: (haut + bas) / 2 };
+  } : (s) => {
+    let k = 1, y = 0, kh = 1;
+    if (s < nez) {
+      const u = borne(s / nez, 0, 1);
+      k = Math.pow(1 - Math.pow(1 - u, o.nezP ?? 2.1), o.nezQ ?? 0.62);
+      kh = Math.pow(1 - Math.pow(1 - u, o.nezP ?? 2.1), (o.nezQ ?? 0.62) * 1.06);
+      y = -(o.nezBas ?? 0.16) * 2 * H * Math.pow(1 - u, 1.7);
+    } else if (s > L - queue) {
+      const u = borne((s - (L - queue)) / queue, 0, 1);
+      const b = o.queueBout ?? 0.1;
+      k = 1 - (1 - b) * Math.pow(u, o.queueP ?? 1.75);
+      kh = 1 - (1 - (o.queueBoutH ?? b)) * Math.pow(u, o.queueP ?? 1.75);
+      y = (o.queueHaut ?? 0.62) * H * Math.pow(u, o.queueP ?? 1.75); // le dessous remonte, le dessus reste presque droit
+    }
+    return { l: R * k, h: H * kh, y };
+  };
+  const point = (s, a) => {
+    const p = profil(s);
+    const sa = Math.sin(a), ca = Math.cos(a);
+    const e = o.carre ?? 2; // 2 = ellipse ; plus grand = section plus carrée
+    const q = Math.pow(Math.pow(Math.abs(sa), e) + Math.pow(Math.abs(ca), e), -1 / e);
+    let x = p.l * sa * q, y = p.y + p.h * ca * q;
+    if (bosse && s > bosse.de && s < bosse.a) {
+      // Lobe du pont supérieur : un cercle plus étroit, raccordé en douceur au lobe principal
+      const r = bosse.r(s), dy = p.y - (bosse.haut(s) - r), B = dy * ca, D = B * B - dy * dy + r * r;
+      if (D > 0) {
+        const t = -B + Math.sqrt(D), t0 = Math.hypot(x, y - p.y), k = 0.5;
+        const g = Math.max(0, k - Math.abs(t - t0)) / k, tt = Math.max(t, t0) + g * g * k * 0.25 * borne((s - bosse.de) / 2, 0, 1) * borne((bosse.a - s) / 3, 0, 1);
+        x = tt * sa; y = p.y + tt * ca;
+      }
+    }
+    return [x, y, -s];
+  };
+  // Angle du point de la surface qui se trouve à la hauteur y (vue de profil)
+  const angleDe = (s, y) => {
+    let a = 0, b = Math.PI;
+    for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (point(s, m)[1] > y) a = m; else b = m; }
+    return (a + b) / 2;
+  };
+  const normale = (s, a) => {
+    const d = 0.02, e = 0.01;
+    const ds = sub(point(s + d, a), point(Math.max(0, s - d), a)), da = sub(point(s, a + e), point(s, a - e));
+    let n = norme(cross(da, ds));
+    const c = profil(s);
+    const p = point(s, a);
+    if (n[0] * p[0] + n[1] * (p[1] - c.y) < 0) n = n.map((v) => -v);
+    return n;
+  };
+  const N = o.cotes ?? (T ? 40 : 32);
+  let pas = [];
+  if (T) {
+    pas.push(0, 0.015, 0.05, 0.1, 0.14);
+    for (let i = 0; i + 1 < T.length; i++) {
+      const [a, b] = [T[i][0], T[i + 1][0]], n = Math.max(1, Math.ceil((b - a) / (T[i][3] === T[i + 1][3] ? 4 : a < 6 ? 0.26 : 0.8)));
+      for (let j = i || a > 0 ? 0 : 1; j < n; j++) { const v = lerp(a, b, j / n); if (v > 0.15) pas.push(v); }
+    }
+    pas.push(L);
+    for (let v = o.bosse ? 6 : 99; v < (o.bosse ? o.bosse.haut[o.bosse.haut.length - 1][0] : 0); v += 1.2) pas.push(v);
+  } else {
+  for (const u of [0.0015, 0.012, 0.04, 0.09, 0.16, 0.25, 0.36, 0.48, 0.62, 0.8]) pas.push(nez * u);
+  const milieu = o.pasMilieu || Math.max(2, Math.round((L - nez - queue) / (R * 2.5)));
+  for (let i = 0; i <= milieu; i++) pas.push(lerp(nez, L - queue, i / milieu));
+  for (const u of [0.12, 0.24, 0.36, 0.48, 0.6, 0.71, 0.81, 0.9, 0.96, 1]) pas.push(L - queue + queue * u);
+  }
+  pas.sort((a, b) => a - b);
+  pas = pas.filter((v, i) => !i || v - pas[i - 1] > 0.004);
+  const anneaux = pas.map((s) => Array.from({ length: N }, (_, j) => point(s, (j / N) * 2 * Math.PI)));
+  const maille = tube(o.mat || 'fuselage', anneaux);
+
+  // Pièce collée sur le fuselage (vitre, hublot) : quadrilatère (s, angle) suivant la surface
+  const colle = (mat, coins, { n = 3, dec = 0.012 } = {}) => {
+    const m = new Maille();
+    const P = (u, v) => {
+      const [A, B, C, D] = coins;
+      const s = lerp(lerp(A[0], B[0], u), lerp(D[0], C[0], u), v), a = lerp(lerp(A[1], B[1], u), lerp(D[1], C[1], u), v) * RAD;
+      const p = point(s, a), nn = normale(s, a);
+      return [p[0] + nn[0] * dec, p[1] + nn[1] * dec, p[2] + nn[2] * dec];
+    };
+    const C0 = coins.reduce((t, c) => [t[0] + c[0] / 4, t[1] + c[1] / 4], [0, 0]);
+    const dehors = normale(C0[0], C0[1] * RAD);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const a = P(i / n, j / n), b = P((i + 1) / n, j / n), c = P((i + 1) / n, (j + 1) / n), d = P(i / n, (j + 1) / n);
+      if (dot(cross(sub(b, a), sub(c, a)), dehors) > 0) m.quad(mat, a, b, c, d); else m.quad(mat, a, d, c, b);
+    }
+    return m;
+  };
+  return { maille, point, normale, profil, colle, angleDe, R, H, L };
+}
+
+// Vitres mesurées sur la vue de profil : coins [s, hauteur], ou [s, null] sur l'axe de l'avion (dessus du nez)
+function vitres(m, f, liste, matiere = 'verre', dec = 0.016) {
+  for (const coins of liste) {
+    const q = coins.map(([s, y]) => [s, y === null ? (matiere === 'verre' ? 2 : 0) : f.angleDe(s, y) / RAD]);
+    m.symetrique(f.colle(matiere, q, { n: 5, dec }));
+  }
+}
+
+// Coque : section « superellipse » variable (avions légers, militaires, hélicoptère, véhicule).
+// Une section = { s, l, h, y, e, x } : demi-largeur, demi-hauteur, hauteur du centre, rondeur (2 = ellipse)
+const contour = (q, a) => {
+  const e = 2 / (q.e || 2), sa = Math.sin(a), ca = Math.cos(a);
+  const hh = ca > 0 ? q.h : q.hb ?? q.h; // demi-hauteur du bas, si elle est différente
+  return [(q.x || 0) + q.l * Math.sign(sa) * Math.abs(sa) ** e, (q.y || 0) + hh * Math.sign(ca) * Math.abs(ca) ** e, -q.s];
+};
+// Ajoute des sections intermédiaires (courbe douce entre les mesures données)
+function lisse(secs, n = 4) {
+  const out = [];
+  const val = (q, k) => q[k] ?? (k === 'e' ? 2 : k === 'hb' ? q.h : 0);
+  for (let i = 0; i + 1 < secs.length; i++) {
+    const [p0, p1, p2, p3] = [secs[Math.max(0, i - 1)], secs[i], secs[i + 1], secs[Math.min(secs.length - 1, i + 2)]];
+    for (let j = 0; j < n; j++) {
+      const u = j / n, q = { s: lerp(p1.s, p2.s, u) };
+      for (const k of ['l', 'h', 'hb', 'y', 'e', 'x']) {
+        const a = val(p1, k), b = val(p2, k), d = p2.s - p1.s || 1e-6;
+        const pente = (x, y) => { const m1 = (val(y, k) - val(x, k)) / ((y.s - x.s) || 1e-6); return m1; };
+        const g = (b - a) / d;
+        let ma = i ? (pente(p0, p1) + g) / 2 : g, mb = i + 2 < secs.length ? (pente(p2, p3) + g) / 2 : g;
+        if (pente(p0, p1) * g <= 0 && i) ma = 0;
+        if (pente(p2, p3) * g <= 0 && i + 2 < secs.length) mb = 0;
+        ma = borne(ma, -3 * Math.abs(g), 3 * Math.abs(g)); mb = borne(mb, -3 * Math.abs(g), 3 * Math.abs(g));
+        const u2 = u * u, u3 = u2 * u;
+        q[k] = (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * d * ma + (3 * u2 - 2 * u3) * b + (u3 - u2) * d * mb;
+      }
+      out.push(q);
+    }
+  }
+  const z = secs[secs.length - 1];
+  out.push({ s: z.s, l: z.l, h: z.h, hb: val(z, 'hb'), y: val(z, 'y'), e: val(z, 'e'), x: val(z, 'x') });
+  return out;
+}
+function coque(matiere, secs, { n = 28, pas = 4 } = {}) {
+  return tube(matiere, lisse(secs, pas).map((q) => Array.from({ length: n }, (_, j) => contour(q, (j / n) * 2 * Math.PI))));
+}
+// Section d'une coque à la distance s du nez
+function coupe(secs, s) {
+  const L = lisse(secs, 8);
+  let i = 0;
+  while (i + 2 < L.length && L[i + 1].s < s) i++;
+  const a = L[i], b = L[i + 1], u = borne((s - a.s) / (b.s - a.s || 1e-6), 0, 1), q = { s };
+  for (const k of ['l', 'h', 'hb', 'y', 'e', 'x']) q[k] = lerp(a[k], b[k], u);
+  return q;
+}
+// Morceau de peau (vitre, bande) posé sur une coque entre s0 et s1, des angles a0 à a1 (degrés)
+function peau(matiere, secs, s0, s1, a0, a1, { dec = 0.015, n = 6, biais = 0 } = {}) {
+  const m = new Maille();
+  const P = (u, v) => {
+    const a = lerp(a0, a1, v) * RAD, s = lerp(s0, s1, u) + biais * (v - 0.5);
+    const q = coupe(secs, s), p = contour(q, a), c = [q.x, q.y, -s];
+    const d = norme([p[0] - c[0], p[1] - c[1], 0]);
+    return [p[0] + d[0] * dec, p[1] + d[1] * dec, p[2]];
+  };
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const a = P(i / n, j / n), b = P((i + 1) / n, j / n), c = P((i + 1) / n, (j + 1) / n), d = P(i / n, (j + 1) / n);
+    const q = coupe(secs, s0), dehors = [a[0] - q.x, a[1] - q.y, 0];
+    if (dot(cross(sub(b, a), sub(c, a)), dehors) > 0) m.quad(matiere, a, b, c, d); else m.quad(matiere, a, d, c, b);
+  }
+  return m;
+}
+
+// Pare-brise : trois vitres de chaque côté. Les mesures sont en fraction de la longueur du nez.
+function parebrise(m, f, nez, v) {
+  for (const [a, b, c, d] of v) {
+    const q = (p) => [p[0] * nez, p[1]];
+    m.symetrique(f.colle('verre', [q(a), q(b), q(c), q(d)], { n: 4, dec: 0.015 }));
+  }
+}
+// Vitres d'un avion de ligne classique
+const VITRES = [
+  [[0.262, 2], [0.43, 2], [0.45, 33], [0.285, 37]],
+  [[0.292, 41], [0.458, 36], [0.50, 60], [0.335, 66]],
+  [[0.352, 69], [0.515, 63], [0.565, 78], [0.455, 84]],
+];
+
+// ---------------------------------------------------------------------
+// Ailes et empennages : suite de profils le long de l'envergure
+// Une section = { x, y, s, c, e, d, v } : position du bord d'attaque, corde,
+// épaisseur relative, dièdre local (degrés), vrillage (degrés)
+// ---------------------------------------------------------------------
+const XS = (n) => Array.from({ length: n + 1 }, (_, i) => (1 - Math.cos((i / n) * Math.PI)) / 2);
+function profilAile(sec, n, cambre) {
+  const pts = [];
+  const xs = XS(n);
+  const ep = (x) => 5 * sec.e * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+  const cam = (x) => (cambre ? (x < 0.45 ? (cambre / 0.2025) * (0.9 * x - x * x) : (cambre / 0.3025) * (0.1 + 0.9 * x - x * x)) : 0);
+  const d = (sec.d || 0) * RAD, v = (sec.v || 0) * RAD;
+  const place = (x, t) => {
+    // x le long de la corde (vers l'arrière), t vers le haut de l'aile
+    const cx = x * sec.c, ct = t * sec.c;
+    const rx = cx * Math.cos(v) + ct * Math.sin(v), rt = ct * Math.cos(v) - cx * Math.sin(v);
+    return [sec.x - rt * Math.sin(d), sec.y + rt * Math.cos(d), -(sec.s + rx)];
+  };
+  for (let i = n; i >= 0; i--) pts.push(place(xs[i], cam(xs[i]) + ep(xs[i]))); // extrados, de l'arrière vers l'avant
+  for (let i = 1; i < n; i++) pts.push(place(xs[i], cam(xs[i]) - ep(xs[i]))); // intrados
+  return pts;
+}
+function aile(mat, sections, { n = 9, cambre = 0.014 } = {}) {
+  return tube(mat, sections.map((s) => profilAile(s, n, cambre)));
+}
+// Dérive : même principe, mais dressée (x et y échangés)
+function derive(mat, sections, { n = 8 } = {}) {
+  const droite = sections.map((s) => profilAile({ ...s, x: s.y, y: 0, d: 0 }, n, 0).map(([x, y, z]) => [y, x, z]));
+  return tube(mat, droite);
+}
+
+// Bout d'aile relevé en courbe douce (« sharklet », « blended winglet »)
+function ailette(base, { haut, angle = 78, rayon = 0.9, bout = 0.35, fleche = 0.75, n = 6 }) {
+  const out = [];
+  let { x, y, s, c, e } = base;
+  const d0 = base.d || 0;
+  const arc = rayon * (angle - d0) * RAD;
+  let d = d0;
+  for (let i = 1; i <= n; i++) {
+    d = lerp(d0, angle, i / n);
+    const dl = arc / n;
+    x += dl * Math.cos(d * RAD); y += dl * Math.sin(d * RAD);
+    const k = (i / n) * 0.3;
+    out.push({ x, y, s: s + fleche * arc * (i / n), c: c * lerp(1, 0.78, i / n), e: lerp(e, 0.085, k), d });
+  }
+  const der = out[out.length - 1];
+  const reste = Math.max(0.1, haut - (der.y - base.y)) / Math.sin(angle * RAD);
+  out.push({ x: der.x + reste * Math.cos(angle * RAD), y: der.y + reste * Math.sin(angle * RAD), s: der.s + reste * fleche * 1.05, c: c * bout, e: 0.07, d: angle });
+  return out;
+}
+
+// ---------------------------------------------------------------------
+// Moteurs
+// ---------------------------------------------------------------------
+function revolution(mat, profil, centre, n = 24, opts = {}) {
+  // profil : [s, rayon] depuis l'entrée d'air ; centre : [x, y, s] de l'entrée
+  const anneaux = profil.map(([s, r]) => Array.from({ length: n }, (_, j) => {
+    const a = (j / n) * 2 * Math.PI;
+    return [centre[0] + Math.sin(a) * Math.max(r, 1e-4), centre[1] + Math.cos(a) * Math.max(r, 1e-4), -(centre[2] + s)];
+  }));
+  return tube(mat, anneaux, opts);
+}
+// Surface tournée vers l'intérieur (conduit d'entrée d'air, tuyère)
+function conduit(mat, profil, centre, n = 24) {
+  const r = revolution(mat, profil, centre, n, { debut: false, fin: false });
+  const m = new Maille();
+  // L'intérieur doit être visible : on oriente chaque triangle vers l'axe
+  for (const [k, l] of r.tris) for (const [a, b, c] of l) {
+    const g = [(a[0] + b[0] + c[0]) / 3 - centre[0], (a[1] + b[1] + c[1]) / 3 - centre[1], 0];
+    const nn = cross(sub(b, a), sub(c, a));
+    if (dot(nn, g) <= 0) m.tri(k, a, b, c); else m.tri(k, a, c, b);
+  }
+  return m;
+}
+function disqueAvant(mat, r, centre, n = 24) {
+  const m = new Maille();
+  const z = -centre[2];
+  for (let j = 0; j < n; j++) {
+    const a = (j / n) * 2 * Math.PI, b = ((j + 1) / n) * 2 * Math.PI;
+    m.tri(mat, [centre[0], centre[1], z], [centre[0] + Math.sin(b) * r, centre[1] + Math.cos(b) * r, z], [centre[0] + Math.sin(a) * r, centre[1] + Math.cos(a) * r, z]);
+  }
+  return m;
+}
+// Réacteur double flux. type « separe » : capot court, corps chaud visible derrière (CFM56, GE90, Trent XWB…) ;
+// « mixte » : capot long qui couvre tout (V2500, Trent 700…). plat : dessous aplati (Boeing 737). chevrons : bord dentelé (787, 737 MAX, 747-8).
+function reacteur({ x, y, s, d, l, matiere = 'moteur', pales = 24, type = 'separe', capot, plat = 0, chevrons = 0 }) {
+  const m = new Maille(), R = d / 2, c = [x, y, s], lc = l * (capot ?? (type === 'mixte' ? 0.9 : 0.64));
+  const rep = { x, y: y - R * 1.06, s, l: lc, h: R * 2.12 };
+  const N = 40;
+  const anneau = (u, k, dent = 0) => Array.from({ length: N }, (_, j) => {
+    const a = (j / N) * 2 * Math.PI, ca = Math.cos(a), bas = ca < 0 ? 1 - plat * ca * ca * borne(1.15 - u, 0, 1) : 1;
+    const r = k * R * (1 + (ca < 0.2 && plat ? plat * 0.35 * Math.sin(a) ** 2 * borne(1.1 - u, 0, 1) : 0));
+    return [x + Math.sin(a) * r, y + ca * r * bas, -(s + u * lc - (dent && j % 2 ? dent * lc : 0))];
+  });
+  const peau = (mat, l2, o) => tube(mat, l2.map((q) => anneau(...q)), { debut: false, fin: false, ...o });
+  const dent = chevrons ? 0.05 : 0;
+  // Lèvre de l'entrée d'air, en métal poli
+  m.ajoute(peau('metal', [[0.085, 0.80], [0.035, 0.82], [0.01, 0.855], [0, 0.89], [0.008, 0.925], [0.03, 0.955], [0.075, 0.978]]));
+  m.ajoute(peau(matiere, [[0.075, 0.978], [0.16, 0.995], [0.3, 1.0], [0.45, 0.995], [0.6, 0.975], [0.74, 0.94], [0.87, 0.895], [0.945, 0.865], [1, 0.84, dent], [0.995, 0.825, dent]]).repere(rep));
+  // Conduit et soufflante
+  m.ajoute(conduit('conduit', [[0.06 * lc, 0.81 * R], [0.2 * lc, 0.79 * R], [0.42 * lc, 0.80 * R]], c, 36));
+  m.ajoute(disqueAvant('sombre', 0.81 * R, [x, y, s + 0.44 * lc], 32));
+  for (let i = 0; i < pales; i++) { // aubes vrillées
+    const a0 = (i / pales) * 2 * Math.PI, w = 2.5 / pales;
+    const P = (k, cote) => {
+      const r = lerp(0.25, 0.79, k) * R, vr = lerp(0.35, 1, k), a = a0 + 0.16 * Math.sin(k * 2.6) + cote * w * lerp(1.25, 0.95, k) * 0.62;
+      return [x + Math.sin(a) * r, y + Math.cos(a) * r, -(s + 0.40 * lc - cote * vr * 0.035 * lc)];
+    };
+    for (let k = 0; k < 4; k++) m.quad('aube', P(k / 4, -1), P((k + 1) / 4, -1), P((k + 1) / 4, 1), P(k / 4, 1));
+  }
+  const pt = 0.27 * lc, cone = [[0, 0], [0.02 * lc, 0.07 * R], [0.06 * lc, 0.155 * R], [0.12 * lc, 0.26 * R]];
+  m.ajoute(revolution('sombre', cone, [x, y, s + pt], 20, { fin: false }));
+  for (let i = 0; i < 16; i++) { // spirale blanche du moyeu
+    const P = (t, e) => { const k = lerp(0.08, 0.92, t), a = t * 5.2 + e * 0.5 * (1 - t * 0.55), q = k * 3, n = Math.min(2, Math.floor(q)), r = lerp(cone[n][1], cone[n + 1][1], q - n) + 0.012 * R, z = lerp(cone[n][0], cone[n + 1][0], q - n); return [x + Math.sin(a) * r, y + Math.cos(a) * r, -(s + pt + z - 0.012 * R)]; };
+    m.quad('blanc', P(i / 16, 0), P(i / 16, 1), P((i + 1) / 16, 1), P((i + 1) / 16, 0));
+  }
+  // Sortie
+  m.ajoute(conduit('sombre', [[0.8 * lc, 0.80 * R], [0.99 * lc, 0.815 * R]], c, 32));
+  m.ajoute(disqueArriere('sombre', 0.8 * R, [x, y, s + 0.82 * lc], 28));
+  if (type === 'mixte') {
+    m.ajoute(revolution('echappement', [[0.82 * lc, 0.42 * R], [0.98 * lc, 0.3 * R], [l, 0.02 * R]], c, 20, { debut: false }));
+  } else {
+    m.ajoute(revolution('echappement', [[0.82 * lc, 0.66 * R], [lc, 0.64 * R], [lerp(lc, l, 0.35), 0.56 * R], [lerp(lc, l, 0.62), 0.455 * R], [lerp(lc, l, 0.62), 0.42 * R]], c, 28, { debut: false, fin: false }));
+    m.ajoute(disqueArriere('sombre', 0.43 * R, [x, y, s + lerp(lc, l, 0.56)], 22));
+    m.ajoute(revolution('echappement', [[lerp(lc, l, 0.55), 0.29 * R], [lerp(lc, l, 0.75), 0.24 * R], [l, 0.03 * R]], c, 18, { debut: false }));
+  }
+  return m;
+}
+function disqueArriere(mat, r, centre, n = 24) {
+  const m = new Maille();
+  const z = -centre[2];
+  for (let j = 0; j < n; j++) {
+    const a = (j / n) * 2 * Math.PI, b = ((j + 1) / n) * 2 * Math.PI;
+    m.tri(mat, [centre[0], centre[1], z], [centre[0] + Math.sin(a) * r, centre[1] + Math.cos(a) * r, z], [centre[0] + Math.sin(b) * r, centre[1] + Math.cos(b) * r, z]);
+  }
+  return m;
+}
+// Mât qui tient un réacteur sous l'aile : sections [hauteur, début, corde, épaisseur], du bas vers le haut
+function pylone(matiere, x, secs) {
+  return tube(matiere, secs.map(([y, s, c, ep]) => [[0, 0], [0.06, 0.6], [0.2, 0.95], [0.45, 1], [0.75, 0.7], [1, 0], [0.75, -0.7], [0.45, -1], [0.2, -0.95], [0.06, -0.6]].map(([u, w]) => [x + w * ep / 2, y, -(s + u * c)])));
+}
+
+// Hélice : pièce à part (elle tourne). Le pivot est son moyeu.
+function helice({ d, pales, cone = 0.16, largeur = 0.09 }) {
+  const m = new Maille(), R = d / 2;
+  m.ajoute(revolution('pale', [[-cone * d * 0.75, 0.0], [-cone * d * 0.6, cone * R * 0.55], [-cone * d * 0.3, cone * R * 0.9], [cone * d * 0.1, cone * R]], [0, 0, 0], 16));
+  for (let i = 0; i < pales; i++) {
+    const a = (i / pales) * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+    const P = (r, w, e) => { const X = w * ca + r * sa, Y = r * ca - w * sa; return [X, Y, e]; };
+    const w = largeur * R;
+    const sec = (r, k, t) => [P(r, -w * k, w * k * t), P(r, 0, w * k * t * 0.15 + 0.012 * R), P(r, w * k, -w * k * t), P(r, 0, w * k * t * 0.15 - 0.012 * R)];
+    m.ajoute(tube('pale', [sec(0.1 * R, 0.6, 1.1), sec(0.45 * R, 1.15, 0.75), sec(0.82 * R, 1, 0.5), sec(R, 0.45, 0.4)]));
+  }
+  const n = 40;
+  for (let j = 0; j < n; j++) {
+    const a = (j / n) * 2 * Math.PI, b = ((j + 1) / n) * 2 * Math.PI;
+    m.tri('disque', [0, 0, 0], [Math.sin(a) * R, Math.cos(a) * R, 0], [Math.sin(b) * R, Math.cos(b) * R, 0]);
+  }
+  return m;
+}
+
+// Rotor : mêmes pales, à plat (axe vertical) ou de côté (axe horizontal, rotor de queue)
+function rotor({ d, pales, largeur = 0.05, axe = 'y' }) {
+  const h = helice({ d, pales, cone: 0.03, largeur });
+  const m = new Maille();
+  // (x, y, z) -> axe vertical : le plan des pales devient horizontal
+  return m.ajoute(h, axe === 'y' ? ([x, y, z]) => [x, z, -y] : ([x, y, z]) => [z, y, -x]);
+}
+
+// Ellipsoïde (carénage sous les ailes, bidons, verrières…)
+function ellipsoide(matiere, [cx, cy, cs], [rx, ry, rs], { n = 18, p = 10, haut = false } = {}) {
+  const anneaux = [];
+  for (let i = 0; i <= p; i++) {
+    const t = (i / p) * Math.PI, k = Math.pow(Math.sin(t), 0.8), z = -Math.cos(t) * rs;
+    anneaux.push(Array.from({ length: n }, (_, j) => {
+      const a = (j / n) * 2 * Math.PI;
+      let y = Math.cos(a) * ry * Math.max(k, 1e-3);
+      if (haut && y < 0) y = 0;
+      return [cx + Math.sin(a) * rx * Math.max(k, 1e-3), cy + y, -(cs + z)];
+    }));
+  }
+  return tube(matiere, anneaux);
+}
+function cylindre(matiere, a, b, r, n = 10, r2 = r) {
+  const d = norme(sub(b, a));
+  const u = norme(cross(d, Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), v = cross(d, u);
+  const R = (c, k) => Array.from({ length: n }, (_, j) => {
+    const t = (j / n) * 2 * Math.PI;
+    return [0, 1, 2].map((i) => c[i] + (u[i] * Math.cos(t) + v[i] * Math.sin(t)) * k);
+  });
+  return tube(matiere, [R(a, r), R(b, r2)]);
+}
+// Jambe de train : un amortisseur et ses roues. y = hauteur du sol
+function jambe({ x, s, haut, sol, roue, paires = 1, ecart = 0.45, essieux = 1 }) {
+  const m = new Maille();
+  m.ajoute(cylindre('metal', [x, haut, -s], [x, sol + roue, -s], roue * 0.22, 8));
+  for (let e = 0; e < essieux; e++) {
+    const se = s + (e - (essieux - 1) / 2) * roue * 2.3;
+    if (essieux > 1 && e === 0) m.ajoute(cylindre('metal', [x, sol + roue, -(s - ((essieux - 1) / 2) * roue * 2.3)], [x, sol + roue, -(s + ((essieux - 1) / 2) * roue * 2.3)], roue * 0.2, 6));
+    for (let i = 0; i < paires; i++) for (const c of [-1, 1]) {
+      const X = x + c * ecart * (i + 0.5) * (paires > 1 ? 1 : 1);
+      m.ajoute(cylindre('sombre', [X - roue * 0.3, sol + roue, -se], [X + roue * 0.3, sol + roue, -se], roue, 14));
+      m.ajoute(cylindre('metal', [X - roue * 0.33, sol + roue, -se], [X + roue * 0.33, sol + roue, -se], roue * 0.45, 8));
+    }
+  }
+  return m;
+}
+
+// ---------------------------------------------------------------------
+// Avion « classique » : fuselage, ailes, empennage, moteurs. Tout est en mètres.
+// ---------------------------------------------------------------------
+// Les avions de ligne sont décrits par des mesures relevées sur leurs plans :
+//   fuselage.coupes = [[s, haut, bas, demi-largeur], …] ; aile.plan = [[x, bord d'attaque, bord de fuite, épaisseur, vrillage], …]
+//   derive.plan et empennage.plan : même principe. vitres = coins [s, hauteur].
+// hublots et portes ne sont pas des pièces : leurs positions sont notées dans le fichier, la page les peint.
+function avion(o) {
+  const m = new Maille();
+  const pieces = [];
+  const f = fuselage(o.fuselage);
+  m.ajoute(f.maille);
+  if (o.masque) vitres(m, f, o.masque, 'masque', 0.008);
+  if (o.vitres && o.fuselage.coupes) vitres(m, f, o.vitres);
+  else if (o.vitres !== false) parebrise(m, f, o.fuselage.nez, o.vitres || VITRES);
+
+  // Aile : sections jusqu'au bout, puis le bout d'aile
+  const A = o.aile, E = A.plan ? A.plan[A.plan.length - 1][0] : 1;
+  const brut = A.plan ? A.plan.map(([x, a, b, e = 0.11, v = 0]) => ({ x, s: a, c: b - a, e, v })) : A.sections;
+  let sec = brut.map((q) => ({ e: 0.11, d: (A.diedre ?? 5) + (A.flexion ? (Math.atan((2 * A.flexion * q.x) / (E * E)) / RAD) : 0), ...q }));
+  sec = sec.map((q) => ({ ...q, y: q.y ?? A.y + q.x * Math.tan((A.diedre ?? 5) * RAD) + (A.flexion || 0) * (q.x / E) ** 2 }));
+  const bout = sec[sec.length - 1];
+  const mAile = A.mat || 'aile';
+  // Sections intermédiaires : la courbure de l'aile reste douce
+  const fines = [];
+  for (let i = 0; i + 1 < sec.length; i++) for (let j = 0; j < (A.flexion ? 3 : 1); j++) {
+    const u = j / (A.flexion ? 3 : 1), q = {};
+    for (const k of ['x', 's', 'c', 'e', 'v', 'd', 'y']) q[k] = lerp(sec[i][k] || 0, sec[i + 1][k] || 0, u);
+    if (A.flexion) { q.y = A.y + q.x * Math.tan((A.diedre ?? 5) * RAD) + A.flexion * (q.x / E) ** 2; q.d = (A.diedre ?? 5) + Math.atan((2 * A.flexion * q.x) / (E * E)) / RAD; }
+    fines.push(q);
+  }
+  fines.push(bout);
+  m.symetrique(aile(mAile, [{ ...fines[0], x: 0, y: A.y, s: fines[0].s - fines[0].x * (A.emp ?? 0.35) }, ...fines], { n: 11 }));
+  if (A.ailette) m.symetrique(aile(A.ailette.mat || 'ailette', [bout, ...ailette(bout, A.ailette)], { n: 7, cambre: 0 }));
+  if (A.ailette?.bas) { // deuxième ailette, vers le bas (737 MAX, 737 « scimitar »)
+    const b = { ...bout, s: bout.s + bout.c * 0.3, c: bout.c * 0.62 };
+    m.symetrique(aile('ailette', [b, { ...b, x: b.x + 0.28, y: b.y - 0.1, s: b.s + 0.3, c: b.c * 0.8, d: -30, e: 0.08 }, { ...b, x: b.x + 0.28 + A.ailette.bas * 0.45, y: b.y - 0.1 - A.ailette.bas, s: b.s + 0.35 + A.ailette.bas, c: b.c * 0.3, d: -62, e: 0.07 }], { n: 6, cambre: 0 }));
+  }
+  if (A.plaque) { // petite plaque en flèche au bout de l'aile (A320, A310, A380)
+    const [h, b2, c] = A.plaque, s0 = bout.s + bout.c * 0.12;
+    const p = derive('ailette', [{ y: bout.y - b2, s: s0 + c * 0.72, c: c * 0.28, e: 0.06 }, { y: bout.y, s: s0, c, e: 0.05 }, { y: bout.y + h, s: s0 + c * 0.75, c: c * 0.3, e: 0.06 }]);
+    m.symetrique(new Maille().ajoute(p, ([x, y, z]) => [x + bout.x + 0.02, y, z]));
+  }
+  const bouts = (A.bout || []).map((q) => ({ e: 0.09, d: bout.d, ...q, y: q.y ?? bout.y + q.dy }));
+  if (A.bout) m.symetrique(aile(A.matBout || mAile, [bout, ...bouts], { n: 7, cambre: 0.008 }));
+  if (A.carenage) {
+    const C = A.carenage, mc = C.mat || 'fuselage';
+    if (C.de === undefined) m.ajoute(ellipsoide(mc, [0, C.y, C.s], [C.l, C.h, C.long]));
+    else m.ajoute(coque(mc, [[0, 0.04, 0.05], [0.07, 0.45, 0.42], [0.18, 0.8, 0.78], [0.32, 0.98, 0.97], [0.5, 1, 1], [0.66, 1, 0.97], [0.8, 0.86, 0.78], [0.92, 0.5, 0.4], [1, 0.05, 0.05]].map(([u, kl, kh]) => ({ s: lerp(C.de, C.a, u), l: C.l * kl, h: C.h * kh, y: C.y + (1 - kh) * C.h * 0.55, e: 2.7 })), { n: 32 }));
+  }
+  // Hauteur et bord d'attaque de l'aile en un point de l'envergure
+  const surAile = (x) => {
+    let i = 0;
+    while (i + 2 < fines.length && fines[i + 1].x < x) i++;
+    const a = fines[i], b = fines[i + 1], k = (x - a.x) / (b.x - a.x);
+    return { y: lerp(a.y, b.y, k), s: lerp(a.s, b.s, k), c: lerp(a.c, b.c, k), e: lerp(a.e, b.e, k) };
+  };
+  for (const [x, l, h] of A.rails || []) { // carénages des rails de volets
+    const w = surAile(x), L2 = l ?? w.c * 0.62, H2 = h ?? 0.16 + w.c * 0.035;
+    m.symetrique(ellipsoide('carene', [x, w.y - w.c * w.e * 0.28 - H2 * 0.45, w.s + w.c * 1.04 - L2 * 0.42], [H2 * 0.62, H2, L2 / 2], { n: 12, p: 10 }));
+  }
+
+  for (const e of o.reacteurs || []) {
+    const w = surAile(e.x);
+    const y = e.y ?? w.y - e.bas, s = e.s ?? w.s - e.avant;
+    m.symetrique(reacteur({ ...e, y, s, matiere: e.mat }));
+    const R = e.d / 2, lc = e.l * (e.capot ?? (e.type === 'mixte' ? 0.9 : 0.64)), ep = e.d * 0.13, dessous = w.y - w.c * w.e * 0.25;
+    const av = s + lc * 0.34, fin = Math.max(s + e.l * 1.02, w.s + w.c * 0.5);
+    m.symetrique(pylone(A.mat || 'carene', e.x, [
+      [y + R * 0.55, av + lc * 0.12, fin - av - lc * 0.2, ep], [y + R * 0.95, av, fin - av - 0.1, ep],
+      [Math.max(y + R * 1.06, lerp(y + R, dessous, 0.5)), lerp(av, w.s, 0.5), fin - lerp(av, w.s, 0.5), ep], [Math.max(dessous + 0.06, y + R * 1.12), w.s - w.c * 0.02, fin - w.s, ep * 0.9]]));
+  }
+  for (const e of o.arriere || []) { // réacteurs à l'arrière du fuselage
+    m.symetrique(reacteur({ type: 'mixte', ...e }));
+    const r = f.profil(e.s + e.l / 2).l;
+    m.symetrique(aile(o.fuselage.mat || 'fuselage', [{ x: r * 0.7, y: e.y - 0.05, s: e.s + e.l * 0.2, c: e.l * 0.62, e: 0.14, d: 0 }, { x: e.x - e.d * 0.38, y: e.y, s: e.s + e.l * 0.22, c: e.l * 0.55, e: 0.12, d: 0 }], { cambre: 0 }));
+  }
+  for (const e of o.turboprops || []) { // turbopropulseurs sur l'aile
+    const w = surAile(e.x);
+    const y = w.y + (e.dy ?? -0.1), s0 = w.s - e.avant;
+    const N = new Maille();
+    N.ajoute(tube(e.mat || 'moteur', [[0, 0.4], [0.012, 0.5], [0.05, 0.66], [0.12, 0.82], [0.2, 0.92], [0.32, 0.98], [0.45, 1], [0.58, 0.97], [0.7, 0.88], [0.82, 0.66], [0.92, 0.4], [1, 0.1]].map(([u, k]) => Array.from({ length: 24 }, (_, j) => {
+      const a = (j / 24) * 2 * Math.PI;
+      return [e.x + Math.sin(a) * (e.lg / 2) * k, y + Math.cos(a) * (e.ht / 2) * k - (1 - k) * e.ht * 0.06, -(s0 + u * e.l)];
+    }))).repere({ x: e.x, y: y - e.ht * 0.53, s: s0, l: e.l, h: e.ht * 1.06 }));
+    if (!e.mat) N.ajoute(ellipsoide('sombre', [e.x, y - e.ht * 0.3, s0 + e.l * 0.028], [e.lg * 0.17, e.ht * 0.085, e.l * 0.03], { n: 14, p: 6 })); // entrée d'air
+    m.symetrique(N);
+    for (const c of [1, -1]) pieces.push({ nom: 'helice', pos: [c * e.x, y, -(s0 - 0.12)], maille: helice({ d: e.helice, pales: e.pales || 6, cone: e.cone || 0.17, largeur: e.pale || 0.1 }), sens: c });
+  }
+  if (o.nezHelice) pieces.push({ nom: 'helice', pos: [0, o.nezHelice.y ?? f.profil(0).y, o.nezHelice.s ?? 0.05], maille: helice(o.nezHelice), sens: 1 });
+
+  // Empennage
+  const V = o.derive, mv = V.mat || 'derive';
+  const vs = V.plan ? V.plan.map(([y, a, b, e = 0.1]) => ({ y, s: a, c: b - a, e })) : V.sections;
+  m.ajoute(derive(mv, vs.map((q) => ({ e: 0.1, ...q })), { n: 10 }));
+  if (V.arete) m.ajoute(derive(mv, V.arete.map((q) => (Array.isArray(q) ? { y: q[0], s: q[1], c: q[2] - q[1], e: 0.05 } : { e: 0.06, ...q }))));
+  const T = o.empennage;
+  const tb = T.plan ? T.plan.map(([x, a, b, e = 0.1]) => ({ x, s: a, c: b - a, e })) : T.sections;
+  const ts = tb.map((q) => ({ e: 0.09, d: T.diedre ?? 6, ...q, y: q.y ?? T.y + q.x * Math.tan((T.diedre ?? 6) * RAD) }));
+  m.symetrique(aile(T.mat || 'stab', [{ ...ts[0], x: 0, y: T.y }, ...ts], { n: 8, cambre: 0 }));
+
+  // Petits détails : antennes et sortie du groupe auxiliaire, au bout de la queue
+  for (const [s, cote, h = 0.32] of o.antennes || []) {
+    const y = f.point(s, cote > 0 ? 0 : Math.PI)[1];
+    m.ajoute(derive('blanc', cote > 0 ? [{ y: y - 0.05, s, c: 0.5, e: 0.08 }, { y: y + h, s: s + 0.3, c: 0.24, e: 0.06 }] : [{ y: y - h, s: s + 0.3, c: 0.24, e: 0.06 }, { y: y + 0.05, s, c: 0.5, e: 0.08 }]));
+  }
+  if (o.auxiliaire !== false && o.fuselage.coupes) { const q = f.profil(f.L); m.ajoute(ellipsoide('sombre', [0, q.y, f.L - 0.02], [Math.max(0.05, q.l * 0.75), q.h * 0.75, 0.05], { n: 16, p: 4 })); }
+
+  for (const g of o.extra || []) g(m, f, pieces, surAile);
+
+  // Train d'atterrissage : pièce à part, montrée seulement au sol et en finale.
+  // Son pivot est en haut des jambes : la page le fait rentrer en le raccourcissant.
+  if (o.train) pieces.push(train(o.train));
+  // Feux de position : bouts d'ailes, queue, dessus et dessous du fuselage
+  const boutAile = A.ailette ? ailette(bout, A.ailette).pop() : A.bout ? bouts[bouts.length - 1] : bout;
+  pieces.push(...feux({ x: boutAile.x, y: boutAile.y ?? bout.y, s: boutAile.s + boutAile.c * 0.4 }, [0, f.profil(f.L).y, f.L + 0.05],
+    o.gyro ?? [f.point(f.L * 0.45, 0)[1] + 0.12, f.L * 0.45], [f.point(f.L * 0.5, Math.PI)[1] - 0.2, f.L * 0.5]));
+
+  // Plan de peinture : ce que la page doit savoir pour peindre hublots, portes et livrée au bon endroit
+  const r2 = (v) => Math.round(v * 100) / 100, prof = [];
+  for (let i = 0; i <= 36; i++) { const s = (i < 14 ? (i / 14) * 0.16 : 0.16 + ((i - 14) / 22) * 0.84) * f.L; prof.push([r2(s), r2(f.point(s, 0)[1]), r2(f.point(s, Math.PI)[1])]); }
+  const hub = (o.hublots || []).map((h) => [h.de, h.a, r2(h.y ?? f.point((h.de + h.a) / 2, (h.angle ?? 78) * RAD)[1]), h.l ?? 0.24, h.h ?? 0.35, h.pas ?? 0.53, h.sauf || []]);
+  const plan = {
+    L: r2(f.L), prof, hub, por: o.portes || [], ...(o.arriere ? { arr: o.arriere[0].s } : {}), cock: o.vitres && o.fuselage.coupes ? r2(Math.max(...o.vitres.flat().map((q) => q[0]))) : r2((o.fuselage.nez || 4) * 0.55),
+    der: vs.map((q) => [r2(q.y), r2(q.s), r2(q.s + q.c)]), ail: fines.map((q) => [r2(q.x), r2(q.s), r2(q.s + q.c)]),
+    mot: [...(o.reacteurs || []), ...(o.arriere || [])].map((e) => [r2(e.l * (e.capot ?? (o.arriere || e.type === 'mixte' ? 0.9 : 0.64))), e.d])[0] || (o.turboprops ? [o.turboprops[0].l, o.turboprops[0].ht] : undefined),
+  };
+  return { maille: m, pieces, centre: o.centre, sol: o.train ? o.train.sol : -f.H, ref: o.ref, plan };
+}
+
+function train({ sol, jambes, fixe }) {
+  const t = new Maille();
+  for (const j of jambes) { const J = jambe({ sol, ...j }); if (j.x) t.symetrique(J); else t.ajoute(J); }
+  const haut = Math.max(...jambes.map((j) => j.haut));
+  return { nom: fixe ? 'trainFixe' : 'train', pos: [0, haut, 0], absolu: true, maille: t };
+}
+// bout = bout de l'aile gauche ; queue = [x, y, s] ; haut et bas = [y, s] des feux rouges clignotants
+function feux(bout, queue, haut, bas) {
+  return [
+    { nom: 'feu_gauche', pos: [bout.x, bout.y, -bout.s] }, { nom: 'feu_droite', pos: [-bout.x, bout.y, -bout.s] },
+    { nom: 'feu_eclat', pos: [bout.x, bout.y, -(bout.s + 0.35)] }, { nom: 'feu_eclat', pos: [-bout.x, bout.y, -(bout.s + 0.35)] },
+    { nom: 'feu_queue', pos: [queue[0], queue[1], -queue[2]] },
+    { nom: 'feu_anticol', pos: [0, haut[0], -haut[1]] }, { nom: 'feu_anticol', pos: [0, bas[0], -bas[1]] },
+  ];
+}
+
+// ---------------------------------------------------------------------
+// Écriture du fichier .glb
+// ---------------------------------------------------------------------
+// Normales lissées, sauf aux arêtes vives (plus de « pli » degrés)
+// uv(point, triangle) donne la position sur l'image de peinture (facultatif)
+function primitive(tris, pli = 38, uv = null) {
+  const cle = (p) => `${Math.round(p[0] * 2000)},${Math.round(p[1] * 2000)},${Math.round(p[2] * 2000)}`;
+  if (tris.some((t) => t.some((p) => !p.every(Number.isFinite)))) throw new Error('mesure manquante : un point de la pièce ne peut pas être calculé');
+  const faces = tris.map(([a, b, c]) => norme(cross(sub(b, a), sub(c, a))));
+  const aires = tris.map(([a, b, c]) => Math.hypot(...cross(sub(b, a), sub(c, a))));
+  const autour = new Map();
+  tris.forEach((t, i) => t.forEach((p) => { const k = cle(p); if (!autour.has(k)) autour.set(k, []); autour.get(k).push(i); }));
+  const pos = [], nor = [], tex = [], idx = [], vus = new Map(), lim = Math.cos(pli * RAD);
+  tris.forEach((t, i) => t.forEach((p) => {
+    const k = cle(p);
+    let n = [0, 0, 0];
+    for (const j of autour.get(k)) if (dot(faces[j], faces[i]) > lim) n = n.map((v, d) => v + faces[j][d] * aires[j]);
+    n = norme(n);
+    const q = uv ? uv(p, t, faces[i]) : null;
+    const kk = `${k}|${n.map((v) => Math.round(v * 60)).join(',')}${q ? `|${q.map((v) => Math.round(v * 8192)).join(',')}` : ''}`;
+    if (!vus.has(kk)) { vus.set(kk, pos.length / 3); pos.push(...p); nor.push(...n); if (q) tex.push(...q); }
+    idx.push(vus.get(kk));
+  }));
+  return { pos: new Float32Array(pos), nor: new Float32Array(nor), tex: uv && new Float32Array(tex), idx: pos.length / 3 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx) };
+}
+
+// Images de peinture : une par matière. La moitié du haut montre l'avion vu de gauche (ou l'aile vue de dessus),
+// la moitié du bas l'avion vu de droite (ou l'aile vue de dessous). Le nez est toujours à gauche de l'image.
+const MARGE = 0.02; // bande de sécurité autour de chaque moitié
+const moitie = (haut, v) => (haut ? 0 : 0.5) + 0.5 * (MARGE + (1 - 2 * MARGE) * borne(v, 0, 1));
+function peinture(matiere, tris) {
+  if (!['fuselage', 'derive', 'moteur', 'aile'].includes(matiere)) return null;
+  const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (const t of tris) for (const p of t) for (let d = 0; d < 3; d++) { b[d] = Math.min(b[d], p[d]); b[d + 3] = Math.max(b[d + 3], p[d]); }
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  if (matiere === 'moteur') {
+    if (!tris.every((t) => t.rep)) return null;
+    return { uv: (p, t) => [(-p[2] - t.rep.s) / t.rep.l, moitie((t[0][0] + t[1][0] + t[2][0]) / 3 > t.rep.x, (t.rep.y + t.rep.h - p[1]) / t.rep.h)] };
+  }
+  const s0 = -b[5], s1 = -b[2];
+  if (matiere === 'aile') {
+    const X = Math.max(b[3], -b[0]);
+    return { boite: [0, r3(s0), r3(X), r3(s1)], uv: (p, t, f) => [Math.abs(p[0]) / X, moitie(f[1] >= 0, (-p[2] - s0) / (s1 - s0))] };
+  }
+  return { boite: [r3(s0), r3(b[1]), r3(s1), r3(b[4])], uv: (p, t) => [(-p[2] - s0) / (s1 - s0), moitie(t[0][0] + t[1][0] + t[2][0] >= 0, (b[4] - p[1]) / (b[4] - b[1]))] };
+}
+
+function ecris(nom, a) {
+  const matieres = [], materials = [];
+  const matIdx = (n) => {
+    let i = matieres.indexOf(n);
+    if (i < 0) {
+      const q = MATIERES[n];
+      i = matieres.push(n) - 1;
+      materials.push({
+        name: n, pbrMetallicRoughness: { baseColorFactor: [...q.c, q.a ?? 1], metallicFactor: q.m, roughnessFactor: q.r },
+        ...(q.a ? { alphaMode: 'BLEND', doubleSided: true } : {}), ...(/^(metal|pale|aube|blanc)$/.test(n) ? { doubleSided: true } : {}),
+      });
+    }
+    return i;
+  };
+  const morceaux = [], vues = [], acces = [];
+  let taille = 0, triangles = 0;
+  const ajoute = (tab, cible, pas) => {
+    const b = Buffer.from(tab.buffer, tab.byteOffset, tab.byteLength);
+    vues.push({ buffer: 0, byteOffset: taille, byteLength: b.length, target: cible, ...(pas ? { byteStride: pas } : {}) });
+    morceaux.push(b); taille += b.length;
+    const reste = (4 - (taille % 4)) % 4;
+    if (reste) { morceaux.push(Buffer.alloc(reste)); taille += reste; }
+    return vues.length - 1;
+  };
+  const meshes = [];
+  const c0 = a.centre; // point de rotation : proche du centre de gravité
+  const boites = {};
+  const mesh = (maille, dec, peinte = false, echelle = 0) => {
+    const primitives = [];
+    for (const [matiere, tris] of maille.tris) {
+      const pe = peinte ? peinture(matiere, tris) : null;
+      if (pe?.boite) boites[matiere] = pe.boite;
+      const orig = new Map(); // point déplacé -> point d'origine, pour les coordonnées de peinture
+      const p = primitive(tris.map((t) => { const u = t.map((q) => { const v = [q[0] - dec[0], q[1] - dec[1], q[2] - dec[2]]; orig.set(v, q); return v; }); u.src = t; return u; }), 38, pe && ((q, t, face) => pe.uv(orig.get(q), t.src, face)));
+      const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < p.pos.length; i += 3) for (let d = 0; d < 3; d++) { min[d] = Math.min(min[d], p.pos[i + d]); max[d] = Math.max(max[d], p.pos[i + d]); }
+      const n = p.pos.length / 3;
+      // Fichiers deux fois plus légers : nombres entiers courts au lieu de nombres à virgule (extension KHR_mesh_quantization)
+      let pos = p.pos, type = 5126, large;
+      if (echelle) {
+        const K = 32767 / echelle;
+        pos = new Int16Array(n * 4); type = 5122; large = 8;
+        for (let i = 0; i < n; i++) for (let d = 0; d < 3; d++) pos[i * 4 + d] = Math.round(p.pos[i * 3 + d] * K);
+        for (let d = 0; d < 3; d++) { min[d] = Math.round(min[d] * K); max[d] = Math.round(max[d] * K); }
+      }
+      const iP = acces.push({ bufferView: ajoute(pos, 34962, large), componentType: type, ...(large ? { normalized: true } : {}), count: n, type: 'VEC3', min, max }) - 1;
+      const nor = new Int8Array(n * 4);
+      for (let i = 0; i < n; i++) for (let d = 0; d < 3; d++) nor[i * 4 + d] = Math.round(p.nor[i * 3 + d] * 127);
+      const iN = acces.push({ bufferView: ajoute(nor, 34962, 4), componentType: 5120, normalized: true, count: n, type: 'VEC3' }) - 1;
+      const iT = p.tex ? acces.push({ bufferView: ajoute(Uint16Array.from(p.tex, (v) => Math.round(borne(v, 0, 1) * 65535)), 34962), componentType: 5123, normalized: true, count: n, type: 'VEC2' }) - 1 : 0;
+      const iI = acces.push({ bufferView: ajoute(p.idx, 34963), componentType: p.idx instanceof Uint32Array ? 5125 : 5123, count: p.idx.length, type: 'SCALAR' }) - 1;
+      triangles += p.idx.length / 3;
+      primitives.push({ attributes: { POSITION: iP, NORMAL: iN, ...(p.tex ? { TEXCOORD_0: iT } : {}) }, indices: iI, material: matIdx(matiere) });
+    }
+    return meshes.push({ primitives }) - 1;
+  };
+  const centre = [0, c0.y || 0, -c0.s];
+  for (const matiere of a.maille.tris.keys()) if (!MATIERES[matiere]) throw new Error(`${nom} : matière inconnue ${matiere}`);
+  let demi = 0; // plus grande distance au centre : sert d'unité aux nombres entiers
+  for (const l of a.maille.tris.values()) for (const t of l) for (const p of t) for (let d = 0; d < 3; d++) demi = Math.max(demi, Math.abs(p[d] - centre[d]));
+  demi = Math.ceil(demi * 10) / 10;
+  const nodes = [{ name: 'avion', children: [1] }, { name: 'corps', scale: [demi, demi, demi], mesh: mesh(a.maille, centre, true, demi) }];
+  a.pieces.forEach((p, i) => {
+    nodes.push({ name: `${p.nom}_${i + 1}`, translation: p.pos.map((v, d) => +(v - centre[d]).toFixed(4)),
+      ...(p.maille ? { mesh: mesh(p.maille, p.absolu ? p.pos : [0, 0, 0]) } : {}),
+      ...(p.sens || p.axe ? { extras: { ...(p.sens ? { sens: p.sens } : {}), ...(p.axe ? { axe: p.axe } : {}) } } : {}) });
+    nodes[0].children.push(nodes.length - 1);
+  });
+  // Mesures utiles à la page : taille réelle du modèle et hauteur du sol sous le centre
+  nodes[0].extras = { longueur: a.ref.long, envergure: a.ref.env, sol: +(a.sol - (c0.y || 0)).toFixed(3), plan: { ...a.plan, boites } };
+  const json = {
+    asset: { version: '2.0', generator: 'Radar Avions, outils/modeles3d.mjs', copyright: 'Domaine public (CC0)' },
+    extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'],
+    scene: 0, scenes: [{ nodes: [0] }], nodes, meshes, materials, accessors: acces, bufferViews: vues, buffers: [{ byteLength: taille }],
+  };
+  let j = Buffer.from(JSON.stringify(json));
+  j = Buffer.concat([j, Buffer.alloc((4 - (j.length % 4)) % 4, 0x20)]);
+  const bin = Buffer.concat(morceaux);
+  const tete = Buffer.alloc(12), hj = Buffer.alloc(8), hb = Buffer.alloc(8);
+  tete.writeUInt32LE(0x46546c67, 0); tete.writeUInt32LE(2, 4); tete.writeUInt32LE(12 + 8 + j.length + 8 + bin.length, 8);
+  hj.writeUInt32LE(j.length, 0); hj.writeUInt32LE(0x4e4f534a, 4);
+  hb.writeUInt32LE(bin.length, 0); hb.writeUInt32LE(0x004e4942, 4);
+  const fichier = Buffer.concat([tete, hj, j, hb, bin]);
+  fs.writeFileSync(path.join(SORTIE, `${nom}.glb`), fichier);
+  console.log(`${nom.padEnd(12)} ${String(triangles).padStart(6)} triangles ${(fichier.length / 1024).toFixed(0).padStart(5)} Ko`);
+}
+
+// ---------------------------------------------------------------------
+// Les avions (mesures réelles arrondies du modèle de référence)
+// ---------------------------------------------------------------------
+// Aile droite en flèche : r = côté du fuselage, s = bord d'attaque à cet endroit, fleche en degrés
+// cordes = [[distance à l'axe, corde, épaisseur, vrillage], …]
+const voilure = (s, fleche, cordes) => cordes.map(([x, c, e = 0.1, v = 0]) => ({ x, s: s + (x - cordes[0][0]) * Math.tan(fleche * RAD), c, e, v }));
+// Dérive : y = hauteurs, même principe
+const deriveDe = (s, fleche, cordes) => cordes.map(([y, c, e = 0.1]) => ({ y, s: s + (y - cordes[0][0]) * Math.tan(fleche * RAD), c, e }));
+const stab = (y, s, fleche, cordes, diedre = 6) => ({ y, diedre, sections: voilure(s, fleche, cordes) });
+
+// ---------------------------------------------------------------------
+// Avions de ligne : mesures relevées sur des plans trois vues, en mètres.
+// Hauteurs comptées depuis l'axe du fuselage, distances s depuis la pointe du nez.
+// ---------------------------------------------------------------------
+// Version allongée ou raccourcie : « av » mètres ajoutés devant l'aile (après sa), « ar » derrière (après sb)
+function allonge(o, { sa, av, sb, ar, ...plus }) {
+  const S = (s) => s + (s > sa ? av : 0) + (s > sb ? ar : 0);
+  const { extra, ...reste } = o;
+  const r = { ...structuredClone(reste), ...(extra ? { extra } : {}) };
+  const plan = (p) => p.forEach((q) => { q[1] = S(q[1]); q[2] = S(q[2]); });
+  r.fuselage.coupes.forEach((c) => { c[0] = S(c[0]); });
+  if (r.fuselage.bosse) for (const k of ['haut', 'r']) r.fuselage.bosse[k].forEach((c) => { c[0] = S(c[0]); });
+  for (const h of r.hublots || []) { h.de = S(h.de); h.a = S(h.a); }
+  for (const p of r.portes || []) { p[0] = S(p[0]); p[1] = S(p[1]); }
+  for (const p of r.antennes || []) p[0] = S(p[0]);
+  plan(r.aile.plan); plan(r.derive.plan); plan(r.derive.arete || []); plan(r.empennage.plan);
+  for (const b of r.aile.bout || []) b.s = S(b.s);
+  if (r.aile.carenage) { r.aile.carenage.de = S(r.aile.carenage.de); r.aile.carenage.a = S(r.aile.carenage.a); }
+  for (const e of [...(r.reacteurs || []), ...(r.arriere || [])]) e.s = S(e.s);
+  for (const j of r.train.jambes) j.s = S(j.s);
+  r.centre.s = S(r.centre.s);
+  r.ref.long += av + ar;
+  return Object.assign(r, plus);
+}
+// Change seulement quelques mesures de l'aile
+const avecAile = (o, a) => ({ ...o, aile: { ...o.aile, ...a } });
+
+// --- Famille Airbus A320 ---
+const A320 = {
+  ref: { long: 37.57, env: 34.1 }, centre: { s: 16.6, y: -0.3 },
+  fuselage: { coupes: [[0, -0.63, -0.86, 0.14], [0.25, -0.2, -1.25, 0.46], [0.5, 0, -1.42, 0.66], [0.75, 0.16, -1.55, 0.82], [1, 0.26, -1.65, 0.96], [1.3, 0.42, -1.73, 1.12], [1.5, 0.59, -1.78, 1.22], [2, 1.09, -1.85, 1.43], [2.5, 1.42, -1.91, 1.62], [3, 1.65, -1.95, 1.76], [3.5, 1.79, -1.97, 1.87], [4, 1.88, -1.98, 1.95], [5, 1.98, -1.98, 1.975], [26.3, 1.98, -1.98, 1.975], [27.8, 1.98, -1.85, 1.93], [29.3, 1.98, -1.62, 1.78], [30.8, 1.97, -1.25, 1.5], [32.3, 1.93, -0.79, 1.19], [33.8, 1.86, -0.3, 0.93], [35.3, 1.75, 0.16, 0.68], [36.8, 1.55, 0.66, 0.42], [37.5, 1.42, 0.9, 0.26]] },
+  vitres: [[[1.46, null], [1.88, 0.23], [2.26, 0.82], [1.98, null]], [[1.95, 0.22], [2.8, 0.22], [2.82, 0.82], [2.33, 0.82]], [[2.94, 0.22], [3.48, 0.24], [3.33, 0.82], [2.94, 0.82]]],
+  hublots: [{ de: 6.05, a: 27.6, y: 0.41 }],
+  portes: [[4.65, 5.5, -0.62, 1.25], [29.2, 30.02, -0.6, 1.25], [14.08, 14.6, -0.03, 0.99, 1], [14.93, 15.45, -0.03, 0.99, 1]],
+  aile: { y: -1.3, diedre: 4.6, flexion: 0.4, emp: 0.5,
+    plan: [[1.95, 12.55, 18.9, 0.15, 2.5], [3.2, 13.36, 18.9, 0.14, 1.8], [6.4, 15.02, 18.92, 0.118, 0.6], [11.4, 17.6, 20.28, 0.108, 0], [16.9, 20.46, 21.95, 0.105, -1]],
+    plaque: [0.85, 0.55, 1.5], rails: [[4.2], [8.6], [12.4]],
+    carenage: { de: 10.4, a: 21.4, l: 2.06, h: 0.95, y: -1.32 } },
+  reacteurs: [{ x: 5.75, s: 11.3, y: -2.02, d: 2.35, l: 4.7, pales: 30 }],
+  derive: { plan: [[1.5, 29.3, 35.15], [2.4, 30.1, 35.4], [7.7, 34.64, 36.75, 0.09], [7.95, 35.05, 36.72, 0.05]], arete: [[1.8, 28.2, 33], [2.35, 29.75, 33]] },
+  empennage: { y: 0.75, diedre: 6, plan: [[0.5, 31.65, 35.4], [5.9, 35.25, 36.65], [6.22, 35.6, 36.7, 0.06]] },
+  antennes: [[5.4, 1], [21.6, 1], [8.5, -1, 0.26]],
+  train: { sol: -3.86, jambes: [{ x: 0, s: 5.07, haut: -1.6, roue: 0.38, ecart: 0.5 }, { x: 3.8, s: 17.7, haut: -1.2, roue: 0.58, ecart: 0.92 }] },
+};
+const SHARKLET = { plaque: undefined, ailette: { haut: 2.4, angle: 79, rayon: 0.75, bout: 0.42, fleche: 0.62 } };
+const neo = (o) => ({ ...avecAile(o, SHARKLET), ref: { ...o.ref, env: 35.8 }, reacteurs: [{ ...o.reacteurs[0], s: o.reacteurs[0].s - 0.35, d: 2.62, l: 4.95, y: -2.02, capot: 0.7, pales: 18 }] });
+const A319 = allonge(A320, { sa: 9, av: -1.6, sb: 22, ar: -2.13 });
+A319.portes = [A319.portes[0], A319.portes[1], [12.9, 13.42, -0.03, 0.99, 1]];
+const A321 = allonge(A320, { sa: 9, av: 4.27, sb: 22, ar: 2.67 });
+A321.portes = [A321.portes[0], A321.portes[1], [13.4, 14.15, -0.6, 1.05], [26.5, 27.25, -0.6, 1.05]];
+
+// --- Famille Boeing 737 ---
+const B738 = {
+  ref: { long: 39.5, env: 35.8 }, centre: { s: 18.2, y: -0.2 },
+  fuselage: { coupes: [[0, -0.6, -0.78, 0.09], [0.25, -0.3, -1.02, 0.35], [0.5, -0.1, -1.19, 0.5], [0.75, 0.04, -1.3, 0.62], [1, 0.16, -1.43, 0.71], [1.35, 0.32, -1.55, 0.83], [1.5, 0.42, -1.6, 0.88], [2, 0.84, -1.73, 1.05], [2.5, 1.11, -1.83, 1.18], [3, 1.31, -1.9, 1.3], [3.5, 1.45, -1.95, 1.41], [4, 1.58, -1.98, 1.5], [5, 1.78, -2.0, 1.65], [6, 1.91, -2.0, 1.76], [7, 1.97, -2.0, 1.83], [8.5, 2.0, -2.0, 1.88], [25.5, 2.0, -2.0, 1.88], [27.6, 2.0, -1.89, 1.88], [30, 2.0, -1.61, 1.76], [31.6, 1.98, -1.34, 1.52], [33.2, 1.94, -1.0, 1.24], [34.8, 1.86, -0.57, 0.9], [36.3, 1.72, -0.06, 0.57], [37.4, 1.52, 0.28, 0.34], [38.1, 1.3, 0.52, 0.18]] },
+  vitres: [[[1.42, null], [1.72, 0.32], [2.08, 0.77], [1.9, null]], [[1.79, 0.29], [2.3, 0.17], [2.48, 0.77], [2.16, 0.77]], [[2.37, 0.17], [2.94, 0.38], [2.9, 0.74], [2.56, 0.77]]],
+  hublots: [{ de: 6.05, a: 30.8, y: 0.5, pas: 0.508 }],
+  portes: [[4.32, 5.15, -0.5, 1.36], [31.75, 32.5, -0.42, 1.36], [16.95, 17.46, 0.02, 1.0, 1], [17.95, 18.46, 0.02, 1.0, 1]],
+  aile: { y: -1.2, diedre: 5.4, flexion: 0.45, emp: 0.45,
+    plan: [[1.85, 13.9, 21.06, 0.15, 2.2], [2.9, 15.0, 21.06, 0.14, 1.5], [5.6, 16.9, 21.1, 0.12, 0.5], [10.07, 19.17, 22.2, 0.11, 0], [16.7, 22.3, 23.72, 0.105, -1]],
+    ailette: { haut: 2.45, angle: 80, rayon: 0.95, bout: 0.36, fleche: 0.62 }, rails: [[3.9], [8.0], [11.6]],
+    carenage: { de: 11.6, a: 24.6, l: 1.96, h: 0.9, y: -1.38 } },
+  reacteurs: [{ x: 4.83, s: 13.1, y: -1.62, d: 2.22, l: 4.9, plat: 0.12, pales: 24, capot: 0.68 }],
+  derive: { plan: [[1.4, 31.1, 37.7], [3.0, 32.6, 38.1], [8.25, 37.52, 39.35, 0.09], [8.45, 37.95, 39.3, 0.05]], arete: [[1.85, 27.8, 34], [2.2, 29.2, 34], [3.2, 32.65, 34]] },
+  empennage: { y: 1.0, diedre: 7, plan: [[0.5, 34.65, 38.15], [6.7, 38.1, 39.42], [7.17, 38.55, 39.47, 0.06]] },
+  antennes: [[9.6, 1], [21.5, 1], [12.4, -1, 0.26]],
+  train: { sol: -3.2, jambes: [{ x: 0, s: 4.0, haut: -1.6, roue: 0.34, ecart: 0.42 }, { x: 2.86, s: 19.6, haut: -1.1, roue: 0.56, ecart: 0.86 }] },
+};
+const max = (o) => ({ ...avecAile(o, { ailette: { ...B738.aile.ailette, haut: 2.3, angle: 72, bas: 1.15 } }), reacteurs: [{ ...o.reacteurs[0], s: o.reacteurs[0].s - 0.7, y: -1.5, d: 2.42, l: 5.1, plat: 0.06, pales: 18, chevrons: 1, capot: 0.7 }] });
+const B737 = allonge(B738, { sa: 10, av: -2.95, sb: 25, ar: -2.92 });
+B737.portes = [B737.portes[0], B737.portes[1], [14.5, 15.0, 0.02, 1.0, 1]];
+const B739 = allonge(B738, { sa: 10, av: 1.57, sb: 25, ar: 1.07 });
+const B733 = avecAile(allonge(B738, { sa: 10, av: -3.1, sb: 25, ar: -2.95, ref: { long: 33.4, env: 28.9 } }), { ailette: undefined, rails: [[3.9], [7.4], [10.2]] });
+B733.aile.plan = [[1.85, 10.8, 17.7, 0.15, 2.2], [2.9, 11.9, 17.7, 0.14, 1.5], [5.0, 13.4, 17.75, 0.12, 0.5], [9.2, 15.75, 18.75, 0.11, 0], [14.2, 18.5, 20.1, 0.105, -1], [14.45, 18.85, 20.1, 0.06, -1]];
+B733.reacteurs = [{ ...B738.reacteurs[0], s: 10.0, d: 2.05, y: -1.5, plat: 0.18, l: 4.6 }];
+
+// --- Boeing 757 et 767 ---
+const B752 = {
+  ref: { long: 47.32, env: 38.05 }, centre: { s: 21.6, y: -0.2 },
+  fuselage: { coupes: [[0, -0.88, -1.16, 0.14], [0.25, -0.54, -1.44, 0.35], [0.5, -0.31, -1.61, 0.52], [0.75, -0.14, -1.67, 0.66], [1, 0.03, -1.78, 0.78], [1.5, 0.48, -1.84, 1.0], [2, 0.93, -1.9, 1.2], [2.5, 1.22, -1.95, 1.38], [3, 1.44, -2.0, 1.52], [4, 1.73, -2.01, 1.73], [5, 1.9, -2.01, 1.84], [6.5, 2.01, -2.01, 1.88], [35.9, 2.01, -2.01, 1.88], [37.9, 2.01, -1.78, 1.8], [39.8, 2.0, -1.44, 1.53], [41.6, 1.95, -0.99, 1.2], [43.5, 1.84, -0.59, 0.87], [45.4, 1.65, -0.08, 0.5], [46.4, 1.45, 0.25, 0.32], [47.0, 1.22, 0.6, 0.16]] },
+  vitres: [[[1.32, null], [1.75, -0.05], [2.22, 0.5], [1.75, null]], [[1.82, -0.05], [2.55, -0.08], [2.7, 0.5], [2.3, 0.5]], [[2.62, -0.07], [3.06, 0.05], [3.03, 0.42], [2.77, 0.5]]],
+  hublots: [{ de: 6.85, a: 37.3, y: 0.42, sauf: [[15.6, 16.2], [17.6, 19.0]] }],
+  portes: [[4.82, 5.6, -0.55, 1.32], [13.9, 14.65, -0.55, 1.32], [38.3, 39.05, -0.5, 1.32], [29.8, 30.45, -0.45, 1.15]],
+  aile: { y: -1.15, diedre: 4.6, flexion: 0.5, emp: 0.45,
+    plan: [[1.85, 18.3, 26.9, 0.14, 2.2], [6.2, 20.8, 26.95, 0.12, 0.7], [11, 23.4, 27.7, 0.108, 0], [18.3, 27.28, 29.48, 0.1, -1.2]],
+    ailette: { haut: 2.4, angle: 80, rayon: 0.95, bout: 0.34, fleche: 0.65 }, rails: [[4.3], [9.4], [13.4]],
+    carenage: { de: 15.6, a: 30.6, l: 1.98, h: 1.0, y: -1.4 } },
+  reacteurs: [{ x: 6.5, s: 17.1, y: -2.3, d: 2.55, l: 6.0, type: 'mixte', pales: 24 }],
+  derive: { plan: [[1.5, 37.35, 44.45], [3.0, 38.83, 45.0], [9.0, 44.66, 47.21, 0.09], [9.31, 45.2, 47.2, 0.05]], arete: [[1.9, 35.5, 41], [2.3, 37.6, 41], [3, 38.8, 41]] },
+  empennage: { y: 0.8, diedre: 7, plan: [[0.6, 40.15, 45.1], [7.2, 44.65, 46.75], [7.6, 45.1, 46.85, 0.06]] },
+  antennes: [[12, 1], [26, 1], [13, -1, 0.26]],
+  train: { sol: -4.33, jambes: [{ x: 0, s: 5.9, haut: -1.7, roue: 0.4, ecart: 0.5 }, { x: 3.66, s: 24.2, haut: -1.2, roue: 0.51, ecart: 0.95, essieux: 2 }] },
+};
+const B763 = {
+  ref: { long: 54.94, env: 47.6 }, centre: { s: 25.2, y: -0.3 },
+  fuselage: { coupes: [[0, -0.35, -0.66, 0.16], [0.25, -0.03, -0.95, 0.44], [0.5, 0.14, -1.08, 0.62], [0.75, 0.29, -1.18, 0.78], [1, 0.42, -1.27, 0.92], [1.5, 0.72, -1.52, 1.18], [2, 1.25, -1.74, 1.42], [2.5, 1.69, -1.91, 1.6], [3.1, 2.05, -2.07, 1.8], [4, 2.33, -2.3, 2.05], [5, 2.5, -2.48, 2.24], [6, 2.6, -2.59, 2.38], [7.5, 2.68, -2.66, 2.48], [9, 2.71, -2.71, 2.515], [37.5, 2.71, -2.71, 2.515], [40, 2.71, -2.58, 2.47], [42.15, 2.71, -2.22, 2.3], [44.35, 2.7, -1.79, 2.04], [46.55, 2.66, -1.3, 1.7], [48.75, 2.58, -0.8, 1.32], [50.94, 2.44, -0.37, 0.92], [53.14, 2.1, 0.15, 0.48], [54.1, 1.85, 0.5, 0.22]] },
+  vitres: [[[1.22, null], [1.65, 0.57], [2.12, 1.13], [1.8, null]], [[1.73, 0.56], [2.36, 0.5], [2.62, 1.15], [2.2, 1.13]], [[2.44, 0.5], [3.12, 0.62], [3.1, 1.08], [2.7, 1.15]]],
+  hublots: [{ de: 7.8, a: 42.4, y: 0.57 }],
+  portes: [[5.3, 6.35, -0.42, 1.46], [43.2, 44.25, -0.4, 1.46], [23.6, 24.1, 0.05, 1.05, 1], [24.8, 25.3, 0.05, 1.05, 1]],
+  aile: { y: -1.55, diedre: 5.6, flexion: 0.6, emp: 0.5,
+    plan: [[2.5, 19.9, 31.1, 0.15, 2.5], [6.86, 22.84, 31.22, 0.125, 1], [10.86, 25.2, 31.8, 0.112, 0.5], [18.86, 30.34, 34.61, 0.1, 0], [23.2, 33.3, 36.15, 0.098, -1.2], [23.8, 34.0, 36.3, 0.06, -1.2]],
+    rails: [[5.4], [11.4], [15.0], [18.6]], carenage: { de: 16.6, a: 35.6, l: 2.62, h: 1.25, y: -1.9 } },
+  reacteurs: [{ x: 7.92, s: 19.3, y: -2.5, d: 2.75, l: 6.0, pales: 26, capot: 0.66 }],
+  derive: { plan: [[2.0, 44.3, 51.4], [3.9, 46.15, 52.05], [10.8, 52.9, 54.75, 0.09], [11.2, 53.5, 54.8, 0.05]], arete: [[2.5, 41.5, 48], [3.0, 44.8, 48], [3.6, 45.9, 48]] },
+  empennage: { y: 1.05, diedre: 7, plan: [[1, 46.0, 51.4], [8.8, 51.6, 53.5], [9.3, 52.1, 53.6, 0.06]] },
+  antennes: [[11, 1], [28, 1], [12, -1, 0.28]],
+  train: { sol: -4.62, jambes: [{ x: 0, s: 6.1, haut: -2.1, roue: 0.47, ecart: 0.6 }, { x: 4.65, s: 28.9, haut: -1.5, roue: 0.58, ecart: 1.14, essieux: 2 }] },
+};
+
+// --- Airbus A330 et A340 ---
+const A333 = {
+  ref: { long: 63.66, env: 60.3 }, centre: { s: 29.5, y: -0.4 },
+  fuselage: { coupes: [[0, -0.18, -0.46, 0.16], [0.25, 0.1, -0.85, 0.42], [0.5, 0.32, -1.07, 0.61], [0.75, 0.43, -1.24, 0.78], [1, 0.54, -1.41, 0.94], [1.5, 0.93, -1.7, 1.18], [2, 1.36, -1.87, 1.4], [2.5, 1.64, -2.04, 1.58], [3, 1.85, -2.22, 1.76], [4, 2.23, -2.45, 2.06], [5, 2.45, -2.6, 2.31], [6, 2.66, -2.72, 2.52], [7, 2.75, -2.79, 2.66], [8, 2.8, -2.82, 2.76], [10, 2.82, -2.82, 2.82], [43.5, 2.82, -2.82, 2.82], [45.8, 2.82, -2.75, 2.72], [48.4, 2.82, -2.5, 2.46], [50.9, 2.82, -1.98, 2.1], [53.5, 2.81, -1.27, 1.69], [56, 2.8, -0.37, 1.28], [58.6, 2.75, 0.55, 0.88], [61.1, 2.64, 1.31, 0.53], [63, 2.48, 1.82, 0.28], [63.6, 2.36, 2.0, 0.16]] },
+  vitres: [[[1.42, null], [1.9, 0.56], [2.2, 1.15], [1.86, null]], [[1.98, 0.56], [2.82, 0.56], [2.82, 1.15], [2.28, 1.15]], [[2.95, 0.56], [3.52, 0.58], [3.33, 1.15], [2.95, 1.15]]],
+  hublots: [{ de: 7.1, a: 49.8, y: 0.7 }],
+  portes: [[5.25, 6.4, -0.4, 1.78], [17.4, 18.55, -0.4, 1.78], [50.5, 51.6, -0.35, 1.78], [36.0, 36.8, -0.2, 1.55]],
+  aile: { y: -1.75, diedre: 4.8, flexion: 1.1, emp: 0.55,
+    plan: [[2.75, 22.9, 35.0, 0.15, 2.5], [5.5, 25.4, 35.0, 0.135, 1.2], [9.6, 27.93, 35.05, 0.118, 0.6], [18.56, 33.45, 37.96, 0.105, 0], [28.6, 39.65, 42.15, 0.1, -1.3]],
+    ailette: { haut: 1.7, angle: 62, rayon: 0.6, bout: 0.4, fleche: 0.85 }, rails: [[6.0], [12.2], [16.2], [20.4], [24.4]],
+    carenage: { de: 19.4, a: 39.6, l: 2.96, h: 1.45, y: -1.95 } },
+  reacteurs: [{ x: 9.37, s: 20.4, y: -2.95, d: 3.05, l: 7.2, type: 'mixte', pales: 26 }],
+  derive: { plan: [[1.9, 50.65, 59.95], [3.6, 52.43, 60.55], [11.1, 60.3, 63.25, 0.09], [11.37, 60.8, 63.2, 0.05]], arete: [[2.5, 47.5, 54], [2.95, 50.6, 54], [3.5, 52.35, 54]] },
+  empennage: { y: 1.0, diedre: 6, plan: [[0.9, 56.1, 61.1], [9.2, 61.1, 63.45], [9.72, 61.7, 63.5, 0.06]] },
+  antennes: [[9.5, 1, 0.4], [27, 1, 0.4], [12, -1, 0.3]],
+  train: { sol: -5.36, jambes: [{ x: 0, s: 6.7, haut: -2.2, roue: 0.52, ecart: 0.7 }, { x: 5.34, s: 32.1, haut: -1.6, roue: 0.7, ecart: 1.4, essieux: 2 }] },
+};
+const A332 = allonge(A333, { sa: 12, av: -2.67, sb: 40.5, ar: -2.17 });
+const A339 = { ...avecAile(A333, { ailette: undefined, flexion: 1.6, matBout: 'ailette', bout: [{ x: 30.2, dy: 0.5, s: 40.9, c: 2.0, d: 26 }, { x: 31.2, dy: 1.15, s: 42.0, c: 1.55, d: 44 }, { x: 31.75, dy: 1.95, s: 43.0, c: 1.05, d: 60, e: 0.08 }, { x: 32, dy: 2.75, s: 43.9, c: 0.55, d: 72, e: 0.07 }] }),
+  ref: { long: 63.66, env: 64 }, reacteurs: [{ x: 9.37, s: 19.9, y: -3.0, d: 3.5, l: 7.2, capot: 0.66, pales: 20 }],
+  masque: [[[1.3, null], [1.9, 0.46], [2.24, 1.26], [1.98, null]], [[1.9, 0.46], [2.9, 0.46], [2.9, 1.26], [2.24, 1.26]], [[2.9, 0.46], [3.66, 0.5], [3.4, 1.26], [2.9, 1.26]]] };
+const A343 = { ...A333, ref: { long: 63.66, env: 60.3 }, reacteurs: [{ x: 9.37, s: 22.6, y: -2.65, d: 2.4, l: 5.2, type: 'mixte', pales: 30 }, { x: 19.2, s: 29.9, y: -1.55, d: 2.4, l: 5.2, type: 'mixte', pales: 30 }],
+  train: { ...A333.train, jambes: [...A333.train.jambes, { x: 0, s: 32.6, haut: -2.4, roue: 0.6, ecart: 1.0 }] } };
+const A346 = allonge({ ...A343, reacteurs: [{ x: 9.37, s: 21.2, y: -2.8, d: 2.95, l: 6.4, type: 'mixte', pales: 26 }, { x: 19.2, s: 28.8, y: -1.7, d: 2.95, l: 6.4, type: 'mixte', pales: 26 }] }, { sa: 12, av: 6.4, sb: 40.5, ar: 5.3 });
+
+// --- Airbus A350 : « lunettes noires » et bouts d'ailes recourbés ---
+const A359 = {
+  ref: { long: 66.8, env: 64.75 }, centre: { s: 31, y: -0.4 },
+  fuselage: { coupes: [[0, -0.75, -1.05, 0.16], [0.25, -0.3, -1.45, 0.5], [0.5, -0.06, -1.65, 0.72], [0.75, 0.14, -1.8, 0.9], [1, 0.32, -1.95, 1.06], [1.5, 0.67, -2.16, 1.34], [2, 1.02, -2.32, 1.57], [2.5, 1.35, -2.46, 1.78], [3, 1.63, -2.57, 1.96], [4, 2.06, -2.74, 2.26], [5, 2.38, -2.86, 2.5], [6, 2.62, -2.94, 2.68], [7, 2.79, -2.99, 2.81], [8, 2.91, -3.02, 2.9], [10, 3.04, -3.045, 2.98], [44.5, 3.045, -3.045, 2.98], [47, 3.045, -3.0, 2.95], [49.5, 3.045, -2.78, 2.78], [52, 3.04, -2.38, 2.45], [54.5, 3.03, -1.8, 2.04], [57, 3.0, -1.1, 1.6], [59.5, 2.95, -0.32, 1.16], [62, 2.84, 0.42, 0.75], [64.5, 2.6, 1.1, 0.4], [66.3, 2.3, 1.62, 0.18]] },
+  masque: [[[1.35, null], [2.2, 0.1], [2.82, 1.02], [2.22, null]], [[2.2, 0.1], [3.3, 0.12], [3.45, 1.06], [2.82, 1.02]], [[3.3, 0.12], [4.02, 0.42], [3.9, 0.9], [3.45, 1.06]]],
+  vitres: [[[1.5, null], [2.22, 0.2], [2.72, 0.9], [2.1, null]], [[2.3, 0.2], [3.0, 0.2], [3.1, 0.94], [2.8, 0.92]], [[3.08, 0.21], [3.68, 0.34], [3.6, 0.84], [3.18, 0.94]]],
+  hublots: [{ de: 8.2, a: 51.4, y: 0.62, l: 0.28, h: 0.4, pas: 0.56 }],
+  portes: [[6.2, 7.35, -0.55, 1.65], [18.0, 19.15, -0.55, 1.65], [38.2, 39.35, -0.5, 1.65], [52.3, 53.4, -0.45, 1.65]],
+  aile: { y: -1.85, diedre: 4.4, flexion: 1.5, emp: 0.6,
+    plan: [[2.9, 21.9, 34.6, 0.15, 2.5], [6.5, 24.6, 34.7, 0.13, 1.2], [10.2, 27.0, 34.8, 0.117, 0.5], [19, 33.0, 38.2, 0.103, 0], [28.2, 39.2, 42.0, 0.098, -1]],
+    bout: [{ x: 30, dy: 0.5, s: 40.6, c: 2.3, d: 22 }, { x: 31.3, dy: 1.2, s: 41.9, c: 1.8, d: 38 }, { x: 32.0, dy: 2.05, s: 43.0, c: 1.25, d: 55, e: 0.08 }, { x: 32.37, dy: 3.05, s: 44.1, c: 0.65, d: 70, e: 0.07 }],
+    rails: [[6.8], [12.6], [17.0], [21.4]], carenage: { de: 18.4, a: 41, l: 3.12, h: 1.6, y: -2.0 } },
+  reacteurs: [{ x: 10.5, s: 20.9, y: -2.72, d: 3.5, l: 7.1, capot: 0.66, pales: 22 }],
+  derive: { plan: [[2.0, 51.9, 61.7], [4.0, 53.9, 62.5], [11.4, 60.9, 65.3, 0.09], [11.75, 61.6, 65.3, 0.05]], arete: [[2.7, 48.5, 55], [3.15, 51.8, 55], [3.9, 53.8, 55]] },
+  empennage: { y: 1.05, diedre: 6, plan: [[1.0, 57.3, 63.6], [8.9, 62.7, 65.6], [9.4, 63.3, 65.7, 0.06]] },
+  antennes: [[11, 1, 0.4], [30, 1, 0.4], [13, -1, 0.3]],
+  train: { sol: -5.3, jambes: [{ x: 0, s: 5.6, haut: -2.3, roue: 0.53, ecart: 0.72 }, { x: 5.3, s: 33.6, haut: -1.7, roue: 0.7, ecart: 1.4, essieux: 2 }] },
+};
+const A35K = allonge(A359, { sa: 13, av: 4.0, sb: 41.5, ar: 3.0 });
+A35K.train.jambes[1].essieux = 3;
+
+// --- Boeing 777 ---
+const B77W = {
+  ref: { long: 73.86, env: 64.8 }, centre: { s: 34.5, y: -0.4 },
+  fuselage: { coupes: [[0, -0.38, -0.86, 0.18], [0.25, -0.06, -1.18, 0.48], [0.5, 0.1, -1.34, 0.72], [0.75, 0.23, -1.43, 0.88], [1, 0.34, -1.58, 1.04], [1.5, 0.6, -1.82, 1.3], [2, 0.91, -1.98, 1.54], [2.5, 1.21, -2.15, 1.73], [3, 1.47, -2.33, 1.94], [4, 1.92, -2.56, 2.27], [5, 2.31, -2.72, 2.54], [6, 2.55, -2.83, 2.72], [7, 2.7, -2.92, 2.87], [8, 2.85, -2.98, 2.96], [10, 3.02, -3.06, 3.06], [12, 3.1, -3.1, 3.1], [53, 3.1, -3.1, 3.1], [55.5, 3.1, -3.05, 2.9], [57.6, 3.1, -2.76, 2.5], [59.1, 3.08, -2.45, 2.2], [60.6, 3.05, -2.06, 1.9], [62, 3.02, -1.75, 1.6], [65, 2.93, -1.05, 1.05], [68, 2.75, -0.35, 0.6], [70.9, 2.4, 0.35, 0.27], [72.6, 2.1, 0.76, 0.12], [73.5, 1.9, 1.0, 0.05]] },
+  vitres: [[[1.34, null], [1.95, 0.3], [2.35, 0.82], [1.98, null]], [[2.03, 0.28], [2.47, 0.21], [2.74, 0.84], [2.44, 0.83]], [[2.55, 0.21], [3.0, 0.38], [2.95, 0.78], [2.83, 0.84]]],
+  hublots: [{ de: 8.2, a: 58.2, y: 0.45, l: 0.26, h: 0.38 }],
+  portes: [[6.0, 7.1, -0.68, 1.28], [16.1, 17.2, -0.68, 1.28], [32.2, 33.3, -0.62, 1.28], [45.7, 46.8, -0.6, 1.28], [59.4, 60.45, -0.6, 1.28]],
+  aile: { y: -1.95, diedre: 5.4, flexion: 1.5, emp: 0.6,
+    plan: [[3.0, 26.3, 40.3, 0.145, 2.5], [6.75, 29.34, 40.35, 0.125, 1], [10.75, 32.04, 40.4, 0.112, 0.5], [18.75, 37.29, 42.97, 0.1, 0], [29.3, 44.3, 46.55, 0.095, -1.3]],
+    bout: [{ x: 31.2, dy: 0.28, s: 46.1, c: 1.35 }, { x: 32.4, dy: 0.46, s: 47.6, c: 0.35, e: 0.06 }], rails: [[6.2], [12.6], [17.4], [22.0]],
+    carenage: { de: 22.2, a: 46.4, l: 3.25, h: 1.6, y: -2.1 } },
+  reacteurs: [{ x: 9.61, s: 25.0, y: -2.62, d: 3.88, l: 7.5, capot: 0.68, pales: 22 }],
+  derive: { plan: [[2.0, 60.05, 69.05], [4.0, 62.03, 69.78], [12.4, 70.3, 72.95, 0.09], [12.78, 70.95, 72.95, 0.05]], arete: [[2.7, 55.5, 64], [3.1, 59.2, 64], [3.8, 61.8, 64]] },
+  empennage: { y: 1.0, diedre: 7, plan: [[1.0, 63.55, 70.3], [10.2, 70.95, 73.6], [10.77, 71.6, 73.8, 0.06]] },
+  antennes: [[11, 1, 0.4], [33, 1, 0.4], [14, -1, 0.3]],
+  train: { sol: -5.52, jambes: [{ x: 0, s: 5.9, haut: -2.4, roue: 0.54, ecart: 0.75 }, { x: 5.5, s: 37.1, haut: -1.8, roue: 0.67, ecart: 1.4, essieux: 3 }] },
+};
+const B77L = allonge(B77W, { sa: 14, av: -5.33, sb: 42, ar: -4.8 });
+B77L.portes = [B77L.portes[0], B77L.portes[4], [14.8, 15.9, -0.68, 1.28], [40.2, 41.3, -0.6, 1.28]];
+const B772 = { ...structuredClone(B77L), ref: { long: 63.73, env: 60.9 } };
+B772.aile.bout = undefined;
+B772.aile.plan = B772.aile.plan.slice(0, 4).concat([[30.0, 39.45, 41.6, 0.095, -1.3], [30.45, 40.1, 41.75, 0.06, -1.3]]);
+B772.reacteurs = [{ ...B772.reacteurs[0], s: 20.4, d: 3.6, l: 7.0, pales: 24 }];
+
+// --- Boeing 787 : bord des réacteurs dentelé, ailes très souples, grands hublots ---
+const B788 = {
+  ref: { long: 56.72, env: 60.1 }, centre: { s: 26, y: -0.3 },
+  fuselage: { coupes: [[0, -1.13, -1.4, 0.15], [0.25, -0.74, -1.71, 0.45], [0.5, -0.47, -1.86, 0.67], [0.75, -0.2, -1.98, 0.84], [1, 0.03, -2.13, 1.02], [1.5, 0.5, -2.3, 1.33], [2, 0.92, -2.42, 1.57], [2.5, 1.3, -2.54, 1.77], [3, 1.65, -2.62, 1.95], [4, 2.1, -2.72, 2.26], [5, 2.44, -2.84, 2.49], [6, 2.66, -2.9, 2.65], [7, 2.81, -2.94, 2.77], [8, 2.92, -2.96, 2.83], [10, 2.98, -2.98, 2.885], [37, 2.98, -2.98, 2.885], [39, 2.98, -2.9, 2.87], [40.8, 2.98, -2.77, 2.83], [43.1, 2.98, -2.54, 2.7], [45.4, 2.97, -2.19, 2.46], [47.6, 2.95, -1.77, 2.08], [49.9, 2.9, -1.22, 1.64], [52.2, 2.78, -0.55, 1.1], [54.4, 2.52, 0.14, 0.58], [55.6, 2.25, 0.72, 0.3], [56.3, 2.0, 1.15, 0.12]] },
+  vitres: [[[1.66, null], [2.36, 0.32], [2.86, 0.97], [2.2, null]], [[2.46, 0.3], [3.12, 0.4], [3.32, 0.72], [2.98, 0.97]]],
+  hublots: [{ de: 7.75, a: 42, y: 0.67, l: 0.29, h: 0.47, pas: 0.61 }],
+  portes: [[5.35, 6.5, -0.52, 1.6], [14.25, 15.4, -0.52, 1.6], [31.5, 32.6, -0.5, 1.6], [42.9, 44.0, -0.45, 1.6]],
+  aile: { y: -1.8, diedre: 4.6, flexion: 2.1, emp: 0.6,
+    plan: [[2.8, 19.5, 31.0, 0.15, 2.5], [6.58, 21.98, 31.05, 0.13, 1.2], [10.4, 24.3, 31.1, 0.115, 0.5], [18.58, 29.7, 34.4, 0.1, 0], [26.58, 35.32, 37.74, 0.095, -1]],
+    bout: [{ x: 28.6, dy: 0.55, s: 36.95, c: 1.55, d: 14 }, { x: 30.05, dy: 0.98, s: 39.1, c: 0.4, e: 0.06, d: 17 }], rails: [[6.4], [12.4], [16.8], [21.0]],
+    carenage: { de: 15.4, a: 36, l: 3.02, h: 1.5, y: -2.0 } },
+  reacteurs: [{ x: 9.74, s: 16.5, y: -2.4, d: 3.3, l: 6.5, capot: 0.72, chevrons: 1, pales: 18 }],
+  derive: { plan: [[1.9, 43.65, 52.1], [3.85, 45.62, 52.85], [11.4, 53.25, 55.72, 0.09], [11.75, 53.95, 55.75, 0.05]], arete: [[2.6, 41, 47], [3.05, 43.9, 47], [3.7, 45.4, 47]] },
+  empennage: { y: 1.05, diedre: 7, plan: [[0.9, 47.4, 53.45], [9.3, 54.9, 56.45], [9.9, 55.6, 56.6, 0.06]] },
+  antennes: [[10, 1, 0.4], [27, 1, 0.4], [12, -1, 0.3]],
+  train: { sol: -4.8, jambes: [{ x: 0, s: 5.2, haut: -2.3, roue: 0.5, ecart: 0.7 }, { x: 4.9, s: 28, haut: -1.7, roue: 0.64, ecart: 1.3, essieux: 2 }] },
+};
+const B789 = allonge(B788, { sa: 13.5, av: 3.05, sb: 33.5, ar: 3.05 });
+const B78X = allonge(B788, { sa: 13.5, av: 6.1, sb: 33.5, ar: 5.5 });
+
+// --- Boeing 747 : le pont supérieur forme une bosse ---
+const B744 = {
+  ref: { long: 70.66, env: 64.4 }, centre: { s: 31.5, y: -0.4 },
+  fuselage: { cotes: 48, coupes: [[0, -0.35, -0.59, 0.15], [0.25, 0.04, -0.98, 0.47], [0.5, 0.27, -1.21, 0.7], [1, 0.62, -1.6, 1.04], [1.5, 0.88, -1.88, 1.32], [2, 1.12, -2.15, 1.56], [3, 1.5, -2.54, 1.98], [4, 1.82, -2.86, 2.3], [5, 2.08, -3.09, 2.55], [6, 2.28, -3.3, 2.75], [8, 2.55, -3.62, 3.03], [10, 2.68, -3.76, 3.2], [12, 2.74, -3.8, 3.25], [45.5, 2.74, -3.8, 3.25], [48, 2.74, -3.58, 3.2], [50.9, 2.74, -3.17, 3.04], [53.7, 2.74, -2.56, 2.76], [56.5, 2.72, -1.92, 2.38], [59.4, 2.68, -1.24, 1.95], [62.2, 2.58, -0.6, 1.5], [65, 2.42, 0.02, 1.02], [67.4, 2.15, 0.56, 0.52], [68.6, 1.85, 0.95, 0.25]],
+    bosse: { haut: [[0.9, 0.2], [1.5, 0.75], [2, 1.05], [3, 1.55], [4, 2.07], [4.5, 2.42], [5, 2.86], [5.5, 3.22], [6, 3.48], [7, 3.72], [8, 3.8], [19, 3.8], [22, 3.62], [26, 3.15], [30, 2.5]], r: [[0.9, 0.5], [2, 1.1], [4, 1.7], [6, 2.05], [8, 2.2], [30, 2.3]] } },
+  vitres: [[[4.78, null], [5.15, 2.1], [5.5, 2.66], [5.22, null]], [[5.23, 2.1], [5.76, 2.1], [5.86, 2.68], [5.6, 2.67]], [[5.85, 2.1], [6.32, 2.14], [6.26, 2.6], [5.96, 2.68]]],
+  hublots: [{ de: 2.5, a: 54.8, y: -0.4 }, { de: 8.4, a: 20.5, y: 2.05 }],
+  portes: [[8.8, 9.85, -1.45, 0.5], [18.5, 19.55, -1.45, 0.5], [30.2, 31.25, -1.4, 0.5], [40.6, 41.65, -1.4, 0.5], [55.3, 56.35, -1.35, 0.5], [12.6, 13.5, 1.1, 2.85]],
+  aile: { y: -2.35, diedre: 6, flexion: 1.5, emp: 0.6,
+    plan: [[3.15, 21.2, 36.0, 0.14, 2.5], [6.85, 24.2, 36.15, 0.12, 1.2], [11, 27.5, 37.5, 0.1, 0.6], [18.85, 34.31, 41.75, 0.09, 0], [31.0, 45.5, 49.1, 0.085, -1.4]],
+    ailette: { haut: 1.85, angle: 62, rayon: 0.45, bout: 0.42, fleche: 1.0 }, rails: [[6.2, 5], [12.6, 4.6], [16.4, 4.2], [24.0, 3.4]],
+    carenage: { de: 19.8, a: 44.6, l: 3.4, h: 1.6, y: -2.7 } },
+  reacteurs: [{ x: 11.7, s: 23.6, y: -3.35, d: 2.75, l: 6.0, capot: 0.62, pales: 26 }, { x: 20.9, s: 31.65, y: -2.35, d: 2.75, l: 6.0, capot: 0.62, pales: 26 }],
+  derive: { plan: [[2.0, 54.2, 66.2], [5, 57.67, 67.37], [12.55, 66.5, 70.3, 0.09], [12.87, 67.2, 70.35, 0.05]], arete: [[2.5, 50.5, 58], [3.0, 54.2, 58], [4.4, 57.0, 58]] },
+  empennage: { y: 1.0, diedre: 7, plan: [[1.3, 57.6, 66.3], [10.5, 66.4, 68.9], [11.08, 67.1, 69.1, 0.06]] },
+  antennes: [[14, 1, 0.4], [34, -1, 0.3]],
+  train: { sol: -5.83, jambes: [{ x: 0, s: 7.9, haut: -2.6, roue: 0.6, ecart: 0.9 }, { x: 5.5, s: 33, haut: -2.2, roue: 0.62, ecart: 1.2, essieux: 2 }, { x: 1.9, s: 36.4, haut: -3, roue: 0.62, ecart: 1.2, essieux: 2 }] },
+};
+const B748 = allonge({ ...B744, reacteurs: B744.reacteurs.map((e) => ({ ...e, s: e.s - 0.2, d: 3.0, l: 6.2, capot: 0.72, chevrons: 1, pales: 18 })) }, { sa: 15, av: 4.1, sb: 44.9, ar: 1.5 });
+B748.ref.env = 68.4;
+B748.aile.ailette = undefined;
+B748.aile.bout = [{ x: 32.8, dy: 0.42, s: 51.5, c: 2.2 }, { x: 34.2, dy: 0.72, s: 53.1, c: 0.7, e: 0.06 }];
+B748.hublots[1].a = 26;
+
+// --- Airbus A380 ---
+const A388 = {
+  ref: { long: 72.72, env: 79.8 }, centre: { s: 33, y: -0.3 },
+  fuselage: { cotes: 48, carre: 2.12, coupes: [[0, -1.49, -1.92, 0.2], [0.25, -1.01, -2.35, 0.72], [0.5, -0.67, -2.55, 1.01], [0.75, -0.38, -2.74, 1.22], [1, -0.16, -2.88, 1.39], [1.5, 0.2, -3.07, 1.67], [2, 0.66, -3.27, 1.92], [2.5, 1.12, -3.36, 2.13], [3, 1.55, -3.46, 2.33], [4, 2.21, -3.6, 2.66], [5, 2.69, -3.75, 2.93], [6, 3.07, -3.89, 3.14], [7, 3.36, -3.99, 3.31], [8, 3.55, -4.03, 3.43], [10, 3.89, -4.08, 3.55], [12, 4.05, -4.1, 3.57], [14, 4.1, -4.1, 3.57], [44, 4.1, -4.1, 3.57], [48, 4.1, -3.89, 3.55], [50.9, 4.1, -3.6, 3.48], [53.8, 4.1, -3.22, 3.26], [56.7, 4.06, -2.69, 2.9], [59.6, 4.0, -2.02, 2.38], [62.5, 3.88, -1.25, 1.8], [65.5, 3.65, -0.48, 1.2], [68.4, 3.2, 0.29, 0.66], [70.6, 2.6, 0.95, 0.26], [71.4, 2.2, 1.25, 0.12]] },
+  vitres: [[[1.56, null], [2.15, 0.05], [2.6, 0.62], [2.08, null]], [[2.23, 0.04], [2.95, 0.02], [2.97, 0.64], [2.68, 0.63]], [[3.08, 0.02], [3.58, 0.05], [3.48, 0.5], [3.08, 0.63]]],
+  hublots: [{ de: 7.6, a: 52.4, y: -0.78, l: 0.26, h: 0.38 }, { de: 12.8, a: 53.5, y: 1.95, l: 0.26, h: 0.36 }],
+  portes: [[5.5, 6.65, -1.85, 0.25], [15.7, 16.85, -1.85, 0.25], [31, 32.1, -1.85, 0.25], [53.0, 54.1, -1.8, 0.25], [20.2, 21.3, 0.95, 2.9], [39.7, 40.75, 0.95, 2.9], [48.6, 49.75, 0.95, 2.9]],
+  aile: { y: -2.45, diedre: 4.8, flexion: 1.9, emp: 0.65,
+    plan: [[3.4, 20.4, 39.6, 0.145, 3], [7.2, 23.48, 39.91, 0.13, 1.8], [13.5, 28.55, 41.5, 0.115, 0.7], [23.2, 35.98, 45.09, 0.1, 0], [38.8, 47.65, 51.4, 0.09, -1.4]],
+    plaque: [1.15, 1.15, 2.6], rails: [[7.6, 6], [12.6, 5.6], [18.4, 5], [23.0, 4.6], [28.0, 4], [33.0, 3.4]], carenage: { de: 16.6, a: 46, l: 3.8, h: 2.0, y: -2.65 } },
+  reacteurs: [{ x: 14.9, s: 24.3, y: -3.35, d: 3.5, l: 7.1, capot: 0.64, pales: 24 }, { x: 25.7, s: 32.8, y: -2.15, d: 3.5, l: 7.1, capot: 0.64, pales: 24 }],
+  derive: { plan: [[2.6, 53.4, 66.4], [6.07, 57.11, 67.68], [16.9, 67.8, 71.42, 0.09], [17.25, 68.6, 71.5, 0.05]], arete: [[3.7, 48.5, 57], [4.4, 53.2, 57], [5.5, 56.5, 57]] },
+  empennage: { y: 1.7, diedre: 6, plan: [[1.5, 58.3, 66.5], [14.6, 68.7, 71.35], [15.2, 69.5, 71.5, 0.06]] },
+  antennes: [[13, 1, 0.45], [32, 1, 0.45]],
+  train: { sol: -6.15, jambes: [{ x: 0, s: 5.4, haut: -3.2, roue: 0.65, ecart: 0.95 }, { x: 6.2, s: 33.5, haut: -2.4, roue: 0.7, ecart: 1.4, essieux: 2 }, { x: 2.7, s: 36.8, haut: -3.4, roue: 0.7, ecart: 1.5, essieux: 3 }] },
+};
+
+// --- McDonnell Douglas MD-11 (troisième réacteur dans la dérive) et MD-80 ---
+const MD11 = {
+  ref: { long: 61.2, env: 51.7 }, centre: { s: 28.8, y: -0.3 },
+  fuselage: { coupes: [[0, -0.43, -0.75, 0.15], [0.25, -0.06, -1.12, 0.44], [0.5, 0.21, -1.35, 0.67], [0.75, 0.35, -1.49, 0.86], [1, 0.53, -1.62, 1.04], [1.5, 0.9, -1.85, 1.28], [2, 1.28, -1.99, 1.51], [2.5, 1.56, -2.12, 1.7], [3, 1.83, -2.25, 1.86], [4, 2.21, -2.43, 2.12], [5, 2.5, -2.6, 2.34], [6, 2.69, -2.74, 2.53], [7, 2.8, -2.82, 2.7], [8, 2.9, -2.9, 2.82], [10, 2.97, -2.97, 2.95], [12, 3.0, -3.0, 3.0], [41, 3.0, -3.0, 3.0], [43.5, 3.0, -2.9, 2.95], [46.5, 3.0, -2.67, 2.66], [49, 2.95, -2.24, 2.2], [51.4, 2.8, -1.63, 1.74], [53.9, 2.5, -0.92, 1.33], [56.3, 2.0, -0.17, 0.8], [57.7, 1.5, 0.25, 0.4], [58.3, 1.1, 0.5, 0.2]] },
+  vitres: [[[1.25, null], [1.78, 0.62], [2.12, 1.2], [1.78, null]], [[1.86, 0.58], [2.27, 0.44], [2.6, 1.22], [2.2, 1.21]], [[2.35, 0.44], [3.17, 0.44], [3.1, 1.22], [2.68, 1.23]]],
+  hublots: [{ de: 6.6, a: 46.2, y: 0.5, l: 0.26, h: 0.38 }],
+  portes: [[4.75, 5.7, -0.35, 1.55], [14.8, 15.85, -0.35, 1.55], [29.5, 30.5, -0.3, 1.55], [47.4, 48.4, -0.3, 1.55]],
+  aile: { y: -1.9, diedre: 5.4, flexion: 0.9, emp: 0.6,
+    plan: [[2.9, 23.7, 36.5, 0.14, 2.5], [6.69, 26.78, 36.74, 0.125, 1.2], [10.69, 30.02, 37.99, 0.11, 0.5], [18.69, 36.51, 41.91, 0.1, 0], [24.9, 41.55, 44.95, 0.095, -1.3]],
+    ailette: { haut: 2.1, angle: 72, rayon: 0.55, bout: 0.38, fleche: 0.9 }, rails: [[6.0], [12.2], [16.4], [20.0]], carenage: { de: 20, a: 40.5, l: 3.1, h: 1.45, y: -2.05 } },
+  reacteurs: [{ x: 8.1, s: 23.0, y: -2.8, d: 2.75, l: 6.4, capot: 0.64, pales: 26 }],
+  derive: { plan: [[6.0, 51.15, 57.35], [6.56, 51.71, 57.5], [11.8, 56.83, 59.85, 0.09], [12.1, 57.4, 59.85, 0.05]] },
+  empennage: { y: 0.7, diedre: 9, plan: [[1.3, 50.7, 57.0], [8.5, 56.8, 59.6], [9.0, 57.3, 59.75, 0.06]] },
+  extra: [(m) => {
+    m.ajoute(reacteur({ x: 0, y: 4.65, s: 47.7, d: 2.9, l: 12.6, type: 'mixte', capot: 0.93, pales: 26 }));
+    m.ajoute(derive('fuselage', [{ y: 1.6, s: 47.0, c: 10.5, e: 0.15 }, { y: 4.1, s: 48.6, c: 9.6, e: 0.13 }]));
+  }],
+  antennes: [[11, 1, 0.4], [26, 1, 0.4]],
+  train: { sol: -5.39, jambes: [{ x: 0, s: 7.0, haut: -2.3, roue: 0.52, ecart: 0.75 }, { x: 5.3, s: 32, haut: -1.7, roue: 0.66, ecart: 1.4, essieux: 2 }, { x: 0, s: 32.6, haut: -2.6, roue: 0.6, ecart: 1.0 }] },
+};
+const MD80 = {
+  ref: { long: 45.06, env: 32.87 }, centre: { s: 24.5, y: -0.1 },
+  fuselage: { coupes: [[0, -0.8, -0.96, 0.08], [0.25, -0.41, -1.31, 0.35], [0.5, -0.23, -1.44, 0.5], [0.75, -0.09, -1.53, 0.64], [1, 0.05, -1.62, 0.75], [1.5, 0.3, -1.71, 0.95], [2, 0.6, -1.75, 1.12], [2.5, 0.99, -1.77, 1.25], [3, 1.26, -1.78, 1.37], [4, 1.53, -1.78, 1.54], [5, 1.71, -1.78, 1.64], [6, 1.77, -1.77, 1.67], [30.6, 1.77, -1.77, 1.67], [32.4, 1.77, -1.63, 1.62], [34.2, 1.76, -1.38, 1.46], [36, 1.72, -1.04, 1.18], [37.8, 1.62, -0.5, 0.82], [39.6, 1.4, -0.06, 0.46], [41.2, 1.1, 0.4, 0.12]] },
+  vitres: [[[1.7, null], [2.05, 0.42], [2.4, 0.86], [2.22, null]], [[2.12, 0.4], [2.62, 0.4], [2.78, 0.9], [2.48, 0.88]], [[2.7, 0.4], [3.2, 0.44], [3.1, 0.86], [2.85, 0.9]]],
+  hublots: [{ de: 6.2, a: 29.6, y: 0.36, pas: 0.482 }],
+  portes: [[4.6, 5.45, -0.6, 1.22], [31.2, 31.9, -0.5, 1.1], [20.2, 20.7, -0.1, 0.8, 1], [21.4, 21.9, -0.1, 0.8, 1]],
+  aile: { y: -1.2, diedre: 3, flexion: 0.4, emp: 0.4,
+    plan: [[1.6, 18.6, 25.9, 0.125, 2], [5.2, 20.5, 26.1, 0.115, 0.6], [16.0, 26.1, 28.15, 0.1, -1], [16.43, 26.5, 28.2, 0.06, -1]], rails: [[4.6], [8.4], [11.8]],
+    carenage: { de: 17, a: 28.4, l: 1.75, h: 0.75, y: -1.3 } },
+  arriere: [{ x: 2.72, y: 0.5, s: 30.4, d: 1.62, l: 6.2, pales: 22 }],
+  derive: { plan: [[1.0, 35.0, 40.2], [2.5, 36.6, 41.0], [5.75, 39.2, 42.9, 0.1]], arete: [[1.6, 33.4, 38], [2.2, 36.0, 38]] },
+  empennage: { y: 5.75, diedre: 0, plan: [[0.15, 38.9, 43.2], [6.0, 42.6, 44.9], [6.22, 42.9, 45.0, 0.06]] },
+  antennes: [[9, 1], [19, 1]],
+  train: { sol: -2.75, jambes: [{ x: 0, s: 2.7, haut: -1.3, roue: 0.33, ecart: 0.36 }, { x: 2.54, s: 24.8, haut: -1, roue: 0.52, ecart: 0.7 }] },
+};
+
+// --- Jets régionaux ---
+const E190 = {
+  ref: { long: 36.24, env: 28.72 }, centre: { s: 16.2, y: -0.2 },
+  fuselage: { coupes: [[0, -0.55, -0.75, 0.1], [0.25, -0.2, -1.02, 0.38], [0.5, 0, -1.2, 0.56], [0.75, 0.18, -1.31, 0.7], [1, 0.34, -1.4, 0.82], [1.5, 0.76, -1.5, 1.02], [2, 1.14, -1.57, 1.18], [2.5, 1.4, -1.62, 1.31], [3, 1.54, -1.65, 1.4], [4, 1.66, -1.675, 1.49], [5, 1.675, -1.675, 1.505], [23.5, 1.675, -1.675, 1.505], [25.5, 1.675, -1.58, 1.47], [27.5, 1.675, -1.33, 1.33], [29.5, 1.66, -0.95, 1.08], [31.5, 1.6, -0.48, 0.78], [33.5, 1.48, 0.03, 0.48], [35, 1.3, 0.42, 0.24], [35.6, 1.15, 0.6, 0.12]] },
+  vitres: [[[1.3, null], [1.82, 0.28], [2.14, 0.84], [1.86, null]], [[1.92, 0.27], [2.84, 0.3], [2.66, 0.84], [2.26, 0.85]]],
+  hublots: [{ de: 5.5, a: 27.2, y: 0.46, l: 0.29, h: 0.4, pas: 0.8 }],
+  portes: [[4.05, 4.8, -0.5, 1.28], [28.0, 28.7, -0.42, 1.28], [14.9, 15.45, -0.02, 0.98, 1]],
+  aile: { y: -1.0, diedre: 5, flexion: 0.35, emp: 0.45,
+    plan: [[1.45, 12.6, 18.4, 0.14, 2.2], [4.6, 14.6, 18.45, 0.12, 0.6], [9, 17.2, 19.75, 0.11, 0], [13.6, 19.9, 21.3, 0.105, -1]],
+    ailette: { haut: 1.5, angle: 72, rayon: 0.5, bout: 0.4, fleche: 0.75 }, rails: [[3.4], [7.4], [10.4]], carenage: { de: 10.8, a: 21.4, l: 1.6, h: 0.8, y: -1.15 } },
+  reacteurs: [{ x: 4.45, s: 11.4, y: -1.78, d: 1.85, l: 3.9, capot: 0.72, pales: 24 }],
+  derive: { plan: [[1.2, 27.3, 33.6], [2.3, 28.5, 33.9], [7.2, 33.1, 35.6, 0.09], [7.4, 33.5, 35.6, 0.05]], arete: [[1.5, 24.8, 30], [1.95, 27.4, 30], [2.6, 28.7, 30]] },
+  empennage: { y: 0.75, diedre: 5, plan: [[0.5, 29.9, 33.9], [5.6, 33.4, 35.1], [6.04, 33.8, 35.2, 0.06]] },
+  antennes: [[6.4, 1], [18.6, 1]],
+  train: { sol: -3.2, jambes: [{ x: 0, s: 3.9, haut: -1.3, roue: 0.31, ecart: 0.4 }, { x: 2.97, s: 17.7, haut: -0.95, roue: 0.5, ecart: 0.75 }] },
+};
+const E170 = allonge(E190, { sa: 8, av: -3.2, sb: 20.5, ar: -3.14 });
+E170.portes = E170.portes.slice(0, 2);
+const E295 = { ...avecAile(allonge(E190, { sa: 8, av: 2.9, sb: 20.5, ar: 2.36 }), { ailette: undefined }), ref: { long: 41.5, env: 35.1 } };
+E295.aile.plan = E295.aile.plan.slice(0, 3).concat([[16.0, 24.4, 25.6, 0.1, -1]]);
+E295.aile.bout = [{ x: 17.0, dy: 0.25, s: 25.2, c: 0.8 }, { x: 17.55, dy: 0.4, s: 25.9, c: 0.25, e: 0.06 }];
+E295.reacteurs = [{ x: 4.6, s: 13.6, y: -1.95, d: 2.2, l: 4.2, capot: 0.74, pales: 18 }];
+const A223 = {
+  ref: { long: 38.7, env: 35.1 }, centre: { s: 17.4, y: -0.2 },
+  fuselage: { coupes: [[0, -0.75, -0.98, 0.12], [0.25, -0.4, -1.24, 0.42], [0.5, -0.2, -1.4, 0.62], [0.75, -0.02, -1.48, 0.77], [1, 0.14, -1.55, 0.9], [1.5, 0.5, -1.64, 1.13], [2, 0.87, -1.7, 1.31], [2.5, 1.2, -1.76, 1.45], [3, 1.43, -1.79, 1.56], [4, 1.7, -1.83, 1.69], [5, 1.82, -1.85, 1.74], [6, 1.85, -1.85, 1.75], [25.5, 1.85, -1.85, 1.75], [27.5, 1.85, -1.76, 1.71], [29.5, 1.85, -1.5, 1.54], [31.5, 1.82, -1.08, 1.26], [33.5, 1.74, -0.56, 0.92], [35.5, 1.58, 0, 0.56], [37.2, 1.35, 0.48, 0.26], [37.9, 1.2, 0.68, 0.14]] },
+  vitres: [[[1.44, null], [2.0, 0.2], [2.46, 0.78], [2.0, null]], [[2.08, 0.18], [2.9, 0.26], [2.95, 0.52], [2.56, 0.79]]],
+  hublots: [{ de: 5.9, a: 29.2, y: 0.5, l: 0.28, h: 0.41, pas: 0.56 }],
+  portes: [[4.4, 5.2, -0.55, 1.35], [30.0, 30.75, -0.45, 1.35], [15.6, 16.15, 0, 1.05, 1]],
+  aile: { y: -1.1, diedre: 4.6, flexion: 0.7, emp: 0.45,
+    plan: [[1.7, 13.2, 19.9, 0.14, 2.2], [5.2, 15.4, 20.0, 0.12, 0.6], [10, 18.4, 21.4, 0.11, 0], [16.2, 22.3, 23.8, 0.1, -1]],
+    ailette: { haut: 1.7, angle: 62, rayon: 0.9, bout: 0.34, fleche: 0.85 }, rails: [[3.8], [8.2], [11.8]], carenage: { de: 11.4, a: 23, l: 1.85, h: 0.85, y: -1.25 } },
+  reacteurs: [{ x: 5.45, s: 11.9, y: -1.92, d: 2.25, l: 4.3, capot: 0.74, pales: 18 }],
+  derive: { plan: [[1.3, 29.5, 36.2], [2.3, 30.55, 36.6], [7.9, 36.0, 38.2, 0.09], [8.15, 36.45, 38.2, 0.05]], arete: [[1.7, 27, 32], [2.1, 29.5, 32], [2.7, 30.85, 32]] },
+  empennage: { y: 0.9, diedre: 5, plan: [[0.5, 32.6, 36.7], [5.8, 36.4, 38.0], [6.1, 36.8, 38.1, 0.06]] },
+  antennes: [[7, 1], [21, 1]],
+  train: { sol: -3.4, jambes: [{ x: 0, s: 3.9, haut: -1.4, roue: 0.33, ecart: 0.42 }, { x: 3.36, s: 18.8, haut: -1, roue: 0.52, ecart: 0.8 }] },
+};
+const A221 = allonge(A223, { sa: 9, av: -2.0, sb: 23, ar: -1.7 });
+const CRJ9 = {
+  ref: { long: 36.2, env: 24.9 }, centre: { s: 18.2, y: -0.2 },
+  fuselage: { coupes: [[0, -0.55, -0.66, 0.07], [0.25, -0.36, -0.88, 0.27], [0.5, -0.22, -1.0, 0.42], [1, 0.05, -1.15, 0.65], [1.5, 0.32, -1.25, 0.83], [2, 0.74, -1.3, 0.98], [2.5, 1.08, -1.33, 1.1], [3, 1.24, -1.34, 1.2], [4, 1.335, -1.345, 1.31], [5, 1.345, -1.345, 1.345], [25.5, 1.345, -1.345, 1.345], [27.2, 1.345, -1.22, 1.27], [28.8, 1.34, -0.95, 1.1], [30.4, 1.3, -0.56, 0.84], [32, 1.2, -0.12, 0.54], [33.4, 1.05, 0.26, 0.28], [34.4, 0.9, 0.5, 0.12]] },
+  vitres: [[[1.72, null], [2.08, 0.2], [2.46, 0.74], [2.26, null]], [[2.15, 0.19], [2.95, 0.28], [2.85, 0.72], [2.54, 0.76]]],
+  hublots: [{ de: 5.8, a: 23.6, y: 0.42, l: 0.28, h: 0.37, pas: 0.8 }],
+  portes: [[4.3, 5.2, -0.75, 1.0], [12.8, 13.3, -0.1, 0.85, 1]],
+  aile: { y: -1.0, diedre: 2.6, flexion: 0.3, emp: 0.4,
+    plan: [[1.2, 14.7, 20.5, 0.13, 2], [3.9, 16.4, 20.55, 0.115, 0.6], [7.6, 18.4, 21.0, 0.105, 0], [11.4, 20.4, 21.95, 0.1, -1]],
+    ailette: { haut: 1.25, angle: 74, rayon: 0.4, bout: 0.4, fleche: 0.75 }, rails: [[3.2], [6.4]], carenage: { de: 13.4, a: 22.6, l: 1.45, h: 0.62, y: -1.02 } },
+  arriere: [{ x: 2.25, y: 0.5, s: 23.4, d: 1.55, l: 4.2, pales: 22 }],
+  derive: { plan: [[0.8, 27.3, 32.8], [1.6, 28.1, 33.0], [4.7, 30.7, 34.1, 0.1], [4.95, 31.0, 34.1, 0.08]], arete: [[1.1, 25, 30], [1.55, 27.8, 30]] },
+  empennage: { y: 4.85, diedre: -2, plan: [[0.2, 31.0, 34.1], [4.1, 33.25, 34.65], [4.27, 33.5, 34.7, 0.06]] },
+  antennes: [[7, 1, 0.26], [17, 1, 0.26]],
+  train: { sol: -2.55, jambes: [{ x: 0, s: 4.2, haut: -1.0, roue: 0.28, ecart: 0.35 }, { x: 2.0, s: 19.2, haut: -0.85, roue: 0.42, ecart: 0.55 }] },
+};
+const CRJ2 = { ...avecAile(allonge(CRJ9, { sa: 9, av: -5.2, sb: 22.4, ar: -4.2 }), {}), ref: { long: 26.8, env: 21.2 } };
+CRJ2.hublots[0].sauf = [];
+CRJ2.aile.plan = CRJ2.aile.plan.slice(0, 3).concat([[9.6, 14.25, 15.6, 0.1, -1]]);
+const E145 = {
+  ref: { long: 29.87, env: 20.04 }, centre: { s: 15.6, y: -0.1 },
+  fuselage: { coupes: [[0, -0.9, -0.98, 0.06], [0.25, -0.69, -1.06, 0.23], [0.5, -0.54, -1.1, 0.37], [1, -0.3, -1.14, 0.56], [1.5, -0.06, -1.16, 0.77], [2, 0.08, -1.17, 0.93], [2.5, 0.2, -1.17, 1.03], [3, 0.52, -1.16, 1.08], [3.5, 0.86, -1.15, 1.12], [4, 1.05, -1.14, 1.14], [5, 1.14, -1.14, 1.14], [20.5, 1.14, -1.14, 1.14], [22.5, 1.14, -1.02, 1.05], [24.5, 1.13, -0.74, 0.86], [26.3, 1.08, -0.4, 0.6], [27.8, 0.95, -0.05, 0.36], [28.9, 0.75, 0.25, 0.14]] },
+  vitres: [[[2.64, null], [3.05, 0.14], [3.42, 0.66], [3.22, null]], [[3.12, 0.14], [3.62, 0.14], [3.66, 0.7], [3.5, 0.68]], [[3.7, 0.14], [4.06, 0.18], [4.03, 0.6], [3.74, 0.7]]],
+  hublots: [{ de: 6.3, a: 21.4, y: 0.3, l: 0.25, h: 0.34, pas: 0.79 }],
+  portes: [[4.9, 5.65, -0.8, 0.92], [15.7, 16.2, -0.2, 0.75, 1]],
+  aile: { y: -0.88, diedre: 3, flexion: 0.2, emp: 0.4,
+    plan: [[1.05, 13.4, 17.3, 0.13, 2], [2.9, 14.35, 17.32, 0.115, 0.6], [6, 15.6, 17.75, 0.105, 0], [9.8, 17.45, 18.5, 0.1, -1], [10.02, 17.7, 18.5, 0.06, -1]], rails: [[2.8], [5.6]], carenage: { de: 12.4, a: 19.4, l: 1.2, h: 0.5, y: -0.88 } },
+  arriere: [{ x: 2.02, y: 0.48, s: 20.2, d: 1.4, l: 4.3, pales: 22 }],
+  derive: { plan: [[0.7, 24.0, 28.2], [1.5, 24.9, 28.5], [4.3, 27.2, 29.2, 0.1], [4.5, 27.4, 29.2, 0.08]], arete: [[0.95, 21.8, 26], [1.45, 24.6, 26]] },
+  empennage: { y: 4.4, diedre: 0, plan: [[0.15, 27.0, 29.0], [3.6, 28.5, 29.75], [3.78, 28.75, 29.8, 0.06]] },
+  antennes: [[7, 1, 0.24], [16, 1, 0.24]],
+  train: { sol: -2.3, jambes: [{ x: 0, s: 2.6, haut: -1.0, roue: 0.24, ecart: 0.3 }, { x: 2.05, s: 17, haut: -0.75, roue: 0.38, ecart: 0.5 }] },
+};
+
+// --- Avions régionaux à hélices ---
+const AT76 = {
+  ref: { long: 27.17, env: 27.05 }, centre: { s: 12.4, y: 0.1 },
+  fuselage: { coupes: [[0, -0.34, -0.58, 0.13], [0.25, -0.1, -0.81, 0.49], [0.5, 0.09, -0.95, 0.7], [0.75, 0.23, -1.04, 0.84], [1, 0.37, -1.1, 0.98], [1.5, 0.8, -1.2, 1.17], [2, 1.12, -1.26, 1.31], [2.5, 1.25, -1.3, 1.38], [3, 1.3, -1.31, 1.42], [5, 1.31, -1.31, 1.43], [17.6, 1.31, -1.31, 1.43], [19.5, 1.31, -1.26, 1.34], [20.7, 1.31, -1.12, 1.15], [21.7, 1.3, -0.88, 0.97], [22.8, 1.27, -0.64, 0.77], [23.9, 1.21, -0.4, 0.6], [25, 1.1, -0.14, 0.42], [26.1, 0.9, 0.12, 0.22], [26.7, 0.75, 0.28, 0.12]] },
+  vitres: [[[1.28, null], [1.62, 0.43], [1.88, 0.94], [1.72, null]], [[1.68, 0.43], [2.13, 0.43], [2.15, 0.96], [1.95, 0.95]], [[2.2, 0.43], [2.72, 0.46], [2.58, 0.82], [2.22, 0.96]]],
+  hublots: [{ de: 6.4, a: 19.1, y: 0.37, l: 0.25, h: 0.36 }],
+  portes: [[3.65, 4.95, -0.88, 0.95], [19.6, 20.35, -0.85, 0.95], [5.45, 5.95, -0.15, 0.8, 1]],
+  aile: { y: 1.55, diedre: 0.2, flexion: 0.3, emp: 0,
+    plan: [[0.6, 11.28, 13.87, 0.17], [4.9, 11.32, 13.87, 0.17], [8.5, 11.6, 13.68, 0.15], [12.9, 11.95, 13.45, 0.13], [13.5, 12.45, 13.4, 0.07]],
+    carenage: { y: 1.3, s: 12.7, l: 1.02, h: 0.52, long: 3.1 } },
+  turboprops: [{ x: 4.05, avant: 1.92, l: 5.6, lg: 0.98, ht: 1.2, dy: -0.26, helice: 3.93, pales: 6 }],
+  derive: { plan: [[1.0, 21.4, 25.8], [2.8, 23.0, 26.4], [5.1, 24.75, 27.0, 0.1], [5.35, 25, 27.0, 0.08]], arete: [[1.22, 17.9, 24], [1.38, 18.9, 24], [2.0, 21.85, 24], [2.8, 23.2, 24]] },
+  empennage: { y: 5.25, diedre: 0, plan: [[0.15, 24.9, 26.95], [3.3, 25.9, 26.85], [3.65, 26.3, 26.8, 0.06]] },
+  extra: [(m) => m.symetrique(ellipsoide('fuselage', [1.25, -1.12, 12.9], [0.72, 0.6, 2.7]))],
+  antennes: [[4.2, 1, 0.26], [16.2, 1, 0.26]],
+  train: { sol: -2.02, jambes: [{ x: 0, s: 2.0, haut: -1.0, roue: 0.23, ecart: 0.28 }, { x: 1.75, s: 12.8, haut: -1.1, roue: 0.42, ecart: 0.45 }] },
+};
+const AT45 = allonge(AT76, { sa: 8, av: -2.4, sb: 15.5, ar: -2.1, ref: { long: 22.67, env: 24.57 } });
+AT45.extra = [(m) => m.symetrique(ellipsoide('fuselage', [1.25, -1.12, 10.5], [0.72, 0.6, 2.5]))];
+AT45.aile.carenage = { y: 1.3, s: 10.3, l: 1.02, h: 0.52, long: 3.1 };
+AT45.aile.plan = [[0.6, 8.88, 11.47, 0.17], [4.9, 8.92, 11.47, 0.17], [8.5, 9.25, 11.25, 0.15], [11.8, 9.55, 11.05, 0.13], [12.3, 10, 11, 0.07]];
+const DH8D = {
+  ref: { long: 32.83, env: 28.42 }, centre: { s: 15.6, y: 0.1 },
+  fuselage: { coupes: [[0, -0.55, -0.7, 0.08], [0.25, -0.34, -0.9, 0.34], [0.5, -0.2, -1.0, 0.5], [1, 0.04, -1.12, 0.74], [1.5, 0.28, -1.2, 0.92], [2, 0.7, -1.26, 1.07], [2.5, 1.06, -1.3, 1.18], [3, 1.24, -1.32, 1.26], [4, 1.33, -1.345, 1.33], [5, 1.345, -1.345, 1.345], [22.5, 1.345, -1.345, 1.345], [24.5, 1.345, -1.2, 1.28], [26.5, 1.33, -0.86, 1.06], [28.5, 1.25, -0.42, 0.74], [30.3, 1.08, 0.05, 0.4], [31.4, 0.9, 0.38, 0.16]] },
+  vitres: [[[1.72, null], [2.1, 0.2], [2.44, 0.72], [2.22, null]], [[2.16, 0.19], [2.62, 0.19], [2.68, 0.75], [2.5, 0.73]], [[2.69, 0.19], [3.2, 0.24], [3.05, 0.66], [2.75, 0.75]]],
+  hublots: [{ de: 5.6, a: 25.4, y: 0.36, l: 0.26, h: 0.36, pas: 0.6 }],
+  portes: [[3.9, 4.65, -0.8, 0.95], [25.7, 26.4, -0.6, 0.98], [23.8, 24.8, -0.65, 0.8, 1]],
+  aile: { y: 1.5, diedre: 0.2, flexion: 0.4, emp: 0,
+    plan: [[0.6, 14.0, 17.0, 0.17], [4.4, 14.05, 16.95, 0.17], [9, 14.5, 16.8, 0.15], [13.7, 15.0, 16.35, 0.13], [14.2, 15.5, 16.3, 0.07]],
+    carenage: { y: 1.3, s: 15.6, l: 1.05, h: 0.5, long: 3.4 } },
+  turboprops: [{ x: 4.4, avant: 2.6, l: 8.6, lg: 1.05, ht: 1.5, dy: -0.42, helice: 4.11, pales: 6 }],
+  derive: { plan: [[1.0, 24.8, 30.6], [2.6, 26.6, 31.1], [4.9, 29.2, 32.0, 0.1], [5.1, 29.5, 32.0, 0.08]], arete: [[1.25, 20.5, 28], [1.45, 22.4, 28], [2.1, 25.6, 28], [2.8, 26.9, 28]] },
+  empennage: { y: 5.0, diedre: 0, plan: [[0.15, 29.4, 32.1], [4.3, 30.9, 32.4], [4.64, 31.3, 32.4, 0.06]] },
+  antennes: [[6, 1, 0.26], [20, 1, 0.26]],
+  train: { sol: -2.75, jambes: [{ x: 0, s: 2.8, haut: -1.0, roue: 0.27, ecart: 0.32 }, { x: 4.4, s: 16.6, haut: 0.4, roue: 0.44, ecart: 0.5 }] },
+};
+
+const LIGNES = {
+  narrow: A320, a319: A319, a321: A321, a19n: neo(A319), a20n: neo(A320), a21n: neo(A321),
+  b733: B733, b737: B737, b738: B738, b739: B739, b37m: max(B737), b38m: max(B738), b39m: max(B739),
+  b752: B752, b763: B763, wide: A333, a332: A332, a339: A339, quad4: A343, a346: A346, a350: A359, a35k: A35K,
+  b777: B77W, b772: B772, b77l: B77L, b788: B788, b789: B789, b78x: B78X, b747: B744, b748: B748, jumbo4: A388, tri: MD11, md80: MD80,
+  e170: E170, e190: E190, e295: E295, a220: A223, a221: A221, rearjet: CRJ9, crj2: CRJ2, e145: E145, turboprop: AT76, at45: AT45, dh8d: DH8D,
+};
+
+const MODELES = {
+  ...Object.fromEntries(Object.entries(LIGNES).map(([nom, o]) => [nom, () => avion(o)])),
+
+  // Gros transporteur à ailes hautes et empennage en T (référence : Boeing C-17)
+  cargo4: () => avion({
+    ref: { long: 53, env: 51.8 }, centre: { s: 25.5, y: 0.6 },
+    fuselage: { long: 50.5, l: 6.85, nez: 7.6, queue: 20, queueBout: 0.12, queueHaut: 0.95, nezBas: 0.14, nezP: 2.3, nezQ: 0.55, mat: 'gris' },
+    aile: { y: 3.0, diedre: -2.5, emp: 0.35, mat: 'gris',
+      sections: voilure(16.6, 28, [[3.0, 12.2, 0.15, 2], [9.5, 8.0, 0.12, 0.6], [17, 5.6, 0.11, 0], [24.2, 3.6, 0.1, -1]]),
+      ailette: { haut: 2.6, angle: 74, rayon: 0.6, bout: 0.45, fleche: 0.75, mat: 'gris' },
+      carenage: { y: 3.1, s: 21.5, l: 2.9, h: 1.0, long: 9.5, mat: 'gris' } },
+    reacteurs: [{ x: 7.9, d: 2.7, l: 6.0, bas: 1.7, avant: 5.2, mat: 'gris' }, { x: 14.6, d: 2.7, l: 6.0, bas: 1.6, avant: 4.8, mat: 'gris' }],
+    derive: { sections: deriveDe(39.2, 38, [[2.6, 9.6, 0.11], [4.2, 8.8, 0.11], [11.4, 6.8, 0.1], [11.9, 6.2, 0.08]]) },
+    empennage: { ...stab(11.7, 45.2, 27, [[0.5, 6.4], [9.4, 2.7], [9.9, 2.0, 0.05]], -3), mat: 'gris' },
+    extra: [(m) => { for (const x of [3.3, -3.3]) m.ajoute(ellipsoide('gris', [x, -2.1, 26], [1.05, 1.35, 6.2])); }],
+    train: { sol: -4.5, jambes: [{ x: 0, s: 5.6, haut: -2.4, roue: 0.5, ecart: 0.7 }, { x: 3.5, s: 24.4, haut: -2.4, roue: 0.6, ecart: 0.95 }, { x: 3.5, s: 28.2, haut: -2.4, roue: 0.6, ecart: 0.95 }] },
+  }),
+
+  // Jet d'affaires (référence : Bombardier Challenger 350)
+  bizjet: () => avion({
+    ref: { long: 20.9, env: 21 }, centre: { s: 10.9, y: -0.15 },
+    fuselage: { long: 19.6, l: 2.24, nez: 4.4, queue: 6.6, queueBout: 0.12, queueHaut: 0.3, nezP: 1.8, nezQ: 0.74, nezBas: 0.2 },
+    vitres: [[[0.40, 2], [0.56, 2], [0.59, 36], [0.43, 42]], [[0.44, 46], [0.60, 40], [0.67, 66], [0.52, 74]]],
+    hublots: [{ de: 5.6, a: 11.4, angle: 72, pas: 1.0, long: 0.52, haut: 0.42 }],
+    aile: { y: -0.78, diedre: 3, emp: 0.4,
+      sections: voilure(8.3, 29, [[0.95, 4.7, 0.125, 2], [3.5, 2.8, 0.11, 0.6], [6.4, 1.95, 0.1, 0], [9.5, 1.2, 0.1, -1]]),
+      ailette: { haut: 1.15, angle: 74, rayon: 0.4, bout: 0.38, fleche: 0.85 },
+      carenage: { y: -0.85, s: 10.9, l: 1.15, h: 0.5, long: 3.6 } },
+    arriere: [{ x: 1.95, y: 0.5, s: 12.7, d: 1.35, l: 3.5 }],
+    derive: { sections: deriveDe(15.0, 42, [[0.7, 4.1, 0.11], [1.2, 3.7, 0.11], [3.7, 2.5, 0.1], [3.9, 2.2, 0.08]]), arete: [{ y: 0.9, s: 13.4, c: 3.6 }, { y: 1.5, s: 15.8, c: 1.8 }] },
+    empennage: stab(3.8, 17.4, 32, [[0.15, 2.2], [3.5, 1.0], [3.65, 0.8, 0.05]], -2),
+    train: { sol: -1.95, jambes: [{ x: 0, s: 3.4, haut: -0.8, roue: 0.22, ecart: 0.28 }, { x: 1.7, s: 11.9, haut: -0.7, roue: 0.32, ecart: 0.42 }] },
+  }),
+
+  // Petit bimoteur à hélices, ailes basses (référence : Beechcraft King Air 350)
+  bimoteur: () => avion({
+    ref: { long: 14.2, env: 17.7 }, centre: { s: 5.9, y: -0.1 },
+    fuselage: { long: 13.6, l: 1.52, h: 1.66, nez: 3.4, queue: 5.6, queueBout: 0.12, queueHaut: 0.5, nezP: 1.7, nezQ: 0.78, nezBas: 0.16 },
+    vitres: [[[0.62, 2], [0.80, 2], [0.83, 36], [0.66, 44]], [[0.67, 48], [0.84, 40], [0.93, 66], [0.78, 76]]],
+    hublots: [{ de: 4.2, a: 8.2, angle: 70, pas: 0.72, long: 0.36, haut: 0.38 }],
+    aile: { y: -0.58, diedre: 6, emp: 0, sections: [{ x: 0.6, s: 4.7, c: 2.3, e: 0.17 }, { x: 2.6, s: 4.75, c: 2.2, e: 0.16, d: 6 }, { x: 8.3, s: 5.35, c: 1.05, e: 0.13, d: 6 }],
+      ailette: { haut: 0.6, angle: 76, rayon: 0.2, bout: 0.45, fleche: 0.6 } },
+    turboprops: [{ x: 2.6, avant: 1.75, l: 4.0, lg: 0.82, ht: 0.95, dy: 0.08, helice: 2.67, pales: 4 }],
+    derive: { sections: deriveDe(10.2, 34, [[0.45, 2.9, 0.1], [0.8, 2.6, 0.1], [2.9, 1.6, 0.1], [3.05, 1.4, 0.08]]), arete: [{ y: 0.6, s: 8.4, c: 3 }, { y: 1.1, s: 10.6, c: 1.4 }] },
+    empennage: stab(3.0, 11.6, 14, [[0.1, 1.5], [2.7, 0.9], [2.8, 0.7, 0.05]], 0),
+    train: { sol: -1.75, jambes: [{ x: 0, s: 1.9, haut: -0.6, roue: 0.22, ecart: 0.12 }, { x: 2.6, s: 6.2, haut: -0.4, roue: 0.28, ecart: 0.32 }] },
+  }),
+
+  // Quadrimoteur à hélices (référence : Lockheed C-130J)
+  turboprop4: () => avion({
+    ref: { long: 29.8, env: 40.4 }, centre: { s: 12.6, y: 0.5 },
+    fuselage: { long: 29.2, l: 4.3, h: 4.6, nez: 4.0, queue: 12, queueBout: 0.12, queueHaut: 0.92, nezBas: 0.16, nezP: 2.1, nezQ: 0.6, mat: 'gris' },
+    vitres: [[[0.36, 2], [0.60, 2], [0.64, 30], [0.42, 36]], [[0.43, 40], [0.65, 33], [0.72, 56], [0.52, 66]], [[0.53, 69], [0.73, 59], [0.80, 78], [0.64, 86]]],
+    aile: { y: 2.15, diedre: 2.5, emp: 0, mat: 'gris', sections: [{ x: 1.2, s: 10.0, c: 4.9, e: 0.17 }, { x: 10.2, s: 10.5, c: 4.3, e: 0.15 }, { x: 19.9, s: 11.3, c: 2.6, e: 0.12 }],
+      bout: [{ x: 20.2, y: 2.98, s: 11.7, c: 1.8, e: 0.08 }], carenage: { y: 2.0, s: 12.4, l: 1.7, h: 0.75, long: 5.2, mat: 'gris' } },
+    turboprops: [{ x: 4.95, avant: 2.7, l: 5.4, lg: 1.05, ht: 1.4, dy: -0.35, helice: 4.11, pales: 6, mat: 'gris' }, { x: 10.2, avant: 2.6, l: 5.2, lg: 1.05, ht: 1.4, dy: -0.3, helice: 4.11, pales: 6, mat: 'gris' }],
+    derive: { sections: deriveDe(21.6, 22, [[1.8, 6.6, 0.1], [2.6, 5.9, 0.1], [8.8, 2.9, 0.1], [9.1, 2.3, 0.07]]), arete: [{ y: 2.1, s: 17.5, c: 7 }, { y: 3.4, s: 22.2, c: 3 }] },
+    empennage: { ...stab(2.0, 23.4, 9, [[0.6, 4.6], [7.8, 2.2], [8.0, 1.6, 0.05]], 0), mat: 'gris' },
+    extra: [(m) => m.symetrique(ellipsoide('gris', [1.95, -1.5, 13.4], [0.75, 0.85, 4.4]))],
+    train: { sol: -3.2, jambes: [{ x: 0, s: 3.3, haut: -1.5, roue: 0.42, ecart: 0.5 }, { x: 2.1, s: 12.4, haut: -1.5, roue: 0.68, ecart: 0.3 }, { x: 2.1, s: 14.6, haut: -1.5, roue: 0.68, ecart: 0.3 }] },
+  }),
+
+  // Planeur (envergure de 18 m)
+  glider: () => {
+    const C = [{ s: 0, l: 0.05, h: 0.05, y: -0.1 }, { s: 0.35, l: 0.2, h: 0.22, y: -0.08 }, { s: 1.1, l: 0.31, h: 0.4, y: 0 }, { s: 2.1, l: 0.31, h: 0.42, y: 0.02 }, { s: 3.1, l: 0.2, h: 0.28, y: 0.06 }, { s: 4.2, l: 0.1, h: 0.13, y: 0.1 }, { s: 6.9, l: 0.07, h: 0.1, y: 0.14 }, { s: 7.1, l: 0.02, h: 0.05, y: 0.16 }];
+    const m = new Maille();
+    m.ajoute(coque('fuselage', C, { n: 22 }));
+    m.ajoute(peau('verre', C, 0.55, 2.15, -72, 72, { n: 12, dec: 0.012 }));
+    const W = [{ x: 0.2, y: 0.26, s: 2.25, c: 0.85, e: 0.15, d: 3 }, { x: 5.2, y: 0.52, s: 2.3, c: 0.75, e: 0.14, d: 3 }, { x: 8.0, y: 0.7, s: 2.5, c: 0.48, e: 0.13, d: 5 }, { x: 8.85, y: 0.82, s: 2.68, c: 0.28, e: 0.12, d: 12 }, { x: 9.0, y: 1.08, s: 2.82, c: 0.16, e: 0.1, d: 72 }];
+    m.symetrique(aile('aile', [{ ...W[0], x: 0, y: 0.25 }, ...W]));
+    m.ajoute(derive('derive', deriveDe(6.1, 18, [[0.15, 1.0, 0.1], [1.35, 0.72, 0.1], [1.42, 0.6, 0.06]])));
+    m.symetrique(aile('aile', voilure(6.5, 6, [[0, 0.52, 0.1], [1.2, 0.34, 0.1], [1.25, 0.2, 0.05]]).map((q) => ({ ...q, y: 1.42 })), { cambre: 0 }));
+    m.ajoute(cylindre('sombre', [-0.07, -0.42, -2.4], [0.07, -0.42, -2.4], 0.17, 14));
+    return { maille: m, pieces: feux({ x: 8.9, y: 1.0, s: 2.9 }, [0, 1.2, 7.0], [0.5, 2.6], [-0.45, 2.2]), centre: { s: 2.5, y: 0.1 }, sol: -0.6, ref: { long: 7.1, env: 18 } };
+  },
+
+  // Avion léger à ailes hautes (référence : Cessna 172), train fixe
+  light: () => {
+    const C = [{ s: 0.22, l: 0.2, h: 0.22, y: -0.1 }, { s: 0.36, l: 0.42, h: 0.34, y: -0.12, e: 2.6 }, { s: 1.0, l: 0.5, h: 0.42, y: -0.13, e: 3 }, { s: 1.62, l: 0.54, h: 0.5, y: -0.12, e: 3 }, { s: 2.35, l: 0.56, h: 0.72, hb: 0.58, y: -0.05, e: 3.2 }, { s: 3.5, l: 0.54, h: 0.7, hb: 0.55, y: -0.02, e: 3.2 }, { s: 4.6, l: 0.4, h: 0.42, hb: 0.42, y: 0, e: 2.8 }, { s: 7.4, l: 0.1, h: 0.16, y: 0.14, e: 2.2 }, { s: 7.75, l: 0.03, h: 0.1, y: 0.16 }];
+    const m = new Maille();
+    m.ajoute(coque('fuselage', C, { n: 26 }));
+    m.ajoute(peau('verre', C, 1.66, 2.3, -58, 58, { n: 10, dec: 0.012 }));
+    m.symetrique(peau('verre', C, 2.02, 2.72, 52, 80, { n: 5, dec: 0.014 }));
+    m.symetrique(peau('verre', C, 2.82, 3.62, 50, 78, { n: 5, dec: 0.014 }));
+    const W = [{ x: 0.5, y: 0.66, s: 2.05, c: 1.63, e: 0.13, d: 1.7 }, { x: 2.9, y: 0.73, s: 2.05, c: 1.63, e: 0.13, d: 1.7 }, { x: 5.35, y: 0.8, s: 2.2, c: 1.15, e: 0.12, d: 1.7 }, { x: 5.5, y: 0.81, s: 2.4, c: 0.7, e: 0.08, d: 1.7 }];
+    m.symetrique(aile('aile', [{ ...W[0], x: 0, y: 0.645 }, ...W]));
+    m.symetrique(cylindre('aile', [0.52, -0.42, -2.5], [2.75, 0.66, -2.6], 0.045, 8)); // haubans
+    m.ajoute(derive('derive', deriveDe(6.3, 38, [[0.2, 1.5, 0.09], [0.5, 1.28, 0.1], [1.75, 0.75, 0.1], [1.8, 0.6, 0.06]])));
+    m.symetrique(aile('aile', voilure(6.75, 6, [[0, 1.1, 0.1], [1.65, 0.75, 0.1], [1.72, 0.55, 0.05]]).map((q) => ({ ...q, y: 0.18 })), { cambre: 0 }));
+    const pieces = [{ nom: 'helice', pos: [0, -0.1, -0.12], maille: helice({ d: 1.9, pales: 2, cone: 0.13, largeur: 0.085 }), sens: 1 }];
+    pieces.push(train({ fixe: true, sol: -1.35, jambes: [{ x: 0, s: 1.15, haut: -0.5, roue: 0.18, ecart: 0.02 }, { x: 1.15, s: 2.95, haut: -0.95, roue: 0.21, ecart: 0.02 }] }));
+    m.symetrique(cylindre('fuselage', [0.45, -0.55, -2.9], [1.12, -1.1, -2.95], 0.055, 8, 0.04));
+    pieces.push(...feux({ x: 5.48, y: 0.82, s: 2.6 }, [0, 1.7, 8.0], [1.88, 7.6], [-0.6, 3]));
+    return { maille: m, pieces, centre: { s: 2.6, y: 0 }, sol: -1.35, ref: { long: 8.28, env: 11 } };
+  },
+
+  // Avion léger à ailes basses (référence : Cirrus SR22 ; aussi Piper PA-28, Robin DR400…)
+  legerbas: () => {
+    const C = [{ s: 0.2, l: 0.17, h: 0.19, y: 0 }, { s: 0.34, l: 0.4, h: 0.33, y: -0.02, e: 2.5 }, { s: 1.1, l: 0.52, h: 0.43, y: -0.03, e: 2.6 }, { s: 1.75, l: 0.57, h: 0.47, y: -0.02, e: 2.6 }, { s: 2.75, l: 0.62, h: 0.78, hb: 0.5, y: 0, e: 2.4 }, { s: 3.7, l: 0.58, h: 0.7, hb: 0.47, y: 0, e: 2.4 }, { s: 5.0, l: 0.32, h: 0.34, y: 0.04, e: 2.2 }, { s: 7.2, l: 0.1, h: 0.14, y: 0.1 }, { s: 7.6, l: 0.03, h: 0.07, y: 0.12 }];
+    const m = new Maille();
+    m.ajoute(coque('fuselage', C, { n: 26 }));
+    m.ajoute(peau('verre', C, 1.78, 2.62, -62, 62, { n: 10, dec: 0.012 }));
+    m.symetrique(peau('verre', C, 2.45, 3.15, 42, 80, { n: 6, dec: 0.014 }));
+    m.symetrique(peau('verre', C, 3.25, 4.15, 42, 76, { n: 6, dec: 0.014 }));
+    const W = [{ x: 0.5, y: -0.36, s: 2.0, c: 1.5, e: 0.15, d: 5 }, { x: 3.4, y: -0.11, s: 2.15, c: 1.2, e: 0.14, d: 5 }, { x: 5.6, y: 0.08, s: 2.35, c: 0.85, e: 0.13, d: 5 }, { x: 5.84, y: 0.12, s: 2.6, c: 0.45, e: 0.08, d: 5 }];
+    m.symetrique(aile('aile', [{ ...W[0], x: 0, y: -0.4 }, ...W]));
+    m.ajoute(derive('derive', deriveDe(6.1, 30, [[0.1, 1.45, 0.1], [0.35, 1.3, 0.1], [1.6, 0.68, 0.1], [1.65, 0.55, 0.06]])));
+    m.symetrique(aile('aile', voilure(6.3, 6, [[0, 0.95, 0.1], [1.85, 0.62, 0.1], [1.92, 0.45, 0.05]]).map((q) => ({ ...q, y: 0.22 })), { cambre: 0 }));
+    const pieces = [{ nom: 'helice', pos: [0, 0, -0.1], maille: helice({ d: 1.95, pales: 3, cone: 0.14, largeur: 0.085 }), sens: 1 }];
+    pieces.push(train({ fixe: true, sol: -1.15, jambes: [{ x: 0, s: 1.0, haut: -0.35, roue: 0.17, ecart: 0.02 }, { x: 1.55, s: 3.0, haut: -0.3, roue: 0.19, ecart: 0.02 }] }));
+    m.symetrique(ellipsoide('fuselage', [1.55, -0.92, 3.05], [0.12, 0.2, 0.52]));
+    pieces.push(...feux({ x: 5.82, y: 0.13, s: 2.8 }, [0, 1.6, 7.9], [1.75, 7.5], [-0.52, 3]));
+    return { maille: m, pieces, centre: { s: 2.6, y: 0 }, sol: -1.15, ref: { long: 7.92, env: 11.7 } };
+  },
+
+  // Avion d'entraînement à hélice (référence : Pilatus PC-21)
+  trainer: () => {
+    const C = [{ s: 0.35, l: 0.2, h: 0.2, y: 0 }, { s: 0.6, l: 0.33, h: 0.36, y: -0.03, e: 2.2 }, { s: 2.2, l: 0.45, h: 0.55, y: -0.05, e: 2.4 }, { s: 3.4, l: 0.48, h: 0.62, y: -0.05, e: 2.4 }, { s: 6.4, l: 0.46, h: 0.66, y: 0.02, e: 2.4 }, { s: 8.2, l: 0.3, h: 0.42, y: 0.12, e: 2.2 }, { s: 10.4, l: 0.12, h: 0.2, y: 0.2 }, { s: 10.9, l: 0.03, h: 0.1, y: 0.22 }];
+    const V = [{ s: 3.0, l: 0.12, h: 0.05, y: 0.5 }, { s: 3.7, l: 0.36, h: 0.42, y: 0.48 }, { s: 5.0, l: 0.38, h: 0.56, y: 0.48 }, { s: 6.1, l: 0.34, h: 0.5, y: 0.48 }, { s: 7.1, l: 0.16, h: 0.16, y: 0.48 }];
+    const m = new Maille();
+    m.ajoute(coque('fuselage', C, { n: 24 })).ajoute(coque('verre', V, { n: 22 }));
+    const W = [{ x: 0.42, y: -0.42, s: 4.1, c: 2.4, e: 0.14, d: 5 }, { x: 4.25, y: -0.1, s: 4.85, c: 1.15, e: 0.12, d: 5 }, { x: 4.5, y: -0.07, s: 5.15, c: 0.7, e: 0.07, d: 5 }];
+    m.symetrique(aile('aile', [{ ...W[0], x: 0, y: -0.45 }, ...W]));
+    m.ajoute(derive('derive', deriveDe(8.6, 36, [[0.3, 2.3, 0.1], [0.7, 1.9, 0.1], [2.35, 0.95, 0.1], [2.42, 0.8, 0.06]])));
+    m.symetrique(aile('aile', voilure(9.0, 16, [[0.05, 1.35, 0.1], [1.85, 0.75, 0.1], [1.95, 0.5, 0.05]]).map((q) => ({ ...q, y: 0.3 })), { cambre: 0 }));
+    const pieces = [{ nom: 'helice', pos: [0, 0, -0.3], maille: helice({ d: 2.39, pales: 5, cone: 0.17, largeur: 0.1 }), sens: 1 }];
+    pieces.push(train({ sol: -1.75, jambes: [{ x: 0, s: 2.4, haut: -0.4, roue: 0.2, ecart: 0.02 }, { x: 1.4, s: 5.6, haut: -0.4, roue: 0.26, ecart: 0.02 }] }));
+    pieces.push(...feux({ x: 4.5, y: -0.06, s: 5.5 }, [0, 2.3, 11.1], [1.1, 5.2], [-0.7, 5]));
+    return { maille: m, pieces, centre: { s: 4.9, y: 0 }, sol: -1.75, ref: { long: 11.2, env: 9.1 } };
+  },
+
+  // Avion de chasse classique (référence : F-16)
+  fighter: () => {
+    const C = [{ s: 0, l: 0.02, h: 0.02, y: 0.02 }, { s: 1.2, l: 0.28, h: 0.3, y: 0.04 }, { s: 2.8, l: 0.48, h: 0.52, y: 0.1 }, { s: 4.6, l: 0.62, h: 0.62, hb: 0.78, y: 0.1, e: 2.2 }, { s: 6.5, l: 0.8, h: 0.6, hb: 0.95, y: 0.05, e: 2.6 }, { s: 9.5, l: 0.85, h: 0.6, hb: 0.85, y: 0.05, e: 2.6 }, { s: 12, l: 0.68, h: 0.6, hb: 0.68, y: 0.08, e: 2.3 }, { s: 13.8, l: 0.56, h: 0.56, y: 0.08 }];
+    const V = [{ s: 2.9, l: 0.12, h: 0.05, y: 0.52 }, { s: 3.7, l: 0.36, h: 0.45, y: 0.5 }, { s: 4.6, l: 0.4, h: 0.6, y: 0.5 }, { s: 5.6, l: 0.34, h: 0.48, y: 0.5 }, { s: 6.9, l: 0.14, h: 0.14, y: 0.5 }];
+    const m = new Maille();
+    m.ajoute(coque('gris', C, { n: 28 })).ajoute(coque('verre', V, { n: 22 }));
+    const W = [{ x: 0.75, y: 0.05, s: 6.5, c: 5.1, e: 0.05, d: 0 }, { x: 4.75, y: 0.05, s: 9.85, c: 1.15, e: 0.05, d: 0 }];
+    m.symetrique(aile('gris', W, { cambre: 0.004 }));
+    m.symetrique(aile('gris', [{ x: 0.45, y: 0.12, s: 3.9, c: 5, e: 0.03, d: 0 }, { x: 0.95, y: 0.1, s: 6.3, c: 3, e: 0.03, d: 0 }], { cambre: 0 })); // apex
+    m.ajoute(derive('gris', deriveDe(10.0, 46, [[0.5, 4.0, 0.05], [3.4, 1.4, 0.05]])));
+    m.symetrique(aile('gris', [{ x: 0.5, y: 0, s: 11.6, c: 2.9, e: 0.05, d: -8 }, { x: 2.75, y: -0.3, s: 13.6, c: 0.9, e: 0.05, d: -8 }], { cambre: 0 }));
+    m.symetrique(cylindre('gris', [4.82, 0.05, -8.9], [4.82, 0.05, -11.7], 0.07, 10)); // missiles de bout d'aile
+    m.ajoute(revolution('metal', [[0, 0.56], [0.9, 0.46], [0.9, 0.42]], [0, 0.08, 13.75], 22, { debut: false, fin: false }));
+    m.ajoute(disqueArriere('sombre', 0.5, [0, 0.08, 14.1], 22));
+    m.ajoute(coque('sombre', [{ s: 4.55, l: 0.44, h: 0.3, y: -0.62 }, { s: 4.75, l: 0.45, h: 0.31, y: -0.62 }], { n: 20 })); // entrée d'air
+    const pieces = [train({ sol: -1.75, jambes: [{ x: 0, s: 5.2, haut: -0.6, roue: 0.22, ecart: 0.02 }, { x: 1.15, s: 9.2, haut: -0.6, roue: 0.33, ecart: 0.02 }] })];
+    pieces.push(...feux({ x: 4.85, y: 0.05, s: 10.4 }, [0, 3.3, 14.9], [1.15, 5.2], [-0.95, 7.5]));
+    return { maille: m, pieces, centre: { s: 8.4, y: 0.05 }, sol: -1.75, ref: { long: 15.1, env: 9.96 } };
+  },
+
+  // Chasseur à deux dérives (référence : Boeing F/A-18)
+  fighter2: () => {
+    const C = [{ s: 0, l: 0.02, h: 0.02, y: -0.05 }, { s: 1.4, l: 0.36, h: 0.34, y: 0 }, { s: 3.2, l: 0.58, h: 0.58, y: 0.06 }, { s: 5.4, l: 0.72, h: 0.7, hb: 0.66, y: 0.1, e: 2.2 }, { s: 8, l: 1.25, h: 0.62, hb: 0.72, y: 0.05, e: 2.8 }, { s: 12, l: 1.3, h: 0.55, hb: 0.66, y: 0.05, e: 2.8 }, { s: 15.2, l: 1.1, h: 0.48, hb: 0.55, y: 0.05, e: 2.6 }, { s: 15.9, l: 1.02, h: 0.44, y: 0.03, e: 2.6 }];
+    const V = [{ s: 3.3, l: 0.12, h: 0.05, y: 0.55 }, { s: 4.1, l: 0.38, h: 0.5, y: 0.52 }, { s: 5.0, l: 0.42, h: 0.64, y: 0.52 }, { s: 6.1, l: 0.34, h: 0.5, y: 0.52 }, { s: 7.5, l: 0.14, h: 0.16, y: 0.54 }];
+    const m = new Maille();
+    m.ajoute(coque('gris', C, { n: 28 })).ajoute(coque('verre', V, { n: 22 }));
+    m.symetrique(aile('gris', [{ x: 0.9, y: 0.28, s: 8.6, c: 4.3, e: 0.05, d: -2 }, { x: 5.9, y: 0.12, s: 10.9, c: 1.75, e: 0.05, d: -2 }], { cambre: 0.004 }));
+    m.symetrique(aile('gris', [{ x: 0.4, y: 0.34, s: 4.6, c: 6, e: 0.02, d: 0 }, { x: 1.45, y: 0.3, s: 6.9, c: 3.4, e: 0.02, d: 0 }], { cambre: 0 })); // apex
+    m.symetrique(aile('gris', [{ x: 0.85, y: 0.5, s: 11.1, c: 2.9, e: 0.05, d: 71 }, { x: 1.85, y: 3.35, s: 13.4, c: 1.25, e: 0.05, d: 71 }], { cambre: 0 })); // dérives inclinées
+    m.symetrique(aile('gris', [{ x: 0.95, y: 0, s: 13.4, c: 2.9, e: 0.05, d: -3 }, { x: 3.3, y: -0.12, s: 15.6, c: 1.2, e: 0.05, d: -3 }], { cambre: 0 }));
+    m.symetrique(coque('sombre', [{ s: 7.0, x: 0.98, l: 0.3, h: 0.42, y: -0.2 }, { s: 7.3, x: 1.0, l: 0.32, h: 0.44, y: -0.2 }], { n: 18 })); // entrées d'air
+    for (const x of [0.52, -0.52]) {
+      m.ajoute(revolution('metal', [[0, 0.5], [1.0, 0.4], [1.0, 0.36]], [x, 0.03, 15.75], 20, { debut: false, fin: false }));
+      m.ajoute(disqueArriere('sombre', 0.45, [x, 0.03, 16.1], 20));
+    }
+    m.symetrique(cylindre('gris', [5.98, 0.12, -10.1], [5.98, 0.12, -13.0], 0.07, 10));
+    const pieces = [train({ sol: -1.95, jambes: [{ x: 0, s: 5.6, haut: -0.5, roue: 0.28, ecart: 0.3 }, { x: 1.55, s: 11.2, haut: -0.5, roue: 0.38, ecart: 0.02 }] })];
+    pieces.push(...feux({ x: 6.0, y: 0.13, s: 11.8 }, [0, 0.1, 16.9], [1.2, 5.6], [-0.75, 9]));
+    return { maille: m, pieces, centre: { s: 10, y: 0.05 }, sol: -1.95, ref: { long: 17.1, env: 12.3 } };
+  },
+
+  // Chasseur à aile delta et plans canard (référence : Dassault Rafale)
+  delta: () => {
+    const C = [{ s: 0, l: 0.02, h: 0.02, y: -0.02 }, { s: 1.3, l: 0.3, h: 0.28, y: 0 }, { s: 3.0, l: 0.5, h: 0.52, y: 0.08 }, { s: 5.0, l: 0.72, h: 0.66, hb: 0.6, y: 0.1, e: 2.2 }, { s: 7.0, l: 1.15, h: 0.66, hb: 0.7, y: 0.06, e: 2.7 }, { s: 10.5, l: 1.2, h: 0.62, hb: 0.68, y: 0.05, e: 2.7 }, { s: 13.4, l: 1.0, h: 0.5, y: 0.05, e: 2.6 }, { s: 14.2, l: 0.95, h: 0.46, y: 0.05, e: 2.6 }];
+    const V = [{ s: 3.0, l: 0.12, h: 0.05, y: 0.5 }, { s: 3.8, l: 0.36, h: 0.46, y: 0.48 }, { s: 4.7, l: 0.4, h: 0.58, y: 0.48 }, { s: 5.8, l: 0.3, h: 0.42, y: 0.5 }, { s: 7.0, l: 0.12, h: 0.16, y: 0.52 }];
+    const m = new Maille();
+    m.ajoute(coque('gris', C, { n: 28 })).ajoute(coque('verre', V, { n: 22 }));
+    m.symetrique(aile('gris', [{ x: 0.9, y: 0, s: 6.6, c: 7.0, e: 0.04, d: -2 }, { x: 5.1, y: -0.15, s: 11.5, c: 2.0, e: 0.04, d: -2 }, { x: 5.4, y: -0.16, s: 12.1, c: 1.3, e: 0.03, d: -2 }], { cambre: 0.003 }));
+    m.symetrique(aile('gris', [{ x: 0.75, y: 0.52, s: 5.4, c: 1.9, e: 0.05, d: 6 }, { x: 2.4, y: 0.7, s: 7.0, c: 0.65, e: 0.05, d: 6 }], { cambre: 0 })); // plans canard
+    m.ajoute(derive('gris', deriveDe(10.0, 44, [[0.5, 4.3, 0.05], [3.3, 1.5, 0.05]])));
+    m.symetrique(coque('sombre', [{ s: 5.45, x: 0.78, l: 0.26, h: 0.4, y: -0.22 }, { s: 5.7, x: 0.8, l: 0.28, h: 0.42, y: -0.22 }], { n: 18 })); // entrées d'air
+    for (const x of [0.48, -0.48]) {
+      m.ajoute(revolution('metal', [[0, 0.46], [0.95, 0.36], [0.95, 0.32]], [x, 0.05, 14.1], 20, { debut: false, fin: false }));
+      m.ajoute(disqueArriere('sombre', 0.41, [x, 0.05, 14.45], 20));
+    }
+    m.symetrique(cylindre('gris', [5.46, -0.16, -11.4], [5.46, -0.16, -14.2], 0.07, 10));
+    const pieces = [train({ sol: -1.95, jambes: [{ x: 0, s: 4.8, haut: -0.5, roue: 0.28, ecart: 0.3 }, { x: 1.4, s: 10, haut: -0.5, roue: 0.38, ecart: 0.02 }] })];
+    pieces.push(...feux({ x: 5.45, y: -0.15, s: 12.6 }, [0, 3.2, 14.8], [1.1, 5.2], [-0.75, 8]));
+    return { maille: m, pieces, centre: { s: 8.9, y: 0.05 }, sol: -1.95, ref: { long: 15.3, env: 10.9 } };
+  },
+
+  // Hélicoptère léger (référence : Airbus H135 / H145)
+  heli: () => {
+    const C = [{ s: 0, l: 0.1, h: 0.1, y: -0.55 }, { s: 0.4, l: 0.48, h: 0.5, y: -0.4, e: 2.2 }, { s: 1.4, l: 0.78, h: 0.85, y: -0.15, e: 2.5 }, { s: 2.6, l: 0.82, h: 0.95, y: -0.08, e: 2.7 }, { s: 4.2, l: 0.78, h: 0.9, y: -0.05, e: 2.7 }, { s: 5.2, l: 0.5, h: 0.55, hb: 0.5, y: 0.25, e: 2.4 }, { s: 5.9, l: 0.27, h: 0.28, y: 0.5 }, { s: 9.6, l: 0.15, h: 0.18, y: 0.75 }, { s: 10.1, l: 0.04, h: 0.08, y: 0.8 }];
+    const m = new Maille();
+    m.ajoute(coque('derive', C, { n: 28 }));
+    m.ajoute(peau('verre', C, 0.35, 1.75, -78, 78, { n: 14, dec: 0.014 }));
+    m.symetrique(peau('verre', C, 1.15, 2.15, 60, 92, { n: 6, dec: 0.016 }));
+    m.symetrique(peau('verre', C, 2.4, 3.7, 62, 88, { n: 6, dec: 0.016 }));
+    m.ajoute(coque('fuselage', [{ s: 1.9, l: 0.2, h: 0.1, y: 0.85 }, { s: 2.5, l: 0.5, h: 0.42, y: 0.9, e: 2.6 }, { s: 4.3, l: 0.5, h: 0.42, y: 0.9, e: 2.6 }, { s: 5.4, l: 0.2, h: 0.15, y: 0.78 }], { n: 24 })); // capot des turbines
+    m.ajoute(cylindre('metal', [0, 1.2, -2.95], [0, 1.72, -2.95], 0.13, 12, 0.1));
+    m.ajoute(derive('derive', deriveDe(9.0, 38, [[0.1, 1.5, 0.12], [0.8, 1.4, 0.14], [2.1, 0.8, 0.12]])));
+    m.symetrique(aile('fuselage', [{ x: 0.1, y: 0.75, s: 8.3, c: 0.6, e: 0.12, d: 0 }, { x: 1.2, y: 0.75, s: 8.35, c: 0.5, e: 0.12, d: 0 }], { cambre: 0 }));
+    // Patins : ils ne rentrent pas
+    const p = new Maille();
+    p.ajoute(cylindre('metal', [1.05, -1.55, -0.9], [1.05, -1.55, -4.1], 0.055, 10)).ajoute(cylindre('metal', [1.05, -1.55, -0.9], [1.05, -1.4, -0.55], 0.055, 10));
+    for (const z of [-1.7, -3.5]) p.ajoute(cylindre('metal', [0.4, -0.9, z], [1.05, -1.55, z], 0.045, 8));
+    m.symetrique(p);
+    const pieces = [
+      { nom: 'rotor', pos: [0, 1.76, -2.95], maille: rotor({ d: 10.8, pales: 4, largeur: 0.03 }), sens: -1, axe: 'y' },
+      { nom: 'rotor_queue', pos: [0.24, 1.1, -9.75], maille: rotor({ d: 1.9, pales: 2, largeur: 0.09, axe: 'x' }), sens: 1, axe: 'x' },
+    ];
+    pieces.push(...feux({ x: 1.22, y: 0.78, s: 8.5 }, [0, 2.0, 10.6], [1.4, 5.0], [-1.05, 3]));
+    return { maille: m, pieces, centre: { s: 2.95, y: 0 }, sol: -1.62, ref: { long: 13.0, env: 10.8 } };
+  },
+
+  // Bombardier B-52 : huit réacteurs en quatre nacelles doubles
+  b52: () => avion({
+    ref: { long: 48.5, env: 56.4 }, centre: { s: 21.5, y: 0.6 },
+    fuselage: { long: 47.6, l: 2.9, h: 3.5, carre: 2.7, nez: 5.4, queue: 14, queueBout: 0.3, queueHaut: 0.3, nezBas: 0.14, nezP: 2.0, nezQ: 0.62, mat: 'grisFonce' },
+    vitres: [[[0.42, 2], [0.60, 2], [0.64, 34], [0.47, 40]], [[0.48, 44], [0.65, 37], [0.74, 58], [0.58, 66]]],
+    aile: { y: 1.35, diedre: 2.2, emp: 0.6, mat: 'grisFonce',
+      sections: voilure(13.2, 37, [[1.2, 9.4, 0.14, 2], [10, 7.0, 0.11, 0.6], [19, 5.0, 0.1, 0], [27.9, 3.0, 0.09, -1]]) },
+    reacteurs: [{ x: 10.3, d: 1.15, l: 4.2, bas: 1.5, avant: 4.4, pales: 12, mat: 'grisFonce' }, { x: 11.6, d: 1.15, l: 4.2, bas: 1.5, avant: 3.5, pales: 12, mat: 'grisFonce' }, { x: 18.2, d: 1.15, l: 4.2, bas: 1.4, avant: 4.4, pales: 12, mat: 'grisFonce' }, { x: 19.5, d: 1.15, l: 4.2, bas: 1.4, avant: 3.5, pales: 12, mat: 'grisFonce' }],
+    derive: { mat: 'grisFonce', sections: deriveDe(36.6, 34, [[1.2, 8.2, 0.09], [2.2, 7.4, 0.1], [8.3, 3.4, 0.09], [8.5, 2.8, 0.05]]) },
+    empennage: { ...stab(0.9, 39.2, 38, [[0.9, 6.4], [7.7, 2.4], [7.9, 1.8, 0.05]], 0), mat: 'grisFonce' },
+    extra: [(m, f, pieces, surAile) => m.symetrique(ellipsoide('grisFonce', [23.4, surAile(23.4).y - 0.75, surAile(23.4).s + 1.6], [0.5, 0.5, 3.4]))],
+    train: { sol: -3.1, jambes: [{ x: 1.2, s: 13, haut: -1.5, roue: 0.7, ecart: 0.8 }, { x: 1.2, s: 29, haut: -1.5, roue: 0.7, ecart: 0.8 }] },
+  }),
+
+  // Bombardier B-1 : long nez, ailes mobiles (dessinées ouvertes), quatre réacteurs sous le ventre
+  b1: () => {
+    const C = [{ s: 0, l: 0.03, h: 0.03, y: -0.1 }, { s: 2.4, l: 0.6, h: 0.62, y: -0.05 }, { s: 6, l: 1.15, h: 1.3, y: 0.1, e: 2.2 }, { s: 13, l: 1.5, h: 1.45, y: 0.1, e: 2.4 }, { s: 18, l: 2.6, h: 1.45, y: 0.05, e: 2.6 }, { s: 28, l: 2.5, h: 1.35, y: 0.1, e: 2.6 }, { s: 36, l: 1.2, h: 1.1, y: 0.3, e: 2.2 }, { s: 43.5, l: 0.35, h: 0.45, y: 0.55 }, { s: 44.6, l: 0.05, h: 0.1, y: 0.6 }];
+    const m = new Maille();
+    m.ajoute(coque('grisFonce', C, { n: 32 }));
+    m.ajoute(peau('verre', C, 4.6, 6.2, -52, 52, { n: 8, dec: 0.02 }));
+    m.symetrique(aile('grisFonce', [{ x: 1.0, y: 0.2, s: 10, c: 16, e: 0.06, d: 0 }, { x: 5.2, y: 0.2, s: 18.6, c: 9.5, e: 0.09, d: 0 }], { cambre: 0.004 })); // emplanture fixe
+    m.symetrique(aile('grisFonce', voilure(20.4, 25, [[4.6, 5.0, 0.12], [12, 3.6, 0.1], [20.5, 2.0, 0.09], [20.9, 1.4, 0.05]]).map((q) => ({ ...q, y: 0.2 }))));
+    for (const x of [2.2, 3.85]) m.symetrique(reacteur({ x, y: -1.35, s: 25.2, d: 1.5, l: 8.2, matiere: 'grisFonce', pales: 12 }));
+    m.ajoute(derive('grisFonce', deriveDe(35.2, 45, [[0.9, 7.6, 0.08], [8.2, 2.5, 0.08]])));
+    m.symetrique(aile('grisFonce', voilure(38.2, 35, [[0.1, 5.2, 0.08], [6.8, 2.0, 0.08]]).map((q) => ({ ...q, y: 3.0 })), { cambre: 0 }));
+    const pieces = [train({ sol: -3.6, jambes: [{ x: 0, s: 6.8, haut: -1.0, roue: 0.45, ecart: 0.5 }, { x: 2.2, s: 25, haut: -1.0, roue: 0.58, ecart: 0.6, essieux: 2 }] })];
+    pieces.push(...feux({ x: 20.9, y: 0.22, s: 28.6 }, [0, 0.6, 44.6], [1.7, 14], [-1.5, 14]));
+    return { maille: m, pieces, centre: { s: 24.5, y: 0.1 }, sol: -3.6, ref: { long: 44.8, env: 41.8 } };
+  },
+
+  // U-2 : très longues ailes droites, presque un planeur
+  u2: () => {
+    const C = [{ s: 0, l: 0.04, h: 0.04, y: -0.1 }, { s: 1.5, l: 0.5, h: 0.52, y: 0 }, { s: 3.6, l: 0.72, h: 0.8, y: 0.05 }, { s: 8, l: 0.85, h: 0.85, y: 0.05, e: 2.2 }, { s: 12.5, l: 0.78, h: 0.75, y: 0.08 }, { s: 17, l: 0.5, h: 0.5, y: 0.2 }, { s: 18.6, l: 0.42, h: 0.42, y: 0.24 }];
+    const m = new Maille();
+    m.ajoute(coque('noir', C, { n: 26 }));
+    m.ajoute(coque('verre', [{ s: 2.5, l: 0.1, h: 0.05, y: 0.62 }, { s: 3.3, l: 0.4, h: 0.42, y: 0.6 }, { s: 4.4, l: 0.36, h: 0.38, y: 0.62 }, { s: 5.6, l: 0.12, h: 0.1, y: 0.7 }], { n: 20 }));
+    m.symetrique(coque('noir', [{ s: 5.0, x: 0.95, l: 0.2, h: 0.42, y: 0.1 }, { s: 6.2, x: 0.95, l: 0.36, h: 0.52, y: 0.1 }, { s: 9.5, x: 0.8, l: 0.3, h: 0.4, y: 0.1 }], { n: 18 }));
+    m.symetrique(aile('noir', voilure(7.6, 6, [[0.4, 4.6, 0.13], [9, 2.9, 0.11], [15.4, 1.3, 0.1], [15.7, 0.8, 0.05]]).map((q) => ({ ...q, y: 0.1 + q.x * 0.035, d: 2 }))));
+    m.symetrique(ellipsoide('noir', [5.6, 0.1, 8.8], [0.42, 0.45, 3.2])); // nacelles d'ailes
+    m.ajoute(derive('noir', deriveDe(14.6, 26, [[0.5, 3.6, 0.1], [4.0, 1.9, 0.1], [4.1, 1.5, 0.05]])));
+    m.symetrique(aile('noir', voilure(15.6, 12, [[0.1, 2.5, 0.1], [4.5, 1.1, 0.1]]).map((q) => ({ ...q, y: 0.55 })), { cambre: 0 }));
+    m.ajoute(disqueArriere('sombre', 0.36, [0, 0.24, 18.62], 20));
+    const pieces = [train({ sol: -1.55, jambes: [{ x: 0, s: 6.0, haut: -0.5, roue: 0.35, ecart: 0.25 }, { x: 0, s: 14.5, haut: -0.4, roue: 0.2, ecart: 0.18 }] })];
+    pieces.push(...feux({ x: 15.65, y: 0.66, s: 9.9 }, [0, 4.0, 18.6], [1.0, 8], [-0.85, 8]));
+    return { maille: m, pieces, centre: { s: 8.9, y: 0.1 }, sol: -1.55, ref: { long: 19.2, env: 31.4 } };
+  },
+
+  // B-2 : aile volante, sans fuselage ni dérive
+  b2: () => {
+    const m = new Maille();
+    const P = [[0, 0, 19.2, 0.17], [1.6, 1.05, 18.2, 0.17], [3.2, 2.1, 17.2, 0.15], [6, 3.9, 19.0, 0.12], [8.9, 5.8, 20.9, 0.1], [12.2, 7.9, 18.7, 0.1], [15.5, 10.05, 16.6, 0.11], [23.9, 15.5, 21.0, 0.09], [26.2, 17.0, 17.5, 0.03]];
+    m.symetrique(aile('grisFonce', P.map(([x, s, f, e]) => ({ x, y: x * 0.015, s, c: f - s, e, d: 1 })), { n: 12, cambre: 0.006 }));
+    m.ajoute(coque('grisFonce', [{ s: 0.8, l: 0.3, h: 0.1, y: 0.2 }, { s: 3.2, l: 1.6, h: 1.25, y: 0.35 }, { s: 7.5, l: 1.9, h: 1.6, y: 0.45 }, { s: 12.5, l: 1.4, h: 1.0, y: 0.35 }, { s: 16.5, l: 0.4, h: 0.2, y: 0.1 }], { n: 28 }));
+    const K = [{ s: 0.8, l: 0.3, h: 0.1, y: 0.2 }, { s: 3.2, l: 1.6, h: 1.25, y: 0.35 }, { s: 7.5, l: 1.9, h: 1.6, y: 0.45 }];
+    m.ajoute(peau('verre', K, 2.3, 3.5, -56, 56, { n: 8, dec: 0.03 }));
+    m.symetrique(coque('grisFonce', [{ s: 6.2, x: 4.3, l: 0.9, h: 0.5, y: 0.6 }, { s: 8, x: 4.3, l: 1.25, h: 0.95, y: 0.6 }, { s: 12, x: 4.2, l: 1.1, h: 0.6, y: 0.5 }, { s: 15, x: 4.1, l: 0.5, h: 0.15, y: 0.3 }], { n: 22 }));
+    m.symetrique(coque('sombre', [{ s: 6.05, x: 4.3, l: 0.7, h: 0.32, y: 0.72 }, { s: 6.35, x: 4.3, l: 0.8, h: 0.4, y: 0.72 }], { n: 20 }));
+    const pieces = [train({ sol: -2.9, jambes: [{ x: 0, s: 4.6, haut: -0.6, roue: 0.4, ecart: 0.5 }, { x: 5.3, s: 11.5, haut: -0.4, roue: 0.55, ecart: 0.7, essieux: 2 }] })];
+    pieces.push(...feux({ x: 25.8, y: 0.4, s: 17.4 }, [0, 0.1, 19.2], [2.0, 9], [-1.2, 8]));
+    return { maille: m, pieces, centre: { s: 10.5, y: 0 }, sol: -2.9, ref: { long: 21, env: 52.4 } };
+  },
+
+  // Véhicule d'aéroport (fourgonnette à gyrophare)
+  vehicle: () => {
+    const C = [{ s: 0, l: 0.78, h: 0.28, y: -0.35, e: 5 }, { s: 0.12, l: 0.88, h: 0.36, y: -0.3, e: 6 }, { s: 1.15, l: 0.92, h: 0.42, y: -0.25, e: 6 }, { s: 1.95, l: 0.9, h: 1.15, hb: 0.5, y: -0.17, e: 6 }, { s: 4.7, l: 0.9, h: 1.17, hb: 0.5, y: -0.17, e: 7 }, { s: 4.85, l: 0.85, h: 1.1, hb: 0.46, y: -0.17, e: 6 }];
+    const m = new Maille();
+    m.ajoute(coque('jaune', C, { n: 32, pas: 3 }));
+    m.ajoute(peau('verre', C, 1.25, 1.85, -38, 38, { n: 6, dec: 0.02 }));
+    m.symetrique(peau('verre', C, 2.1, 2.9, 48, 72, { n: 4, dec: 0.02 }));
+    for (const x of [0.82, -0.82]) for (const z of [-0.95, -3.95]) {
+      m.ajoute(cylindre('sombre', [x - 0.11, -0.72, z], [x + 0.11, -0.72, z], 0.34, 18)).ajoute(cylindre('metal', [x - 0.12, -0.72, z], [x + 0.12, -0.72, z], 0.17, 12));
+    }
+    m.ajoute(cylindre('jaune', [0, 1.0, -2.6], [0, 1.18, -2.6], 0.1, 12));
+    const pieces = [{ nom: 'feu_anticol', pos: [0, 1.22, -2.6] }];
+    return { maille: m, pieces, centre: { s: 2.4, y: 0 }, sol: -1.06, ref: { long: 4.85, env: 1.85 } };
+  },
+};
+
+fs.mkdirSync(SORTIE, { recursive: true });
+const choix = process.argv.slice(2);
+for (const [nom, f] of Object.entries(MODELES)) if (!choix.length || choix.includes(nom)) ecris(nom, f());

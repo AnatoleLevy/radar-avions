@@ -28,6 +28,24 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <link rel="stylesheet" href="style.css" />
+  <!-- Vue 3D (« Suivre cet avion ») : adresses de Three.js. Rien n'est téléchargé ici,
+       seulement au premier clic sur le bouton. « integrity » : le navigateur refuse un fichier modifié. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/"
+    },
+    "integrity": {
+      "https://unpkg.com/three@0.187.0/build/three.module.js": "sha256-EE9WFFiZciCUVWSQ14eq4GF8wvwzgvMd8C1yTqGu40E=",
+      "https://unpkg.com/three@0.187.0/build/three.core.js": "sha256-YT43D3Zjj974OSZkK/JW3JYVaEki3hzh9jqFg+XXhXg=",
+      "https://unpkg.com/three@0.187.0/examples/jsm/loaders/GLTFLoader.js": "sha256-UyrHJuEgA5rLzWz1QyjFesv3tDgXavqmlRJXEm0Rv/E=",
+      "https://unpkg.com/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js": "sha256-e9oqi6g2srz2fLk41Lnhu10bG8YWgXED7YWMC1gpbOc=",
+      "https://unpkg.com/three@0.187.0/examples/jsm/utils/SkeletonUtils.js": "sha256-sWMqcDIGw9gw3p/L5RVpZ3DQS3GhXua1CvptLDKYyG8=",
+      "https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.mjs": "sha256-aaq9drjxLA6iOte6oaokUL8Dd5JgwnzsGEwX2yVGjbw="
+    }
+  }
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -157,6 +175,7 @@
   <script src="shapes.js"></script>
   <script src="aircraft-types.js"></script>
   <script src="atc.js"></script>
+  <script src="suivi3d.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

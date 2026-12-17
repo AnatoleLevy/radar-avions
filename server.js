@@ -616,6 +616,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.glb': 'model/gltf-binary', // modèles 3D des avions
 };
 
 function sendJson(res, status, obj) {
@@ -797,7 +798,7 @@ const server = http.createServer(async (req, res) => {
     }
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': full.endsWith('.glb') ? 'max-age=86400' : 'no-cache', // modèles 3D : gardés un jour par le navigateur
     });
     res.end(data);
   });

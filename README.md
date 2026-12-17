@@ -236,10 +236,9 @@ Autres commandes possibles dans le dossier de l'application :
   n'apparaît donc surtout que pour les avions immatriculés aux États-Unis, au Canada ou en
   Australie. Si la fiche d'une base de données ne correspond pas à l'avion (immatriculation ou
   type différents, code réattribué), elle est ignorée plutôt que d'afficher une erreur.
-- Le bouton **Suivre** de la fiche garde l'avion au centre de la carte et **masque tous les
-  autres avions**. Le bouton **Arrêter** (ou déplacer la carte à la main) arrête le suivi et
-  les autres avions réapparaissent. Même sans ce bouton, l'avion choisi continue d'être suivi s'il sort de
-  la zone affichée.
+- Le bouton **Suivre cet avion** de la fiche masque tous les autres avions et ouvre une **vue
+  en 3D** qui accompagne l'avion (voir plus bas). **Arrêter le suivi** ramène la carte normale.
+  Même sans ce bouton, l'avion choisi continue d'être suivi s'il sort de la zone affichée.
 - Seule la **zone visible** de la carte est interrogée, toutes les 6 secondes.
 - **Vue large** : les sources limitent chaque recherche à un cercle d'environ 460 km.
   Quand l'écran montre plus grand, la carte est découpée en zones qui se chevauchent,
@@ -260,6 +259,53 @@ Autres commandes possibles dans le dossier de l'application :
   « Radar Avions - infos »). La fiche de l'aéroport les affiche dans « Actualités », avec la
   source. Cette tâche tourne sur le Mac : elle ne se fait que si l'application Claude est
   ouverte. Les actualités de plus de 36 heures disparaissent toutes seules.
+
+### Suivre un avion en 3D
+
+Ouvre la fiche d'un avion, puis clique sur **Suivre cet avion**. Le premier chargement prend une à
+quelques secondes (environ 1 Mo). Ensuite :
+
+- **Les valeurs** (altitude, vitesse, cap, montée ou descente) restent affichées en haut.
+- **Les réglages** (bouton avec les curseurs) : vue arrière, gauche, droite ou avant, zoom, angle,
+  altitude réelle ou exagérée (jusqu'à × 5, relief compris), photos satellite ou plan, relief.
+  Le site retient l'altitude, le fond et le relief choisis.
+- **À la souris ou au doigt** : glisse pour tourner autour de l'avion, molette ou pincement pour
+  zoomer, double-clic pour revenir à la vue de départ. **Au clavier** : flèches, `+`, `-`, et `Échap` pour arrêter.
+
+Bon à savoir :
+
+- **La vue a un petit retard volontaire** : 3 à 6 secondes d'habitude, 14 au plus. Le site attend la
+  position suivante pour faire glisser l'avion de l'une à l'autre, au lieu de le faire sauter.
+- **Si l'avion n'est plus capté**, un message s'affiche au bout de 40 secondes environ et la vue garde
+  sa dernière position. Elle repart toute seule s'il réapparaît : le passage inconnu est en gris.
+- **Ce qui est vrai, ce qui est déduit** : la position, l'altitude, la vitesse, le cap et le taux de
+  montée sont transmis par l'avion. L'inclinaison en virage est transmise par certains avions, sinon
+  calculée. Le train d'atterrissage sorti ou rentré est une déduction : aucune donnée ne le dit.
+- **Les avions ressemblent aux vrais** : 60 formes (A320, A350, 737, 777, 787, ATR, jets d'affaires,
+  hélicoptère, militaires…), à leur taille réelle si elle est connue. Un type rare reçoit la forme la plus proche.
+- **La peinture est celle de la compagnie** : environ 150 livrées, la plupart dessinées d'après des photos, avec le nom
+  ou le logo, les couleurs, les hublots et l'immatriculation. Les autres compagnies connues ont un avion
+  blanc avec leur logo et leur couleur. Les avions privés ont deux filets de couleur choisis au hasard
+  de leur immatriculation : ce n'est pas leur vraie peinture.
+- **La peinture peut différer de la réalité** : décoration spéciale, ancienne livrée ou avion loué. La photo
+  de la fiche montre l'avion tel qu'il est. Les petits avions à hélice, les planeurs et les hélicoptères
+  ne sont pas peints : leur couleur indique la catégorie.
+- **Si la 3D est impossible** (vieux navigateur, téléchargement bloqué), l'avion est suivi sur la
+  carte normale.
+
+Comment c'est fait (tout est gratuit, sans clé ni compte) :
+
+- **MapLibre GL JS** (licence BSD) dessine le sol incliné et les montagnes. **Three.js** (licence MIT)
+  dessine l'avion. deck.gl aurait aussi marché, mais il est fait pour afficher des milliers d'objets et
+  il est plus lourd. Ici il n'y en a qu'un seul, à orienter et à éclairer avec soin.
+- **Le relief** vient de [Mapterhorn](https://mapterhorn.com/attribution) (données publiques ouvertes).
+- **Les avions 3D** (dossier `public/modeles/`, format glTF) ont été créés pour ce projet et sont libres
+  de droits (CC0). Pour les modifier : change les mesures dans `outils/modeles3d.mjs`, puis lance
+  `node outils/modeles3d.mjs`. Augmente ensuite le nombre `MODELES` dans `public/suivi3d.js`, sinon les
+  navigateurs gardent les anciens pendant un jour.
+- **Les livrées** sont dans `public/livrees.js` : le site peint l'avion au moment où tu le suis. Les logos
+  viennent de pics.avs.io ; sans eux, le nom est écrit en lettres simples. Les noms, logos et couleurs des
+  compagnies restent leur propriété : ils servent ici seulement à reconnaître les avions.
 
 ### Écouter le contrôle aérien (ATC)
 
@@ -441,6 +487,8 @@ Sur render.com, ouvrez le service **radar-avions**, puis **Environment**, et mod
 | Le Mac demande d'autoriser « node » à recevoir des connexions | Tu peux refuser : le site reste accessible depuis ton ordinateur. Accepte seulement si tu veux l'ouvrir à ton téléphone (ALLOW_LAN=1). |
 | « Accès réservé à l'ordinateur… » sur un autre appareil | Normal : le site est privé. Lance `ALLOW_LAN=1 node server.js` pour l'ouvrir au Wi-Fi. |
 | `node: command not found` | Node.js n'est pas installé (étape 1), ou il faut fermer/rouvrir le Terminal. |
+| « La vue 3D n'a pas pu se charger » | Connexion lente, ou site unpkg.com bloqué (école, entreprise, bloqueur de publicité). L'avion est suivi sur la carte normale ; arrête le suivi et relance-le pour réessayer. |
+| La vue 3D est un peu floue | L'appareil est lent : le site dessine moins finement pour rester fluide. Ferme d'autres onglets, ou coupe le relief. |
 | La carte reste grise | Les tuiles OpenStreetMap ne se chargent pas : vérifie ta connexion. |
 
 Pour tester le basculement de source, tu peux simuler une panne d'adsb.fi :
@@ -461,6 +509,10 @@ public/airports.json    les grands aéroports du monde (OurAirports, domaine pub
 public/airports-atc.json   les aéroports à écouter (ATC) : fréquences et liens, à compléter librement
 public/atc-antennes.json   les antennes radio publiques qui captent les avions
 public/atc.js        l'écoute du contrôle aérien : calque, lecteur, choix de l'aéroport
+public/suivi3d.js    la vue 3D du bouton « Suivre cet avion »
+public/livrees.js    la peinture des avions en 3D : une livrée par compagnie
+public/modeles/      les avions en 3D (glTF, libres de droits)
+outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D
 public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
 render.yaml          la recette pour l'hébergeur gratuit Render (version en ligne)
 ```
@@ -478,4 +530,4 @@ render.yaml          la recette pour l'hébergeur gratuit Render (version en lig
   grâce à `public/airlines.js`, ou donnée par adsbdb.com quand la route est connue.
 
 Données ADS-B : adsb.fi (API ouverte, usage personnel, 1 requête/s max) et adsb.lol (ODbL). Carte : © contributeurs
-OpenStreetMap (ODbL).
+OpenStreetMap (ODbL). Relief de la vue 3D : Mapterhorn.

@@ -1,0 +1,1303 @@
+// =====================================================================
+//  Suivre un avion en 3D (bouton « Suivre cet avion » de la fiche)
+//
+//  Deux bibliothèques libres, gratuites et sans clé, téléchargées seulement au
+//  premier clic :
+//   - MapLibre GL JS (licence BSD) : la carte inclinée et le relief ;
+//   - Three.js (licence MIT) : l'avion, lu dans un fichier glTF (dossier modeles/).
+//
+//  Comment ça marche :
+//   1. Positions : on demande cet avion toutes les 3 secondes et on garde les
+//      positions réellement reçues, chacune avec son heure exacte.
+//   2. Mouvement : on rejoue ces positions avec quelques secondes de retard. Il y a
+//      ainsi toujours un point d'arrivée connu : l'avion glisse de l'un à l'autre
+//      au lieu de sauter.
+//   3. Caméra : elle est placée par rapport à l'avion, puis la carte est réglée pour
+//      être vue exactement du même endroit.
+//  Si la 3D est impossible (vieux navigateur, bibliothèques injoignables), le suivi
+//  continue sur la carte normale.
+// =====================================================================
+'use strict';
+
+window.Suivi3D = (function () {
+  const MAPLIBRE = 'https://unpkg.com/maplibre-gl@6.22.0/dist/';
+  const MAPLIBRE_CSS_HASH = 'sha256-arEplsNTFLFLLV/bChUbxAwgqUo7jvAhKMjoIgLObPI=';
+  // Relief : Mapterhorn (données publiques ouvertes, gratuit, sans clé). Les mers y sont à 0.
+  const RELIEF_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+  const RELIEF_PX = 512;
+  const RELIEF_MAXZOOM = 12; // au-delà, seules certaines régions sont couvertes
+  const RELIEF_COPY = 'relief <a href="https://mapterhorn.com/attribution">Mapterhorn</a>';
+
+  const RAD = Math.PI / 180;
+  const EARTH_M = 2 * Math.PI * 6371008.8; // tour de la Terre, même valeur que MapLibre
+  const KT_MS = 0.514444;                  // nœuds -> mètres par seconde
+  const LOAD_TIMEOUT_MS = 25000;           // au-delà, on garde le suivi sur la carte normale
+  const LOST_S = 40;                       // sans nouvelle position depuis ce délai : signal perdu
+  const FAR_JUMP_M = 4000;                 // l'avion réapparaît plus loin que ça : on repart de là
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const turn = (from, to) => ((((to - from) % 360) + 540) % 360) - 180; // plus court chemin entre deux caps
+  const part = (dt, tau) => 1 - Math.exp(-dt / tau);                    // part du chemin à faire en dt secondes
+
+  // La carte utilise la projection de Mercator : x et y vont de 0 à 1 sur le monde entier
+  const mercX = (lon) => (lon + 180) / 360;
+  const mercY = (lat) => (1 - Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2)) / Math.PI) / 2;
+  const lonOf = (x) => x * 360 - 180;
+  const latOf = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / RAD;
+  const perMetre = (lat) => 1 / (EARTH_M * Math.cos(lat * RAD)); // 1 mètre, en unités de carte, à cette latitude
+
+  // ---------------------------------------------------------------------
+  // Réglages de la vue, mémorisés dans le navigateur
+  // ---------------------------------------------------------------------
+  const opts = { k: 1, ground: 'satellite', relief: true };
+  try { Object.assign(opts, JSON.parse(localStorage.getItem('radar-3d') || '{}')); } catch { /* réglages illisibles : valeurs par défaut */ }
+  const saveOpts = () => localStorage.setItem('radar-3d', JSON.stringify(opts));
+
+  // ---------------------------------------------------------------------
+  // État
+  // ---------------------------------------------------------------------
+  let phase = 'off';   // 'off' | 'loading' (le suivi se fait sur la carte normale) | 'on'
+  let session = 0;     // change à chaque ouverture et fermeture : les réponses en retard sont ignorées
+  let hex = null;
+  let view = null;     // carte MapLibre + scène Three.js de la session
+  let ui = null;       // éléments de la page
+  let raf = 0;
+  let lastTs = 0;
+
+  // =====================================================================
+  // Bibliothèques
+  // =====================================================================
+  let libs = null;
+  // Peinture des avions (livrees.js), chargée seulement pour la 3D ; sans elle, l'avion reste blanc
+  const loadPaint = () => window.LIVREES || new Promise((ok) => {
+    const script = Object.assign(document.createElement('script'), { src: 'livrees.js', onload: ok, onerror: ok });
+    document.head.append(script);
+  });
+  function loadLibs() {
+    if (!libs) {
+      libs = (async () => {
+        if (!document.getElementById('maplibre-css')) {
+          const link = document.createElement('link');
+          Object.assign(link, { id: 'maplibre-css', rel: 'stylesheet', href: `${MAPLIBRE}maplibre-gl.css`, integrity: MAPLIBRE_CSS_HASH, crossOrigin: '' });
+          document.head.append(link);
+        }
+        const [maplibre, THREE, gltf] = await Promise.all([
+          import(`${MAPLIBRE}maplibre-gl.mjs`), import('three'), import('three/addons/loaders/GLTFLoader.js'), loadPaint(),
+        ]);
+        return { maplibre, THREE, GLTFLoader: gltf.GLTFLoader };
+      })();
+      libs.catch(() => { libs = null; }); // on réessaiera au prochain clic
+    }
+    return libs;
+  }
+
+  // Le navigateur sait-il afficher la 3D ?
+  let canDo = null;
+  function supported() {
+    if (canDo == null) {
+      try {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        canDo = Boolean(gl) && HTMLScriptElement.supports('importmap');
+        if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
+      } catch { canDo = false; }
+    }
+    return canDo;
+  }
+
+  // =====================================================================
+  // Positions reçues
+  // =====================================================================
+  const POLL_MS = () => (IS_LOCAL ? 3000 : 5000); // en ligne, plusieurs visiteurs se partagent les sources
+  let S = [];             // positions reçues, de la plus ancienne à la plus récente
+  let T = 0;              // instant rejoué (heure de la source, en millisecondes)
+  let transit = 0;        // plus petit délai constaté entre une position et son arrivée ici
+  let lag = 0;            // retard volontaire de la lecture
+  let arrivals = [];      // derniers délais et besoins de retard
+  let err = null;         // petit écart à effacer en douceur après une correction
+  let pollTimer = null;
+  let polling = false;
+  let okAt = 0;           // dernière réponse correcte
+  let misses = 0;         // réponses correctes sans nouvelle position
+  let lost = false;
+  let outage = false;
+
+  // Écart (en pieds) entre l'altitude affichée, mesurée par la pression de l'air comme sur
+  // tous les radars, et la vraie hauteur au-dessus de la mer. Près du sol, le calage de
+  // l'altimètre choisi par le pilote (QNH) donne la bonne hauteur ; plus haut, c'est le GPS.
+  function altOffset(ac) {
+    if (!isNum(ac.alt_baro)) return 0;
+    const gps = isNum(ac.alt_geom) ? ac.alt_geom - ac.alt_baro : 0;
+    const set = isNum(ac.nav_qnh) && Math.abs(ac.nav_qnh - 1013.25) > 0.4 ? ac.nav_qnh : weatherQnh(ac);
+    if (set == null) return gps;
+    return lerp(gps, 27.3 * (set - 1013.25), clamp((12000 - ac.alt_baro) / 6000, 0, 1));
+  }
+  // Avion bas qui ne transmet pas son calage : pression du bulletin météo d'un aéroport proche
+  // (les mêmes bulletins que dans les fiches d'aéroport)
+  function weatherQnh(ac) {
+    if (!(ac.alt_baro < 12000) || !isNum(ac.lat)) return null;
+    const near = airportList.map((a) => [(a[5] - ac.lat) ** 2 + ((a[6] - ac.lon) * Math.cos(ac.lat * RAD)) ** 2, a])
+      .filter(([d]) => d < 0.8).sort((a, b) => a[0] - b[0]).slice(0, 3); // moins de 100 km environ
+    for (const [, a] of near) {
+      const w = metarClient.get(a[0]);
+      if (!w || Date.now() - w.at > 1800000) { loadMetar(a); return null; } // demandé maintenant, utilisé à la prochaine position
+      if (w.loading) return null;
+      if (w.metar && isNum(w.metar.altim) && w.metar.altim > 850) return w.metar.altim;
+    }
+    return null;
+  }
+
+  function sampleOf(ac, t) {
+    const ground = isGround(ac);
+    const prev = S[S.length - 1];
+    let x = mercX(ac.lon);
+    if (prev) x += Math.round(prev.x - x); // passage de la ligne de changement de date
+    return {
+      t, x, y: mercY(ac.lat), lat: ac.lat, ground,
+      alt: altFt(ac) ?? (prev ? prev.alt : 0), off: ground ? (prev ? prev.off : 0) : altOffset(ac),
+      gs: isNum(ac.gs) ? ac.gs : null, hdg: headingOf(ac), roll: isNum(ac.roll) ? ac.roll : null,
+      vs: ground ? 0 : isNum(ac.baro_rate) ? ac.baro_rate : isNum(ac.geom_rate) ? ac.geom_rate : 0,
+    };
+  }
+
+  function addSample(s, arrivedAt) {
+    const prev = S[S.length - 1];
+    if (prev && s.t < prev.t + 250) return false; // même position que la dernière fois
+    const wait = arrivedAt - s.t;
+    const cut = prev && s.t - prev.t > 30000; // longue coupure : elle ne compte pas dans le rythme habituel
+    if (cut) { arrivals = []; lag = 0; }
+    arrivals.push({ wait, need: prev && !cut ? arrivedAt - prev.t : 0 });
+    if (arrivals.length > 10) arrivals.shift();
+    transit = Math.min(...arrivals.map((a) => a.wait));
+    // Retard de lecture : juste assez pour que la position suivante soit déjà là quand on en a besoin
+    const want = clamp(Math.max(POLL_MS(), ...arrivals.map((a) => a.need - transit)) + 400, 3000, 14000);
+    lag = !lag || want > lag ? want : lerp(lag, want, 0.2);
+
+    if (prev) {
+      const gap = Math.hypot(s.x - prev.x, s.y - prev.y) / perMetre(s.lat);
+      const speed = Math.max(prev.gs || 0, s.gs || 0, 60) * KT_MS;
+      const strange = gap > FAR_JUMP_M && gap > ((s.t - prev.t) / 1000) * speed * 1.6 + 1000; // incohérente avec la précédente
+      if (strange || s.t - prev.t > 90000) { S = []; jump(); } // ou trop long trou : on repart de la nouvelle position
+    }
+    const before = S.length && T ? poseAt(T) : null;
+    S.push(s);
+    if (S.length > 60) S.shift();
+    if (before) {
+      // La trajectoire vient de se préciser : on garde l'avion où il est à l'écran et on efface l'écart en douceur
+      const after = poseAt(T);
+      err.x += before.x - after.x; err.y += before.y - after.y; err.alt += before.alt - after.alt;
+      if (Math.hypot(err.x, err.y) / perMetre(s.lat) > FAR_JUMP_M) jump(); // page restée longtemps en arrière-plan
+    } else {
+      T = arrivedAt - transit - lag;
+      pose = null;
+    }
+    return true;
+  }
+
+  async function poll() {
+    clearTimeout(pollTimer);
+    if (phase === 'off' || polling || document.hidden) return;
+    const my = session;
+    const startedAt = Date.now();
+    polling = true;
+    let next = POLL_MS();
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      let d;
+      try {
+        const res = await fetch(`${API}/api/aircraft/hex?hex=${encodeURIComponent(hex)}`, { cache: 'no-store', signal: ctrl.signal });
+        d = await res.json();
+      } finally { clearTimeout(timer); }
+      if (my !== session) return;
+      if (!d.ok) throw new Error('sources');
+      onData(d);
+      if (lost) next = 10000; // avion perdu : on continue de le chercher, moins souvent
+    } catch {
+      if (my !== session) return;
+      onFail();
+      next = 5000;
+    } finally {
+      polling = false;
+      if (phase !== 'off') pollTimer = setTimeout(poll, my === session ? Math.max(1200, next - (Date.now() - startedAt)) : 0);
+    }
+  }
+
+  function onData(d) {
+    const now = Date.now();
+    okAt = now;
+    if (outage) { outage = false; showMessage(); }
+    const ac = (d.aircraft || []).find((a) => a.hex && a.hex.toLowerCase() === hex);
+    let added = false;
+    if (ac && isNum(ac.lat) && isNum(ac.lon) && !(ac.seen_pos > 60)) {
+      const clock = Math.abs(d.now - d.fetchedAt) < 15000 ? d.now : d.fetchedAt; // heure de la source, si elle est crédible
+      added = addSample(sampleOf(ac, clock - (ac.seen_pos || 0) * 1000), now);
+    }
+    ingestFollowed(hex, d, added); // fiche, trace et carte normale à jour
+    if (phase === 'on') updateName();
+    const age = S.length ? (now - transit - S[S.length - 1].t) / 1000 : (now - openedAt) / 1000;
+    misses = added ? 0 : misses + 1;
+    if (added && lost) setLost(false);
+    else if (!added && !lost && misses >= 3 && age > LOST_S) setLost(true);
+    else if (lost) setLost(true); // la durée affichée avance
+  }
+
+  function onFail() {
+    if (Date.now() - okAt > 15000 && !outage) { outage = true; showMessage(); }
+    followedSourceDown(); // pastille de la barre du haut
+  }
+
+  function setLost(v) {
+    if (v && !lost && pose && S.length) {
+      // L'avion avait été prolongé tout droit : il revient doucement à sa dernière position reçue
+      const z = S[S.length - 1];
+      err = { x: pose.x - z.x, y: pose.y - z.y, alt: pose.alt - z.alt };
+      T = z.t;
+    }
+    lost = v;
+    const p = planes.get(hex);
+    if (p) p.lost = v;
+    if (v && selectedHex === hex) renderLive();
+    showMessage(v ? null : 'found');
+  }
+
+  // =====================================================================
+  // Hauteur du sol, en mètres au-dessus de la mer : lue dans les mêmes tuiles d'altitude que
+  // le relief, mais disponible même sous l'avion (hors de l'image) ou quand le relief est coupé
+  // =====================================================================
+  const DEM_Z = 9;
+  const demTiles = new Map(); // "x/y" -> hauteurs de la tuile (null pendant le chargement ou en cas d'échec)
+  let demLoaded = 0;
+  function groundAt(x, y) {
+    const n = 1 << DEM_Z;
+    const px = (((x % 1) + 1) % 1) * n, py = clamp(y, 0, 0.999999) * n;
+    const tx = Math.floor(px), ty = Math.floor(py), key = `${tx}/${ty}`;
+    const tile = demTiles.get(key);
+    if (tile === undefined) {
+      demTiles.set(key, null);
+      if (demTiles.size > 40) demTiles.delete(demTiles.keys().next().value);
+      loadDem(key);
+    }
+    return tile ? tile[Math.floor((py - ty) * RELIEF_PX) * RELIEF_PX + Math.floor((px - tx) * RELIEF_PX)] : null;
+  }
+  async function loadDem(key) {
+    const out = new Float32Array(RELIEF_PX * RELIEF_PX);
+    try {
+      const [x, y] = key.split('/');
+      const res = await fetch(RELIEF_URL.replace('{z}', DEM_Z).replace('{x}', x).replace('{y}', y));
+      if (res.status !== 404) { // 404 : pleine mer, hauteur 0
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const img = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+        const c = Object.assign(document.createElement('canvas'), { width: RELIEF_PX, height: RELIEF_PX }).getContext('2d', { willReadFrequently: true });
+        c.drawImage(img, 0, 0, RELIEF_PX, RELIEF_PX);
+        const { data } = c.getImageData(0, 0, RELIEF_PX, RELIEF_PX);
+        for (let i = 0; i < out.length; i++) out[i] = Math.max(0, data[i * 4] * 256 + data[i * 4 + 1] + data[i * 4 + 2] / 256 - 32768);
+      }
+      demTiles.set(key, out);
+      demLoaded++;
+    } catch { setTimeout(() => demTiles.delete(key), 20000); } // on réessaiera plus tard
+  }
+
+  // Hauteur à dessiner pour une altitude réelle. Avec le relief : l'altitude elle-même. Sans relief,
+  // la carte est plate, au niveau de la mer : près du sol, on retire la hauteur du terrain, sinon un
+  // avion posé à Madrid (600 m) flotterait au-dessus de la piste.
+  function drawnHeight(real, ground) {
+    if (opts.relief || ground == null) return real;
+    return real - ground * clamp(1 - (real - ground - 1500) / 3000, 0, 1);
+  }
+
+  // =====================================================================
+  // Mouvement : position à n'importe quel instant, entre deux positions reçues
+  // =====================================================================
+  let pose = null; // ce qui est affiché maintenant
+
+  // Vitesse au point i, en unités de carte par seconde
+  function velocity(i) {
+    const a = S[i];
+    if (a.gs != null && !a.ground) {
+      const v = a.gs * KT_MS * perMetre(a.lat);
+      return [v * Math.sin(a.hdg * RAD), -v * Math.cos(a.hdg * RAD)];
+    }
+    const b = S[Math.max(0, i - 1)], c = S[Math.min(S.length - 1, i + 1)];
+    const dt = (c.t - b.t) / 1000;
+    return dt > 0 ? [(c.x - b.x) / dt, (c.y - b.y) / dt] : [0, 0];
+  }
+
+  function poseAt(t) {
+    let i = S.length - 1;
+    const z = S[i];
+    if (t >= z.t || i === 0) {
+      // Pas encore de position suivante : on prolonge tout droit, de moins en moins (14 s au plus)
+      const d = (t - z.t) / 1000;
+      const e = d <= 8 ? Math.max(d, -20) : 8 + 6 * (1 - Math.exp(-(d - 8) / 6));
+      const v = velocity(i);
+      const moving = z.ground ? 0 : 1;
+      return { ...z, x: z.x + v[0] * e, y: z.y + v[1] * e, alt: Math.max(0, z.alt + (Math.abs(z.vs) > 100 ? (z.vs / 60) * e : 0) * moving), air: moving, guess: d > 1.5 };
+    }
+    while (i > 1 && S[i - 1].t > t) i--;
+    const a = S[i - 1], b = S[i];
+    const dt = (b.t - a.t) / 1000;
+    const u = clamp((t - a.t) / (b.t - a.t), 0, 1);
+    // Courbe qui passe par les deux points avec la bonne vitesse et la bonne direction à chacun
+    const cx = b.x - a.x, cy = b.y - a.y, len = Math.hypot(cx, cy);
+    const tangent = (v) => {
+      const l = Math.hypot(v[0], v[1]) * dt;
+      const f = l > 2 * len ? (2 * len) / l : 1; // garde-fou : la courbe ne fait jamais de boucle
+      return [v[0] * dt * f, v[1] * dt * f];
+    };
+    const m0 = tangent(velocity(i - 1)), m1 = tangent(velocity(i));
+    const u2 = u * u, u3 = u2 * u;
+    const h0 = 2 * u3 - 3 * u2 + 1, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2;
+    return {
+      x: h0 * a.x + h1 * m0[0] + h2 * b.x + h3 * m1[0],
+      y: h0 * a.y + h1 * m0[1] + h2 * b.y + h3 * m1[1],
+      alt: a.ground !== b.ground ? (b.ground ? a.alt : b.alt) : lerp(a.alt, b.alt, u), // posé ou décollage : « air » fait la transition
+      off: lerp(a.off, b.off, u),
+      gs: a.gs == null || b.gs == null ? b.gs ?? a.gs : lerp(a.gs, b.gs, u),
+      hdg: a.hdg + turn(a.hdg, b.hdg) * u,
+      vs: lerp(a.vs, b.vs, u),
+      roll: a.roll == null || b.roll == null ? b.roll ?? a.roll : lerp(a.roll, b.roll, u),
+      air: lerp(a.ground ? 0 : 1, b.ground ? 0 : 1, u * u * (3 - 2 * u)), // 0 = au sol, 1 = en vol, en douceur
+      ground: u < 0.5 ? a.ground : b.ground,
+      guess: false,
+    };
+  }
+
+  // L'écart est trop grand pour être effacé en douceur : l'avion passe directement à sa nouvelle position
+  function jump() {
+    pose = null;
+    err = { x: 0, y: 0, alt: 0 };
+    if (view) view.jumped = true;
+  }
+
+  // Fait avancer l'horloge de lecture, puis calcule ce qu'il faut afficher.
+  // real : temps vraiment écoulé (s) ; dt : le même, limité pour que les mouvements restent doux
+  function advance(dt, real) {
+    if (lost) {
+      T = S[S.length - 1].t; // signal perdu : on reste sur la dernière position reçue
+    } else {
+      T += real * 1000; // au rythme réel, même si l'appareil affiche peu d'images
+      const late = Date.now() - transit - lag - T;
+      if (Math.abs(late) > 12000) { T += late; jump(); } // signal retrouvé après une coupure
+      else T += real * 1000 * clamp(late / 6000, -0.12, 0.2); // on se recale sans que cela se voie
+    }
+    const q = poseAt(T);
+    const fade = Math.exp(-dt / 1.6);
+    err.x *= fade; err.y *= fade; err.alt *= fade;
+    const x = q.x + err.x, y = q.y + err.y;
+    const hold = lost || (q.ground && !(q.gs > 1));
+    if (!pose) {
+      pose = { x, y, alt: q.alt, off: q.off, hdg: q.hdg, vs: q.vs, gs: q.gs, roll: 0, spin: 0, air: q.air, pitch: 0 };
+    }
+    const before = pose.hdg;
+    Object.assign(pose, { x, y, lat: latOf(y), lon: lonOf(x), ground: q.ground, air: q.air, guess: q.guess && !lost });
+    pose.alt += (q.alt + err.alt - pose.alt) * part(dt, 0.6);
+    pose.off += (q.off - pose.off) * part(dt, 4);
+    pose.gs = q.gs == null ? null : pose.gs == null ? q.gs : pose.gs + (q.gs - pose.gs) * part(dt, 0.6);
+    pose.vs += (q.vs - pose.vs) * part(dt, 1);
+    pose.hdg += turn(pose.hdg, q.hdg) * part(dt, 0.5);
+    // Inclinaison en virage : transmise par l'avion (« roll »), sinon déduite de sa vitesse de virage
+    const rate = dt > 0 ? turn(before, pose.hdg) / dt : 0; // degrés par seconde
+    pose.rate = (pose.rate || 0) + (rate - (pose.rate || 0)) * part(dt, 0.8);
+    const bank = q.roll != null ? q.roll : Math.atan(((pose.gs || 0) * KT_MS * pose.rate * RAD) / 9.81) / RAD;
+    pose.roll += ((hold ? 0 : clamp(bank, -60, 60)) * pose.air - pose.roll) * part(dt, 0.7);
+  }
+
+  // =====================================================================
+  // Caméra
+  // =====================================================================
+  const SIDES = { arriere: 0, gauche: 90, droite: -90, avant: 180 }; // direction du regard par rapport au cap
+  const OPENING = 60; // vue de départ : de trois quarts arrière, pour lire le nom de la compagnie (0 = derrière, 90 = côté gauche)
+  const cam = { az: 0, azTo: 0, angle: 14, angleTo: 14, dist: 0, distTo: 0, hdg: 0, lift: 0 };
+  let sizeM = 38; // plus grande dimension de l'avion suivi
+
+  // Le zoom va de 0 (loin) à 1 (tout près), de façon régulière pour l'œil
+  const distRange = () => [sizeM * 1.1, 250000];
+  const zoomToDist = (z) => { const [a, b] = distRange(); return b * Math.pow(a / b, z); };
+  const distToZoom = (d) => { const [a, b] = distRange(); return Math.log(d / b) / Math.log(a / b); };
+  // Distance de départ : l'avion occupe environ 40 % de la place libre (plus sur un écran étroit)
+  function startDist() {
+    const fov = 36.87 * RAD, w = box.total - box.left, h = box.full - box.top - box.bottom;
+    const share = w < 600 ? 0.7 : 0.4;
+    return (sizeM / (2 * Math.tan(fov / 2) * share)) * (box.full / Math.min(w, h * 1.6));
+  }
+
+  // Place libre à l'écran : la fiche couvre la gauche (ordinateur), les valeurs le haut, les boutons le bas
+  let box = { left: 0, top: 0, bottom: 0, full: 800, total: 1200 };
+  const pad = { left: 0, top: 0, bottom: 0 }; // rejoint « box » en douceur
+  function measure() {
+    const r = ui.root.getBoundingClientRect(), phone = innerWidth <= 760;
+    const left = !phone && !els.panel.hidden ? Math.round(els.panel.getBoundingClientRect().right) : 0;
+    const top = ui.hud.getBoundingClientRect().bottom - r.top;
+    const foot = ui.foot.getBoundingClientRect(), ctl = ui.ctl.getBoundingClientRect();
+    const low = !ui.ctl.hidden && ctl.bottom <= foot.top + 1 ? ctl : foot; // écran étroit : les réglages sont au-dessus des boutons
+    box = { left, top: Math.round(top), bottom: Math.round(r.bottom - low.top), full: r.height || innerHeight, total: r.width || innerWidth };
+  }
+
+  function moveCamera(dt) {
+    cam.az += turn(cam.az, cam.azTo) * part(dt, 0.35);
+    cam.angle += (cam.angleTo - cam.angle) * part(dt, 0.25);
+    cam.dist *= Math.pow(cam.distTo / cam.dist, part(dt, 0.25));
+    cam.hdg += turn(cam.hdg, pose.hdg) * part(dt, 1.1); // la caméra suit les virages avec un peu de souplesse
+    const { m } = view;
+
+    // Hauteur de l'avion à l'écran (mètres au-dessus du niveau de la mer, exagération comprise)
+    const k = opts.k;
+    const dem = groundAt(pose.x, pose.y);
+    const real = (pose.alt + pose.off) * FT_TO_M;
+    pose.height = dem == null ? null : Math.max(0, real - dem) * pose.air; // hauteur au-dessus du sol (m)
+    let here = 0; // hauteur du sol dessiné sous l'avion
+    if (opts.relief) {
+      here = (m.getTerrain() && m.queryTerrainElevation([pose.lon, pose.lat])) || 0;
+      if (dem != null && Math.abs(here - dem * k) > 60 * k) here = dem * k; // relief pas encore chargé ici
+    }
+    pose.floor = pose.floor == null ? here : pose.floor + (here - pose.floor) * part(dt, 0.4);
+    pose.z = Math.max(lerp(pose.floor + view.legs, drawnHeight(real, dem) * k, pose.air), pose.floor + view.legs);
+
+    // Angle du regard : jamais de caméra sous une montagne
+    const bearing = cam.hdg + cam.az;
+    let tilt = (90 - cam.angle) * RAD;
+    const s0 = perMetre(pose.lat);
+    const back = cam.dist * Math.sin(tilt);
+    const camLon = lonOf(pose.x - back * Math.sin(bearing * RAD) * s0), camLat = latOf(pose.y + back * Math.cos(bearing * RAD) * s0);
+    const under = m.getTerrain() ? m.queryTerrainElevation([camLon, camLat]) || 0 : 0;
+    const need = clamp((under + Math.max(3, cam.dist * 0.04) - pose.z) / cam.dist, -1, 0.98); // sinus de l'angle minimal
+    const lift = Math.max(0, Math.asin(need) - cam.angle * RAD);
+    cam.lift += (lift - cam.lift) * part(dt, lift > cam.lift ? 0.15 : 0.8);
+    tilt = clamp(tilt - cam.lift, 4 * RAD, 86.5 * RAD);
+
+    // La carte MapLibre se règle par le point visé au niveau de la mer : on le calcule pour que
+    // son œil tombe exactement sur notre caméra
+    const b = bearing * RAD;
+    const h = pose.z + cam.dist * Math.cos(tilt);
+    let s = s0, lat = pose.lat, x = pose.x, y = pose.y;
+    for (let i = 0; i < 3; i++) {
+      x = pose.x + pose.z * Math.tan(tilt) * Math.sin(b) * s;
+      y = clamp(pose.y - pose.z * Math.tan(tilt) * Math.cos(b) * s, 0.0005, 0.9995);
+      lat = latOf(y);
+      s = perMetre(lat);
+    }
+    const eye = (0.5 * ui.map.clientHeight) / Math.tan((m.getVerticalFieldOfView() * RAD) / 2); // distance de l'œil, en pixels
+    const zoom = Math.log2(eye / ((h / Math.cos(tilt)) * s * 512));
+    Object.assign(view, { tilt, bearing: b, s, eye });
+    for (const k of ['left', 'top', 'bottom']) pad[k] += (box[k] - pad[k]) * part(dt, 0.2);
+    m.jumpTo({ center: [lonOf(x), lat], zoom, bearing, pitch: tilt / RAD, elevation: 0, padding: { ...pad, right: 0 } });
+  }
+
+  // =====================================================================
+  // Scène : l'avion, dessiné par Three.js dans la même image que la carte.
+  // Repère en mètres, centré sur l'avion : x vers l'est, y vers le nord, z vers le haut.
+  // =====================================================================
+  // Un modèle par silhouette du site, et des variantes plus ressemblantes selon le type exact :
+  // [silhouette du site, modèle 3D, types concernés]
+  const VARIANTS = [
+    ['quad4', 'cargo4', /^(C17|C5M|IL76|B46\d|RJ\w\w)$/],
+    ['jumbo4', 'cargo4', /^(A124|A225|AN22)$/],
+    ['tri', 'rearjet', /^(B72\d|TU54)$/],
+    ['turboprop4', 'turboprop', /^(C160|ATL2|E2C|E2D)$/],
+    ['turboprop', 'light', /^(C208|PC6T)$/],
+    ['turboprop', 'bimoteur', /^(A748|ATP|SF34|SB20|JS\d\d|B190|B350|BE\w\w|E1[12]0|SW[2-4]|P180|PA\d\d|C404|F406|C414|C421|C340|C310|DA[46]2)$/],
+    ['light', 'legerbas', /^(P28\w?|P32\w?|P46\w?|PA2[458]|PA3\d|PA46|SR2\d|S22T|DR\d\d|DA[24]0|DV20|BE\d\d|M20\w?|TB[1-3]\d|TBM\d|RV\d|PC12|AA5|AT3|WT9|R200|R300|EV97|G115|COL4|CRUZ|SPIT|YK52|CAP\d|EXTR|T28|A210)$/],
+    ['fighter', 'delta', /^(EUFI|RFAL|M2000|MIR[24]|GRIF|J39|SB39)$/],
+    ['fighter', 'fighter2', /^(F15|F18\w?|FA18|F22|F35|F14|SU[23]\d|MG\d\d)$/],
+  ];
+  // Avions de ligne : un modèle 3D aux vraies mesures pour chaque version
+  const EXACT = new Map(Object.entries({
+    a319: 'A318 A319', narrow: 'A320', a321: 'A321', a19n: 'A19N', a20n: 'A20N C919', a21n: 'A21N', a220: 'BCS3', a221: 'BCS1',
+    b733: 'B732 B733 B734 B735', b737: 'B736 B737', b738: 'B738 P8 E737', b739: 'B739', b37m: 'B37M', b38m: 'B38M', b39m: 'B39M B3XM',
+    b752: 'B752 B753 T204', b763: 'B762 B763 B764 K46 KC46', b772: 'B772', b77l: 'B77L', b777: 'B773 B77W B779 B778', b788: 'B788', b789: 'B789', b78x: 'B78X',
+    b747: 'B741 B742 B743 B744 B74D B74R B74S', b748: 'B748', jumbo4: 'A388', tri: 'MD11 DC10', md80: 'MD81 MD82 MD83 MD87 MD88 MD90 B712 DC91 DC93 DC95',
+    wide: 'A306 A30B A310 A333', a332: 'A332', a339: 'A338 A339', quad4: 'A342 A343', a346: 'A345 A346', a350: 'A359', a35k: 'A35K',
+    e170: 'E170 E75S E75L', e190: 'E190 E195 E290 SU95 AJ27', e295: 'E295', rearjet: 'CRJ7 CRJ9 CRJX F70 F100', crj2: 'CRJ1 CRJ2', e145: 'E135 E145 E45X',
+    turboprop: 'AT72 AT73 AT75 AT76', at45: 'AT43 AT44 AT45 AT46', dh8d: 'DH8A DH8B DH8C DH8D',
+  }).flatMap(([nom, types]) => types.split(' ').map((t) => [t, nom])));
+  function modelFor(p) {
+    const t = SHAPES.typeTrusted(p.ac) ? String(p.ac.t || '').toUpperCase() : '';
+    if (EXACT.has(t)) return EXACT.get(t);
+    const v = t && VARIANTS.find(([shape, , re]) => shape === p.shape && re.test(t));
+    return v ? v[1] : SHAPES.all.includes(p.shape) ? p.shape : 'narrow';
+  }
+  const MODELES = 2; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const models = new Map(); // nom -> promesse du fichier glTF
+  function loadModel(L3, name) {
+    if (!models.has(name)) {
+      const job = new L3.GLTFLoader().loadAsync(`modeles/${name}.glb?v=${MODELES}`);
+      job.catch(() => models.delete(name));
+      models.set(name, job);
+    }
+    return models.get(name);
+  }
+
+  function buildScene(THREE) {
+    const scene = new THREE.Scene();
+    const camera = new THREE.Camera();
+    camera.matrixAutoUpdate = false;
+    const sky = new THREE.HemisphereLight('#dcebff', '#8d8674', 0.9);
+    sky.position.set(0, 0, 1);
+    const sun = new THREE.DirectionalLight('#fff2dc', 2.4);
+    sun.position.set(-0.45, -0.35, 0.85);
+    scene.add(sky, sun, sun.target);
+    const plane = new THREE.Group();
+    plane.matrixAutoUpdate = false;
+    scene.add(plane);
+    const marks = new THREE.Group(); // trait vertical et cercle : où se trouve l'avion au-dessus du sol
+    scene.add(marks);
+    return { scene, camera, plane, sun, marks };
+  }
+
+  // Lumière : le vrai soleil, à cette heure et à cet endroit (formules simplifiées, à 1° près).
+  // Très bas ou couché, il est remonté : l'avion doit rester bien visible.
+  function placeSun() {
+    const d = Date.now() / 86400000 - 10957.5; // jours depuis le 1er janvier 2000 à midi
+    const g = (357.529 + 0.98560028 * d) * RAD;
+    const l = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, tiltE = 23.439 * RAD;
+    const dec = Math.asin(Math.sin(tiltE) * Math.sin(l)), ra = Math.atan2(Math.cos(tiltE) * Math.sin(l), Math.cos(l));
+    const H = (280.46061837 + 360.98564736629 * d + pose.lon) * RAD - ra, la = pose.lat * RAD;
+    const x = -Math.cos(dec) * Math.sin(H), y = Math.sin(dec) * Math.cos(la) - Math.cos(dec) * Math.sin(la) * Math.cos(H);
+    const z = Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H); // sinus de la hauteur du soleil
+    if (z > -0.05) view.sun.position.set(x, y, Math.max(z, 0.4)).normalize();
+    else view.sun.position.set(-0.42, -0.33, 0.85);
+    view.sun.position.multiplyScalar(sizeM * 1.5); // à distance de l'avion : nécessaire pour calculer son ombre
+    view.sun.color.set(z > 0.35 || z < -0.05 ? '#fff2dc' : '#ffe0b4'); // plus chaude quand il est bas
+  }
+
+  // Reflets : un ciel clair au-dessus, un sol brun en dessous
+  function skyReflection(THREE, renderer) {
+    const geo = new THREE.SphereGeometry(10, 24, 24);
+    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+    const stops = [[-1, '#4b463c'], [-0.08, '#8d8675'], [0.02, '#f3f6fa'], [0.35, '#a9c8ea'], [1, '#5f95d2']];
+    for (let i = 0; i < pos.count; i++) {
+      const h = pos.getZ(i) / 10;
+      let j = 1;
+      while (j < stops.length - 1 && h > stops[j][0]) j++;
+      const u = clamp((h - stops[j - 1][0]) / (stops[j][0] - stops[j - 1][0]), 0, 1);
+      c.set(stops[j - 1][1]).lerp(new THREE.Color(stops[j][1]), u).toArray(col, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const dome = new THREE.Scene();
+    dome.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    const gen = new THREE.PMREMGenerator(renderer);
+    const { texture } = gen.fromScene(dome, 0.02);
+    gen.dispose();
+    geo.dispose();
+    return texture;
+  }
+
+  // Ruban coloré d'épaisseur constante à l'écran. Points : { x, y, z } en mètres, couleur, pale.
+  function makeRibbon(THREE, width) {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { px: { value: 0.001 }, width: { value: width } },
+      vertexShader: `
+        attribute vec3 before, after; attribute vec4 tint; attribute float side;
+        uniform float px, width; varying vec4 vTint; varying float vSide;
+        void main() {
+          vec4 p = modelViewMatrix * vec4(position, 1.0);
+          vec3 d = (modelViewMatrix * vec4(after, 1.0)).xyz - (modelViewMatrix * vec4(before, 1.0)).xyz;
+          vec3 n = cross(d, p.xyz);
+          p.xyz += normalize(n + vec3(1e-9)) * side * width * px * max(-p.z, 0.01);
+          vTint = tint; vSide = side;
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: `
+        varying vec4 vTint; varying float vSide;
+        void main() {
+          float a = vTint.a * (1.0 - smoothstep(0.55, 1.0, abs(vSide)));
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(vTint.rgb, a);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+    mesh.frustumCulled = false;
+    mesh.setPoints = (pts) => {
+      const n = pts.length, P = new Float32Array(n * 6), B = new Float32Array(n * 6), A = new Float32Array(n * 6), C = new Float32Array(n * 8), S2 = new Float32Array(n * 2);
+      const idx = [];
+      pts.forEach((p, i) => {
+        const b = pts[Math.max(0, i - 1)], a = pts[Math.min(n - 1, i + 1)];
+        for (let k = 0; k < 2; k++) {
+          const j = i * 2 + k;
+          P.set([p.x, p.y, p.z], j * 3); B.set([b.x, b.y, b.z], j * 3); A.set([a.x, a.y, a.z], j * 3);
+          C.set([p.c.r, p.c.g, p.c.b, p.a], j * 4); S2[j] = k ? 1 : -1;
+        }
+        if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('before', new THREE.BufferAttribute(B, 3));
+      g.setAttribute('after', new THREE.BufferAttribute(A, 3)); g.setAttribute('tint', new THREE.BufferAttribute(C, 4)); g.setAttribute('side', new THREE.BufferAttribute(S2, 1));
+      g.setIndex(idx);
+      mesh.geometry.dispose();
+      mesh.geometry = g;
+    };
+    return mesh;
+  }
+
+  // ---------------------------------------------------------------------
+  // Trajet en 3D : ce que le site a enregistré avant l'ouverture de la vue (« past »), puis le
+  // chemin réellement parcouru à l'écran (« live »). Couleur selon l'altitude, comme sur la carte.
+  // ---------------------------------------------------------------------
+  function trailPoint(x, y, real, ft, ground, dashed) {
+    const c = new view.THREE.Color(dashed ? '#9aa0a6' : altColor(ft, ground));
+    return { mx: x, my: y, real, c, a: dashed ? 0.35 : 0.9, ground };
+  }
+  function buildPast() {
+    const p = planes.get(hex);
+    if (!p || !S.length) return;
+    const first = S[0];
+    const off = altOffset(p.ac), altNow = Math.max(1000, altFt(p.ac) || 0);
+    const pts = [];
+    let prev = null;
+    for (const t of p.history.trail) {
+      if (t[4] * 1000 > Math.min(first.t, view.startT) - 500) break;
+      let x = mercX(t[1]);
+      x += Math.round(first.x - x);
+      const y = mercY(t[0]);
+      const ft = t[2] || 0;
+      const real = (ft + off * clamp(ft / altNow, 0, 1)) * FT_TO_M;
+      pts.push({ ...trailPoint(x, y, real, ft, t[3], prev && t[4] - prev[4] > 300), past: true });
+      prev = t;
+    }
+    view.past = pts;
+    view.pastMark = pastMark(p);
+    drawPast();
+  }
+  // Le trajet d'avant l'ouverture peut arriver après coup (le serveur l'envoie à part)
+  const pastMark = (p) => (p.history.trail.length ? `${p.history.trail[0][4]}` : '');
+  // Coordonnées dans la scène : mètres autour du point de départ de la vue, hauteur sans exagération
+  function place(q) {
+    const o = view.origin;
+    const dem = q.ground || !opts.relief ? groundAt(q.mx, q.my) : null;
+    if (dem == null && (q.ground || !opts.relief)) view.needDem = true;
+    q.x = (q.mx - o.x) / o.s;
+    q.y = -(q.my - o.y) / o.s;
+    q.z = q.ground ? (opts.relief ? dem || 0 : 0) + 2 : drawnHeight(q.real, dem);
+    return q;
+  }
+  function drawPast() {
+    view.needDem = false;
+    view.demSeen = demLoaded;
+    const pts = view.past.map(place);
+    if (view.live.length) pts.push(place(view.live[0]));
+    view.pastRibbon.setPoints(pts);
+    view.pastRibbon.visible = pts.length > 1;
+    groundLine('trace-passee', pts);
+  }
+  // Même trajet, posé à plat sur le sol (dessiné par la carte, il épouse le relief)
+  function groundLine(id, pts) {
+    const src = view.m.getSource(id);
+    if (src) src.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts.length > 1 ? pts.map((q) => [lonOf(q.mx), latOf(q.my)]) : [[0, 0], [0, 0]] } });
+  }
+  let liveAt = 0;
+  function growTrail(ts) {
+    const o = view.origin;
+    const here = trailPoint(pose.x, pose.y, (pose.z - view.legs * (1 - pose.air)) / opts.k, pose.alt, pose.ground, false);
+    here.x = (here.mx - o.x) / o.s; here.y = -(here.my - o.y) / o.s; here.z = pose.z / opts.k;
+    const live = view.live, last = live[live.length - 1];
+    if (view.jumped) { // l'avion a réapparu plus loin : entre les deux, le trajet est inconnu
+      view.jumped = false;
+      const grey = { c: new view.THREE.Color('#9aa0a6'), a: 0.35 };
+      if (last) live.push({ ...last, ...grey }, { ...here, ...grey });
+    }
+    const moved = last ? Math.hypot(here.x - last.x, here.y - last.y) : 1e9;
+    if (!lost && !pose.guess && moved > 8 && ts - liveAt > 450) { // seulement le chemin confirmé par des positions reçues
+      liveAt = ts;
+      live.push(here);
+      if (live.length > 3000) live.splice(0, 1500).forEach((q) => view.past.push(q));
+      if (live.length === 1) drawPast();
+      groundLine('trace-recente', live);
+    }
+    // Le dernier morceau relie le dernier point gardé à l'avion, à chaque image
+    const tail = live.slice(-200);
+    if (moved > 0.5 || !view.liveRibbon.visible) {
+      view.liveRibbon.setPoints([...tail, here]);
+      view.liveRibbon.visible = tail.length > 0;
+    }
+    if (live.length > 200 && live.length % 100 === 0 && view.oldCount !== live.length) {
+      view.oldCount = live.length;
+      view.oldRibbon.setPoints(live.slice(0, -199));
+      view.oldRibbon.visible = true;
+    }
+    if (view.needDem && view.demSeen !== demLoaded) drawPast();
+    const p = planes.get(hex);
+    if (p && view.pastMark !== pastMark(p)) buildPast();
+  }
+
+  // ---------------------------------------------------------------------
+  // Repères : trait jusqu'au sol, cercle sous l'avion, ombre près du sol, feux de position
+  // ---------------------------------------------------------------------
+  function glow(THREE) {
+    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d');
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.85)'); g.addColorStop(0.45, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c.canvas);
+  }
+  // Ombre : la silhouette du site, vue de dessus, floue
+  function shadowTexture(THREE, shape) {
+    const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }).getContext('2d');
+    c.filter = 'blur(5px)';
+    c.translate(18, 18); c.scale(220 / 64, 220 / 64);
+    c.fillStyle = '#000';
+    for (const d of SHAPES.pathsOf(shape)) c.fill(new Path2D(d));
+    return new THREE.CanvasTexture(c.canvas);
+  }
+  function buildMarks(THREE, shape) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTexture(THREE, shape), transparent: true, depthWrite: false }));
+    line.matrixAutoUpdate = false;
+    for (const o of [line, ring, shadow]) { o.frustumCulled = false; o.renderOrder = -1; view.marks.add(o); }
+    Object.assign(view, { line, ring, shadow });
+  }
+  function placeMarks(THREE, D, camDir) {
+    const down = pose.z - pose.floor; // hauteur dessinée au-dessus du sol
+    const { line, ring, shadow, sun, pxm } = view;
+    // Trait et cercle : utiles en vue éloignée ; tout près de l'avion ils gêneraient
+    const far = clamp((D / sizeM - 5) / 8, 0, 1) * clamp((down - 60) / 100, 0, 1);
+    line.visible = ring.visible = far > 0.01;
+    if (line.visible) {
+      const w = 1.3 * pxm * D;
+      const side = new THREE.Vector3(camDir.y, -camDir.x, 0).normalize();
+      line.matrix.makeBasis(side.multiplyScalar(w), new THREE.Vector3(0, 0, down), new THREE.Vector3(0, 0, 0)).setPosition(0, 0, -down / 2);
+      line.matrixWorldNeedsUpdate = true;
+      line.material.opacity = 0.55 * far;
+      ring.position.set(0, 0, -down + 1);
+      ring.scale.setScalar(7 * pxm * Math.hypot(D, down * 0.6));
+      ring.material.opacity = 0.85 * far;
+    }
+    // Ombre : décalée selon la direction du soleil, de plus en plus pâle en montant
+    const k = clamp(1 - down / 350, 0, 1);
+    shadow.visible = k > 0.02;
+    if (shadow.visible) {
+      const sx = -sun.position.x / sun.position.z, sy = -sun.position.y / sun.position.z;
+      shadow.position.set(down * sx, down * sy, -down + 0.15);
+      shadow.rotation.z = -pose.hdg * RAD;
+      const size = sizeM * 1.16 * (1 + down / 900);
+      shadow.scale.set(size, size, 1);
+      shadow.material.opacity = 0.5 * k;
+    }
+  }
+  // Feux réglementaires : rouge au bout de l'aile gauche, vert à droite, blanc derrière, éclats
+  function buildLights(THREE, root) {
+    const map = glow(THREE);
+    const lights = [];
+    const colors = { gauche: '#ff2a1a', droite: '#19ff5a', queue: '#ffffff', eclat: '#ffffff', anticol: '#ff3020' };
+    root.traverse((o) => {
+      const m = /^feu_([a-z]+)/.exec(o.name);
+      if (!m) return;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: colors[m[1]] || '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      o.add(sp);
+      lights.push({ sp, kind: m[1] });
+    });
+    return lights;
+  }
+  function blink(ts, D, grow) {
+    // Taille réelle de près, 8 pixels au moins ; vus de loin, ils s'effacent devant l'avion
+    const size = Math.max(clamp(sizeM * 0.035, 0.35, 2.2), D * view.pxm * lerp(8, 3, clamp((grow - 1) / 3, 0, 1))) / (grow * view.root.scale.x);
+    const t = ts / 1000;
+    const flash = (t % 1.1) < 0.05 || ((t % 1.1) > 0.16 && (t % 1.1) < 0.21);
+    for (const l of view.lights) {
+      const on = l.kind === 'eclat' ? (flash ? 2 : 0) : l.kind === 'anticol' ? ((t % 1.3) < 0.12 ? 1.5 : 0) : 1;
+      l.sp.visible = on > 0;
+      l.sp.scale.setScalar(size * on);
+    }
+  }
+
+  // Peinture : compagnie d'après l'indicatif, immatriculation d'après la base des avions
+  function paintFor(THREE, root, p, cat) {
+    const plan = root.children[0]?.userData.plan;
+    if (!window.LIVREES || !plan?.prof) return null;
+    const phone = Math.min(innerWidth, innerHeight) < 600;
+    const code = airlineCode(p.ac), nom = /airline|cargo/.test(cat) && code ? airlineName(code) : '';
+    try {
+      return LIVREES.peins(THREE, plan, { code, nom: nom === code ? '' : nom, immat: p.ac.r, militaire: cat === 'military', cargo: cat === 'cargo' }, { maxi: phone ? 3072 : 6144, net: phone ? 0.7 : 1 });
+    } catch (e) {
+      console.warn('Peinture impossible :', e); // l'avion reste blanc, avec la dérive de la couleur de sa catégorie
+      return null;
+    }
+  }
+
+  // Couleurs et taille réelle de l'avion suivi
+  function dressModel(THREE, gltf, p) {
+    const root = gltf.scene.clone(true);
+    const cat = categoryOf(p.ac);
+    const colors = { derive: CATS[cat].color, ...(cat === 'military' ? {} : { gris: '#f2f4f7' }) }; // les avions gris sont militaires
+    const livery = paintFor(THREE, root, p, cat); // peinture de la compagnie (livrees.js)
+    Object.assign(colors, livery?.couleurs);
+    const mats = new Map(); // matières propres à cette vue : le fichier reste intact pour les suivantes
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      if (!mats.has(o.material)) {
+        let mat = o.material.clone();
+        const image = livery?.images[mat.name];
+        if (image) { // peinture vernie, sauf sur les ailes
+          const gloss = mat.name !== 'aile';
+          mat = new THREE.MeshPhysicalMaterial({ name: mat.name, map: image, metalness: 0, roughness: gloss ? 0.36 : 0.5, clearcoat: gloss ? 0.6 : 0, clearcoatRoughness: 0.15 });
+        } else if (colors[mat.name]) mat.color.set(colors[mat.name]);
+        mat.userData.color = mat.color.clone();
+        mats.set(o.material, mat);
+      }
+      o.material = mats.get(o.material);
+    });
+    const base = (root.children[0] || root).userData;
+    const spec = SHAPES.typeTrusted(p.ac) ? TYPES[p.ac.t] || AIRCRAFT_SIZES[p.ac.t] : null;
+    const kl = spec && base.longueur ? spec.len / base.longueur : 1;
+    const kw = spec && base.envergure ? spec.span / base.envergure : 1;
+    root.scale.set(kw, (kl + kw) / 2, kl);
+    sizeM = Math.max((base.longueur || 38) * kl, (base.envergure || 36) * kw);
+    const spinning = [], gear = [];
+    root.traverse((o) => {
+      if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true;
+      if (/^(helice|rotor)/.test(o.name)) spinning.push(o);
+      else if (/^train_/.test(o.name)) gear.push(o); // les trains fixes (« trainFixe ») restent toujours visibles
+    });
+    return { root, livery, mats: [...mats.values()], legs: -(base.sol || -3) * ((kl + kw) / 2), spinning, gear, gearOut: 0 };
+  }
+
+  function drawScene(gl, args) {
+    const { THREE, renderer, scene, camera, plane } = view;
+    if (!pose || !pose.z || !renderer) return;
+    const { tilt, bearing: b, eye } = view;
+    const sf = Math.sin(tilt), cf = Math.cos(tilt), sb = Math.sin(b), cb = Math.cos(b);
+    const D = cam.dist;
+
+    // Caméra : même œil et même objectif que la carte
+    camera.matrix.makeBasis(new THREE.Vector3(cb, -sb, 0), new THREE.Vector3(cf * sb, cf * cb, sf), new THREE.Vector3(-sf * sb, -sf * cb, cf))
+      .setPosition(-D * sf * sb, -D * sf * cb, D * cf);
+    camera.matrixWorldNeedsUpdate = true;
+    const w = gl.drawingBufferWidth, hgt = gl.drawingBufferHeight;
+    const f = 1 / Math.tan(args.fov / 2), near = Math.max(0.4, (D - sizeM) * 0.15), far = 4e6;
+    camera.projectionMatrix.set(
+      (f * hgt) / w, 0, -pad.left / box.total, 0,
+      0, f, (pad.top - pad.bottom) / box.full, 0,
+      0, 0, (far + near) / (near - far), (2 * far * near) / (near - far),
+      0, 0, -1, 0);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+    // Avion : tourné selon son cap, incliné selon sa montée et ses virages
+    const ch = Math.cos(pose.hdg * RAD), sh = Math.sin(pose.hdg * RAD);
+    const slope = Math.atan2((pose.vs * FT_TO_M / 60) * opts.k, Math.max(25, (pose.gs || 0) * KT_MS)) * pose.air;
+    const th = clamp(slope, -28 * RAD, 28 * RAD), ro = pose.roll * RAD;
+    const fwd = new THREE.Vector3(sh * Math.cos(th), ch * Math.cos(th), Math.sin(th));
+    const up1 = new THREE.Vector3(-sh * Math.sin(th), -ch * Math.sin(th), Math.cos(th));
+    const left0 = new THREE.Vector3(-ch, sh, 0);
+    const left = left0.clone().multiplyScalar(Math.cos(ro)).addScaledVector(up1, Math.sin(ro));
+    const up = up1.multiplyScalar(Math.cos(ro)).addScaledVector(left0, -Math.sin(ro));
+    // Vu de très loin, l'avion garde une taille minimale à l'écran
+    const px = (sizeM * eye) / D;
+    const grow = Math.max(1, 34 / px);
+    plane.matrix.makeBasis(left, up, fwd).scale(new THREE.Vector3(grow, grow, grow));
+    plane.matrixWorldNeedsUpdate = true;
+    view.sun.castShadow = grow === 1; // de très loin, l'avion est agrandi : l'ombre ne tomberait plus au bon endroit
+
+    // Trajet : la scène est centrée sur l'avion, le trajet sur le point de départ de la vue
+    const o = view.origin, ratio = o.s / view.s;
+    view.trail.position.set((o.x - pose.x) / view.s, -(o.y - pose.y) / view.s, -pose.z);
+    view.trail.scale.set(ratio, ratio, opts.k);
+    view.pxm = (2 * Math.tan(args.fov / 2)) / box.full; // taille d'un pixel, en mètres, à 1 mètre de distance
+    for (const r of [view.pastRibbon, view.oldRibbon, view.liveRibbon]) r.material.uniforms.px.value = view.pxm;
+    placeMarks(THREE, D, new THREE.Vector3(sf * sb, sf * cb, -cf));
+    blink(performance.now(), D, grow);
+
+    gl.depthRange(0, 1);
+    gl.depthMask(true);
+    gl.clearDepth(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    renderer.resetState();
+    renderer.setViewport(0, 0, w, hgt);
+    renderer.render(scene, camera);
+  }
+
+  // =====================================================================
+  // Fond de carte
+  // =====================================================================
+  // Le fond « Plan » est celui choisi dans les réglages du site
+  function groundDef() {
+    // Satellite : les photos seulement (les noms, couchés au sol, seraient illisibles vus de biais)
+    if (opts.ground === 'satellite') return { ...BASEMAPS.satellite, layers: BASEMAPS.satellite.layers.slice(0, 1) };
+    return settings.basemap === 'satellite' ? BASEMAPS.osmfr : BASEMAPS[settings.basemap] || BASEMAPS.osmfr;
+  }
+  const groundDark = (def) => Boolean(def.darkFilter) && document.documentElement.dataset.theme === 'dark';
+
+  function applyGround() {
+    const { m } = view;
+    const def = groundDef(), dark = groundDark(def);
+    for (const id of view.groundIds) { m.removeLayer(id); m.removeSource(id); }
+    view.groundIds = [];
+    const night = opts.ground !== 'satellite' && dark;
+    const haze = night ? '#2a2f3a' : '#d3e2ee'; // brume de l'horizon, visible aussi là où les images ne sont pas encore arrivées
+    m.setPaintProperty('vide', 'background-color', haze);
+    ui.map.style.backgroundColor = haze; // sinon, fine ligne noire entre la carte et le ciel
+    def.layers.forEach((l, i) => {
+      const id = `fond-${i}`;
+      m.addSource(id, {
+        type: 'raster', tileSize: 256, maxzoom: l.maxNativeZoom || 19,
+        tiles: (l.url.includes('{s}') ? [...(l.subdomains || 'abc')] : ['']).map((c) => l.url.replace('{s}', c)),
+      });
+      m.addLayer({
+        id, type: 'raster', source: id,
+        paint: dark ? { 'raster-brightness-min': 1, 'raster-brightness-max': 0, 'raster-hue-rotate': 180, 'raster-saturation': -0.7, 'raster-contrast': -0.14, 'raster-fade-duration': 200 }
+          : { 'raster-fade-duration': 200 },
+      }, 'trace-passee');
+      view.groundIds.push(id);
+    });
+    // Sur un plan clair, un avion blanc se verrait mal : il est assombri
+    const pale = opts.ground !== 'satellite' && !dark && parseInt((def.bg || '#000000').slice(1, 3), 16) > 128;
+    for (const mat of view.mats) if (/^(fuselage|aile|moteur|gris|derive|stab|ailette|carene)$/.test(mat.name)) mat.color.copy(mat.userData.color).multiplyScalar(!pale ? 1 : view.livery ? 0.72 : 0.35);
+    m.setSky(night
+      ? { 'sky-color': '#0d1422', 'horizon-color': '#33415a', 'fog-color': haze, 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 }
+      : { 'sky-color': '#4a8fd4', 'horizon-color': '#dcebf7', 'fog-color': haze, 'sky-horizon-blend': 0.75, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 });
+    ui.attrib.innerHTML = `<a href="https://maplibre.org">MapLibre</a> | ${def.attribution}${opts.relief ? `, ${RELIEF_COPY}` : ''} | Avions : <span></span>`;
+    updateName();
+  }
+
+  function applyRelief() {
+    const { m } = view;
+    if (opts.relief) {
+      if (!m.getSource('relief')) m.addSource('relief', { type: 'raster-dem', tiles: [RELIEF_URL], encoding: 'terrarium', tileSize: RELIEF_PX, maxzoom: RELIEF_MAXZOOM });
+      m.setTerrain({ source: 'relief', exaggeration: opts.k });
+    } else m.setTerrain(null);
+  }
+
+  // =====================================================================
+  // Interface
+  // =====================================================================
+  function buildUi() {
+    const root = document.createElement('section');
+    root.id = 'v3d';
+    root.hidden = true;
+    root.setAttribute('aria-label', 'Vue 3D de l\'avion suivi');
+    root.innerHTML = `
+      <div class="v3d-map"></div>
+      <div class="v3d-free">
+        <div class="v3d-hud">
+          <div class="v3d-id"><b></b><span></span></div>
+          <div class="v3d-vals">
+            <div><span>Altitude</span><b data-v="alt"></b><small data-s="alt"></small></div>
+            <div><span>Vitesse</span><b data-v="gs"></b><small data-s="gs"></small></div>
+            <div><span>Cap</span><b data-v="hdg"></b><small data-s="hdg"></small></div>
+            <div><span data-l="vs">Montée</span><b data-v="vs"></b><small data-s="vs"></small></div>
+          </div>
+        </div>
+        <div class="v3d-msg" role="status" hidden></div>
+        <div class="v3d-foot">
+          <button class="v3d-stop" type="button">${ICON_CLOSE}<span>Arrêter le suivi</span></button>
+          <button class="v3d-more" type="button" aria-label="Réglages de la vue" title="Réglages de la vue" aria-controls="v3d-ctl">${ICON_TUNE}</button>
+        </div>
+      </div>
+      <div class="v3d-ctl" id="v3d-ctl">
+        <div class="v3d-seg" data-set="side" role="group" aria-label="Point de vue">
+          <button type="button" data-v="arriere">Arrière</button><button type="button" data-v="gauche">Gauche</button><button type="button" data-v="droite">Droite</button><button type="button" data-v="avant">Avant</button></div>
+        <label class="v3d-range"><span>Zoom</span><input type="range" min="0" max="1" step="0.001" data-r="zoom"><output></output></label>
+        <label class="v3d-range"><span>Angle</span><input type="range" min="4" max="85" step="0.5" data-r="angle"><output></output></label>
+        <label class="v3d-range" title="Multiplie la hauteur de l'avion et celle du relief"><span>Altitude</span><input type="range" min="1" max="5" step="0.5" data-r="k"><output></output></label>
+        <div class="v3d-row">
+          <div class="v3d-seg" data-set="ground" role="group" aria-label="Fond de carte">
+            <button type="button" data-v="satellite">Satellite</button><button type="button" data-v="plan">Plan</button></div>
+          <label class="switch"><input type="checkbox" data-c="relief"><i></i>Relief</label></div>
+        <p class="v3d-tip">Glisse sur l'image pour tourner autour de l'avion, ${matchMedia('(pointer: coarse)').matches ? 'pince' : 'molette'} pour zoomer.</p>
+      </div>
+      <div class="v3d-attrib"></div>`;
+    document.body.append(root);
+    const q = (sel) => root.querySelector(sel);
+    ui = {
+      root, map: q('.v3d-map'), hud: q('.v3d-hud'), name: q('.v3d-id b'), type: q('.v3d-id span'), msg: q('.v3d-msg'), ctl: q('.v3d-ctl'), foot: q('.v3d-foot'), attrib: q('.v3d-attrib'), vsLabel: q('[data-l="vs"]'),
+      val: (k) => q(`[data-v="${k}"]`), sub: (k) => q(`[data-s="${k}"]`), range: (k) => q(`[data-r="${k}"]`),
+    };
+    q('.v3d-stop').addEventListener('click', () => setFollow(false));
+    ui.more = q('.v3d-more');
+    ui.more.addEventListener('click', () => showControls(ui.ctl.hidden));
+    ui.ctl.addEventListener('click', (e) => {
+      const b = e.target.closest('.v3d-seg button');
+      if (!b) return;
+      if (b.parentElement.dataset.set === 'side') cam.azTo = SIDES[b.dataset.v];
+      else if (opts.ground !== b.dataset.v) { opts.ground = b.dataset.v; saveOpts(); applyGround(); }
+      syncControls();
+    });
+    ui.ctl.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      if (e.target.dataset.r === 'zoom') cam.distTo = zoomToDist(v);
+      else if (e.target.dataset.r === 'angle') cam.angleTo = v;
+      else if (e.target.dataset.r === 'k') { opts.k = v; saveOpts(); if (opts.relief) applyRelief(); }
+      else if (e.target.dataset.c === 'relief') { opts.relief = e.target.checked; saveOpts(); applyRelief(); applyGround(); drawPast(); }
+      syncControls();
+    });
+    bindGestures(ui.map);
+  }
+
+  const ICON_TUNE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
+  // Réglages ouverts au départ sur un grand écran, repliés sur un petit ; ensuite, le choix est gardé
+  function showControls(on, remember = true) {
+    ui.ctl.hidden = !on;
+    ui.more.setAttribute('aria-expanded', String(on));
+    ui.more.classList.toggle('on', on);
+    if (remember) { opts.panel = on; saveOpts(); measure(); }
+  }
+
+  const lengthTxt = (m) => (metric() ? (m < 1000 ? `${nf0.format(m)} m` : `${nf1.format(m / 1000)} km`) : (m < 1852 ? `${nf0.format(m / FT_TO_M)} ft` : `${nf1.format(m / 1852)} NM`));
+  function syncControls() {
+    for (const b of ui.ctl.querySelectorAll('.v3d-seg button')) {
+      const on = b.parentElement.dataset.set === 'side' ? Math.abs(turn(cam.azTo, SIDES[b.dataset.v])) < 2 : opts.ground === b.dataset.v;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    const set = (k, v, text) => { const r = ui.range(k); if (document.activeElement !== r || Math.abs(r.value - v) > 0.02) r.value = v; r.parentElement.querySelector('output').textContent = text; };
+    set('zoom', distToZoom(cam.distTo), lengthTxt(cam.distTo));
+    set('angle', cam.angleTo, `${Math.round(cam.angleTo)}°`);
+    set('k', opts.k, opts.k === 1 ? 'réelle' : `× ${nf1.format(opts.k)}`);
+    ui.ctl.querySelector('[data-c="relief"]').checked = opts.relief;
+  }
+
+  // Souris et doigts : glisser pour tourner autour de l'avion, molette ou pincement pour zoomer
+  function bindGestures(el) {
+    const fingers = new Map();
+    let pinch = 0;
+    const zoomBy = (f) => { const [a, b] = distRange(); cam.distTo = clamp(cam.distTo * f, a, b); syncControls(); };
+    el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
+    el.addEventListener('pointermove', (e) => {
+      const old = fingers.get(e.pointerId);
+      if (!old) return;
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingers.size === 1) {
+        cam.azTo = turn(0, cam.azTo + (e.clientX - old[0]) * 0.3);
+        cam.angleTo = clamp(cam.angleTo + (e.clientY - old[1]) * 0.22, 4, 85);
+        syncControls();
+      } else if (fingers.size === 2) {
+        const [p1, p2] = [...fingers.values()];
+        const d = Math.hypot(p1[0] - p2[0], p1[1] - p2[1]);
+        if (pinch) zoomBy(pinch / d);
+        pinch = d;
+      }
+    });
+    const end = (e) => { fingers.delete(e.pointerId); pinch = 0; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY * (e.deltaMode ? 16 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0022))); }, { passive: false });
+    el.addEventListener('dblclick', () => { cam.azTo = OPENING; cam.angleTo = 14; cam.distTo = startDist(); syncControls(); });
+  }
+
+  let hudAt = 0;
+  function updateHud(ts) {
+    if (ts - hudAt < 150) return;
+    hudAt = ts;
+    const put = (k, [a, b]) => { ui.val(k).textContent = a; ui.sub(k).textContent = b || ' '; };
+    put('alt', pose.ground ? ['Au sol', ''] : vAlt(Math.round(pose.alt)));
+    put('gs', vSpeed(pose.gs));
+    put('hdg', vHeading((pose.hdg + 360) % 360));
+    const level = pose.ground || Math.abs(pose.vs) < 100;
+    put('vs', pose.ground ? ['—', ''] : vVRate(level ? 0 : Math.round(Math.abs(pose.vs) / 10) * 10).map((t) => t.replace('+', '')));
+    ui.vsLabel.textContent = level ? (pose.ground ? 'Montée' : 'En palier') : pose.vs > 0 ? 'Montée' : 'Descente';
+    ui.hud.classList.toggle('guess', Boolean(pose.guess || lost)); // valeurs estimées ou anciennes : en plus pâle
+  }
+  function updateName() {
+    const p = planes.get(hex);
+    if (!p) return;
+    const cs = callsignOf(p.ac);
+    ui.name.textContent = cs || p.ac.r || hex.toUpperCase();
+    ui.type.textContent = [SHAPES.typeTrusted(p.ac) ? p.ac.t : null, cs ? p.ac.r : null].filter(Boolean).join(' · ');
+    ui.attrib.querySelector('span').textContent = lastData ? lastData.source : 'adsb.fi'; // la source peut changer en route
+  }
+
+  const hourOf = (ms) => new Date(ms).toLocaleTimeString('fr-FR');
+  let msgTimer = null;
+  function showMessage(kind) {
+    if (!ui) return;
+    clearTimeout(msgTimer);
+    const last = S[S.length - 1];
+    const where = last ? `dernière position reçue à ${hourOf(last.t)}` : 'aucune position reçue';
+    let html = '';
+    if (lost) {
+      const s = Math.round((Date.now() - transit - last.t) / 1000);
+      html = `<b>Signal perdu : l'avion n'est plus capté.</b><small>La vue garde sa ${where} (il y a ${s < 120 ? `${s} s` : `${Math.round(s / 60)} min`}). Elle repart toute seule s'il réapparaît.</small>`;
+    } else if (outage) {
+      html = `<b>Les données n'arrivent plus.</b><small>${navigator.onLine ? 'Les sources gratuites ne répondent pas pour le moment' : 'Pas de connexion Internet'} : la vue garde la ${where}. Nouvel essai automatique.</small>`;
+    } else if (kind === 'found') {
+      html = '<b>Signal retrouvé.</b>';
+      msgTimer = setTimeout(() => showMessage(), 4000);
+    }
+    ui.msg.innerHTML = html ? `<div>${html}</div>` : '';
+    ui.msg.hidden = !html;
+    ui.msg.classList.toggle('ok', kind === 'found');
+  }
+
+  // =====================================================================
+  // Boucle d'affichage, ouverture et fermeture
+  // =====================================================================
+  function frame(ts) {
+    if (phase !== 'on') return;
+    raf = requestAnimationFrame(frame);
+    const real = lastTs ? (ts - lastTs) / 1000 : 0, dt = Math.min(0.5, real);
+    lastTs = ts;
+    if (!S.length) return;
+    advance(dt, real);
+    moveCamera(dt);
+    growTrail(ts);
+    const speed = pose.ground && !(pose.gs > 1) ? 0 : 18; // hélices
+    for (const o of view.spinning) o.rotation[o.userData.axe || 'z'] += dt * speed * (o.userData.sens || 1);
+    // Train sorti au sol et en finale. C'est une déduction : les données ne le disent pas.
+    const out = pose.air < 0.99 || (pose.height != null && (pose.height < 60 || (pose.height < 500 && pose.vs < 200))) ? 1 : 0;
+    view.gearOut += (out - view.gearOut) * part(dt, 0.8);
+    for (const g of view.gear) { g.visible = view.gearOut > 0.03; g.scale.y = view.gearOut; }
+    if (ts - slowAt > 60000 || !slowAt) { slowAt = ts; placeSun(); }
+    updateHud(ts);
+    keepSmooth(ts);
+  }
+
+  // Appareil trop lent (moins de 28 images par seconde pendant 4 secondes) : la carte est dessinée un
+  // peu moins finement. Si cela n'accélère rien (économie d'énergie, fenêtre cachée…), l'image nette revient.
+  let slowAt = 0, smooth = null;
+  const freshSmooth = () => ({ at: 0, n: 0, bad: 0, trial: null, notBefore: 5000 });
+  function keepSmooth(ts) {
+    smooth.n++;
+    if (!smooth.at || ts - smooth.at < 2000) { smooth.at ||= ts; return; }
+    const fps = (smooth.n * 1000) / (ts - smooth.at), { trial } = smooth, ratio = view.m.getPixelRatio();
+    smooth.at = ts; smooth.n = 0;
+    if (trial) {
+      if (++trial.n < 3) return; // le temps que l'image se stabilise
+      if (fps < trial.fps * 1.25) { view.m.setPixelRatio(trial.ratio); smooth.notBefore = ts - view.shownAt + 120000; }
+      smooth.trial = null;
+    } else if (ts - view.shownAt > smooth.notBefore) {
+      smooth.bad = fps < 28 ? smooth.bad + 1 : 0;
+      const lowest = Math.max(0.75, Math.min(devicePixelRatio || 1, 2) / 2);
+      if (smooth.bad < 2 || ratio <= lowest) return;
+      smooth.bad = 0;
+      smooth.trial = { ratio, fps, n: 0 };
+      view.m.setPixelRatio(Math.max(lowest, ratio * 0.7));
+    }
+  }
+
+  let openedAt = 0;
+  // Renvoie false si la 3D est impossible : le suivi se fait alors sur la carte normale
+  async function open(p) {
+    const my = ++session;
+    hex = p.hex;
+    phase = 'loading';
+    openedAt = Date.now();
+    S = []; T = 0; lag = 0; transit = 0; arrivals = []; pose = null; misses = 0; lost = false; outage = false; okAt = Date.now();
+    err = { x: 0, y: 0, alt: 0 };
+    poll();
+    const giveUp = new Promise((_, no) => { setTimeout(() => no(new Error('trop long')), LOAD_TIMEOUT_MS); });
+    const L3 = await Promise.race([loadLibs(), giveUp]);
+    if (my !== session) return true;
+    const gltf = await Promise.race([loadModel(L3, modelFor(p)).catch(() => loadModel(L3, 'narrow')), giveUp]);
+    if (my !== session) return true;
+
+    if (!ui) buildUi();
+    const { THREE, maplibre } = L3;
+    if (!S.length) addSample(sampleOf(p.ac, p.posTime), Date.now()); // pas encore de réponse : dernière position connue
+    ui.root.hidden = false;
+    document.body.classList.add('v3d-on');
+    const m = new maplibre.Map({
+      container: ui.map, interactive: false, attributionControl: false,
+      style: { version: 8, sources: {}, layers: [{ id: 'vide', type: 'background', paint: { 'background-color': '#0b0d10' } }] },
+      center: [p.ac.lon, p.ac.lat], zoom: 10, maxPitch: 88, maxZoom: 24, centerClampedToGround: false,
+      canvasContextAttributes: { antialias: true }, pixelRatio: Math.min(devicePixelRatio || 1, 2), fadeDuration: 200,
+    });
+    const o = { x: S[0].x, y: S[0].y, s: perMetre(S[0].lat) };
+    view = { m, THREE, ...buildScene(THREE), groundIds: [], tilt: 1, bearing: 0, s: o.s, eye: 1000, pxm: 0.001, origin: o, startT: T, past: [], live: [] };
+    Object.assign(view, dressModel(THREE, gltf, p));
+    // Ombres de l'avion sur lui-même (aile et dérive sur le fuselage)
+    const { shadow } = view.sun, half = sizeM * 0.62;
+    view.sun.castShadow = true;
+    shadow.mapSize.setScalar(Math.min(innerWidth, innerHeight) < 600 ? 1024 : 2048);
+    Object.assign(shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.1, far: sizeM * 3 });
+    shadow.camera.updateProjectionMatrix();
+    shadow.bias = -0.0005;
+    shadow.normalBias = 0.05;
+    view.plane.add(view.root);
+    view.lights = buildLights(THREE, view.root);
+    view.trail = new THREE.Group();
+    for (const k of ['pastRibbon', 'oldRibbon', 'liveRibbon']) { view[k] = makeRibbon(THREE, 2.2); view[k].visible = false; view.trail.add(view[k]); }
+    view.scene.add(view.trail);
+    buildMarks(THREE, p.shape);
+    await new Promise((ok) => { m.once('style.load', ok); });
+    if (my !== session) return true;
+    m.addLayer({
+      id: 'avion', type: 'custom', renderingMode: '3d',
+      onAdd(_, gl) {
+        view.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
+        view.renderer.autoClear = false;
+        view.renderer.shadowMap.enabled = true;
+        view.renderer.shadowMap.type = THREE.PCFShadowMap;
+        view.scene.environment = skyReflection(THREE, view.renderer);
+        view.scene.environmentIntensity = 0.75;
+      },
+      render: drawScene,
+    });
+    for (const id of ['trace-passee', 'trace-recente']) {
+      m.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      m.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#000000', 'line-width': 3, 'line-opacity': 0.35 } }, 'avion');
+    }
+    applyGround();
+    applyRelief();
+    buildPast();
+    showControls(opts.panel ?? innerWidth > 1040, false);
+    advance(0, 0);
+    hudAt = 0; updateHud(performance.now()); // valeurs affichées avant de mesurer la place libre
+    measure();
+    Object.assign(pad, { left: box.left, top: box.top, bottom: box.bottom });
+    Object.assign(cam, { az: 0, azTo: OPENING, angle: 30, angleTo: 14, hdg: headingOf(p.ac), lift: 0 });
+    cam.distTo = startDist();
+    cam.dist = cam.distTo * 4; // petite entrée en scène : la caméra s'approche
+    phase = 'on';
+    lastTs = 0; slowAt = 0; smooth = freshSmooth();
+    view.shownAt = performance.now();
+    syncControls();
+    showMessage();
+    raf = requestAnimationFrame(frame);
+    return true;
+  }
+
+  function close() {
+    if (phase === 'off') return;
+    session++;
+    phase = 'off';
+    clearTimeout(pollTimer);
+    cancelAnimationFrame(raf);
+    document.body.classList.remove('v3d-on');
+    if (ui) ui.root.hidden = true;
+    if (view) {
+      for (const mat of view.mats) mat.dispose();
+      view.livery?.jette();
+      view.sun.shadow.map?.dispose();
+      if (view.renderer) view.renderer.dispose();
+      view.m.remove();
+      view = null;
+    }
+  }
+
+  // Flèches : tourner autour de l'avion ; + et − : zoomer
+  document.addEventListener('keydown', (e) => {
+    if (phase !== 'on' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, [contenteditable]')) return;
+    const [a, b] = distRange();
+    const moves = {
+      ArrowLeft: () => { cam.azTo = turn(0, cam.azTo + 6); }, ArrowRight: () => { cam.azTo = turn(0, cam.azTo - 6); },
+      ArrowUp: () => { cam.angleTo = clamp(cam.angleTo + 3, 4, 85); }, ArrowDown: () => { cam.angleTo = clamp(cam.angleTo - 3, 4, 85); },
+      '+': () => { cam.distTo = clamp(cam.distTo / 1.25, a, b); }, '-': () => { cam.distTo = clamp(cam.distTo * 1.25, a, b); },
+    };
+    const move = moves[e.key === '=' ? '+' : e.key];
+    if (!move) return;
+    e.preventDefault();
+    move();
+    syncControls();
+  });
+  window.addEventListener('resize', () => { if (phase === 'on') measure(); });
+  // Thème, unités ou fond de carte changés dans les réglages du site
+  function refreshLook() {
+    if (phase !== 'on') return;
+    applyGround();
+    syncControls();
+    showMessage();
+    hudAt = 0;
+  }
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && phase !== 'off') poll(); });
+  window.addEventListener('online', () => { if (phase !== 'off') poll(); });
+
+  return {
+    open, close, supported, refreshLook,
+    preload: () => { if (supported()) loadLibs().catch(() => {}); },
+    active: () => phase !== 'off', // le suivi 3D gère lui-même les demandes de positions
+    visible: () => phase === 'on', // la vue 3D couvre la carte
+  };
+})();

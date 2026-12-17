@@ -774,7 +774,7 @@ function scheduleRefresh(ms) {
 }
 
 async function refresh() {
-  if (document.hidden || inFlight || replay.active) return; // en pause pendant le replay
+  if (document.hidden || inFlight || replay.active || Suivi3D.active()) return; // en pause pendant le replay et le suivi en 3D
   const since = Date.now() - lastRequestAt;
   if (since < MIN_CLIENT_GAP_MS) return scheduleRefresh(MIN_CLIENT_GAP_MS - since);
 
@@ -881,8 +881,11 @@ function dropMissing(hex, p) {
   if (isWatchedAlert(hex)) return; // urgence : la surveillance mondiale le garde affiché
   // Avion silencieux ajouté depuis la liste militaire (absent de la recherche par zone)
   if (approxSeen.has(hex) && Date.now() - approxSeen.get(hex) < FEATURED_POLL_MS * 2.5 && p.ac.approx) return;
-  if (hex === selectedHex && Date.now() - p.lastSeenAt < 120000) {
-    // L'avion choisi est sorti de la zone : on le demande directement
+  if (hex === selectedHex && Suivi3D.active()) return; // suivi en 3D : suivi3d.js demande l'avion lui-même
+  if (hex === selectedHex && (following || Date.now() - p.lastSeenAt < 120000)) {
+    // L'avion choisi est sorti de la zone : on le demande directement. S'il est suivi, on garde
+    // sa dernière position aussi longtemps que dure le suivi
+    if (following && !p.lost) lostToast(p);
     p.lost = true;
     styleMarker(p);
     fetchSelected(hex);
@@ -1063,6 +1066,18 @@ async function fetchSelected(hex) {
     if (p && p.shown) { renderLive(); drawTrail(); }
   } catch { /* on réessaiera au prochain cycle */ }
 }
+
+// Suivi en 3D : suivi3d.js demande lui-même l'avion suivi. Sa réponse met à jour la fiche et la trace.
+function ingestFollowed(hex, d, fresh) {
+  const ac = (d.aircraft || []).find((a) => a.hex && a.hex.toLowerCase() === hex);
+  const p = ac && ingest(ac, d.fetchedAt);
+  if (lastData) lastData = { ...lastData, source: d.source, fetchedAt: d.fetchedAt };
+  if (errorShown) { errorShown = false; hideToast(); }
+  setSourceAttribution(d.source);
+  setStatus(d.fallback ? 'fallback' : 'ok', d.fallback ? `${d.source} · secours` : d.source, d.attempts);
+  if (p && fresh) renderLive();
+}
+const followedSourceDown = () => setStatus('fallback', 'nouvel essai…');
 
 // Trajet enregistré par le serveur (depuis qu'il a vu l'avion pour la première fois)
 async function loadTrail(p) {
@@ -1561,7 +1576,7 @@ function frame(ts) {
   if (ts - lastFrame < 50) return; // ~20 images par seconde
   const dt = lastFrame ? Math.min(500, ts - lastFrame) : 50;
   lastFrame = ts;
-  if (mapZooming) return; // pendant l'animation de zoom, on laisse la carte travailler seule
+  if (mapZooming || Suivi3D.visible()) return; // pendant l'animation de zoom, on laisse la carte travailler seule
   if (replay.active) { replayFrame(dt, ts); return; } // pendant le replay, seule la lecture du passé est animée
   const now = Date.now();
   const k = 1 - Math.exp(-dt / 400);
@@ -1920,6 +1935,7 @@ function applySettings() {
   updateLegend();
   restyleAll();
   if (selectedHex) { renderStatic(); renderLive(); }
+  Suivi3D.refreshLook();
 }
 document.querySelectorAll('.seg').forEach((seg) => {
   seg.addEventListener('click', (e) => {
@@ -1946,6 +1962,7 @@ function updateLegend() {
 // ---------------------------------------------------------------------
 function select(hex) {
   if (selectedHex === hex) return;
+  if (following) setFollow(false); // on suivait un autre avion
   atcStop();
   selectedAirport = null; // ouvrir un vol ferme la fiche d'aéroport
   atcFrom = null;
@@ -1977,7 +1994,9 @@ function select(hex) {
 }
 
 // ---------------------------------------------------------------------
-// Mode « Suivre » : la carte reste centrée sur l'avion choisi
+// « Suivre cet avion » : les autres avions sont masqués et une vue en 3D accompagne
+// l'avion (suivi3d.js). Pendant qu'elle se charge, ou si la 3D est impossible sur cet
+// appareil, la carte normale reste centrée sur l'avion.
 // ---------------------------------------------------------------------
 let following = false;
 let followPanAt = 0;
@@ -1989,18 +2008,65 @@ function followTarget(p) {
   const h = map.getSize().y;
   return map.containerPointToLatLng(map.latLngToContainerPoint(ll).add([0, h * 0.25]));
 }
+const followLabel = () => (following ? 'Arrêter le suivi' : 'Suivre cet avion');
+const followTitle = () => (following ? 'Revenir à la carte normale, avec tous les avions'
+  : 'Vue en 3D qui accompagne l\'avion (les autres avions sont masqués)');
 function setFollow(on) {
+  if (on === following) return;
   following = on;
   const b = $('panel-follow');
   if (b) {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
-    b.lastChild.textContent = on ? 'Arrêter' : 'Suivre';
-    b.title = on ? 'Arrêter le suivi et réafficher tous les avions' : 'Garder l\'avion au centre de la carte (les autres avions sont masqués)';
+    b.querySelector('span').textContent = followLabel();
+    b.title = followTitle();
   }
   const p = selectedHex && planes.get(selectedHex);
-  if (on && p) map.panTo(followTarget(p));
+  if (on && p) {
+    map.panTo(followTarget(p));
+    start3D(p);
+  } else if (!on) {
+    stop3D(p);
+  }
   applyFilters(); // pendant le suivi, les autres avions sont masqués
+}
+
+function start3D(p) {
+  const why = p.ac.approx ? 'Cet avion n\'émet pas sa position exacte'
+    : !Suivi3D.supported() ? 'Ce navigateur ne sait pas afficher la 3D' : null;
+  if (why) return no3D(why);
+  showToast('info', '<b>Chargement de la vue 3D…</b>');
+  const loaded = () => { if (els.toast.className === 'info') hideToast(true); }; // sauf si une urgence s'est affichée entre-temps
+  Suivi3D.open(p).then(loaded).catch((e) => {
+    console.warn('Vue 3D impossible :', e);
+    Suivi3D.close();
+    if (!following) return;
+    no3D('La vue 3D n\'a pas pu se charger');
+    scheduleRefresh(0);
+  });
+}
+function no3D(why) {
+  showToast('warn', `<b>${why}.</b>`, 'L\'avion est suivi sur la carte normale.');
+  toastHoldUntil = Date.now() + 7000;
+  toastTimer = setTimeout(() => hideToast(true), 7000);
+}
+// Retour à la carte normale, centrée sur l'avion, puis mise à jour de tous les avions
+function stop3D(p) {
+  if (!Suivi3D.active()) return;
+  Suivi3D.close();
+  if (p) {
+    [p.dispLat, p.dispLon] = targetPos(p, Date.now());
+    p.marker.setLatLng([p.dispLat, p.dispLon]);
+    map.setView(followTarget(p), map.getZoom(), { animate: false });
+    drawTrail();
+  }
+  scheduleRefresh(0);
+}
+function lostToast(p) {
+  showToast('warn', `<b>Signal perdu : ${esc(callsignOf(p.ac) || p.hex.toUpperCase())} n'est plus capté.</b>`,
+    `La carte garde sa dernière position, reçue à ${new Date(p.posTime).toLocaleTimeString('fr-FR')}.`);
+  toastHoldUntil = Date.now() + 10000;
+  toastTimer = setTimeout(() => hideToast(true), 10000);
 }
 map.on('dragstart', () => { if (following) setFollow(false); }); // on reprend la main
 
@@ -2021,6 +2087,7 @@ map.on('click', (e) => { if (e.planeHit) return; if (selectedHex) deselect(); el
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!els.settings.hidden) toggleSettings(false);
+  else if (following && document.activeElement !== els.search) setFollow(false);
   else if (selectedHex && document.activeElement !== els.search) deselect();
   else if (selectedAirport && document.activeElement !== els.search) closeAirport();
 });
@@ -2122,12 +2189,13 @@ function renderStatic() {
         <div class="fp-airline">${iataOf(cs) ? `<img class="fp-logo" src="${logoUrl(iataOf(cs))}" alt="" onerror="this.remove()">` : ''}<span>${esc(airline || (ac.desc && SHAPES.typeTrusted(ac) ? ac.desc : /^F-W/i.test(ac.r || '') ? 'Avion d\'essai ou de livraison' : 'Compagnie inconnue'))}</span></div>
         <div class="fp-tags">${tags.join('')}</div>
       </div>
-      <button class="follow${following ? ' on' : ''}" id="panel-follow" type="button" aria-pressed="${following}" title="${following ? 'Arrêter le suivi et réafficher tous les avions' : 'Garder l\'avion au centre de la carte (les autres avions sont masqués)'}">${ICON_LOCATE}<span>${following ? 'Arrêter' : 'Suivre'}</span></button>
       <button class="close" id="panel-close" type="button" aria-label="Fermer la fiche">${ICON_CLOSE}</button>
     </div>
+    <button class="follow${following ? ' on' : ''}" id="panel-follow" type="button" aria-pressed="${following}" title="${esc(followTitle())}">${ICON_LOCATE}<span>${followLabel()}</span></button>
     <figure class="fp-photo" id="fp-photo">${photoHtml(p)}</figure>`;
   $('panel-close').addEventListener('click', deselect);
   $('panel-follow').addEventListener('click', () => setFollow(!following));
+  $('panel-follow').addEventListener('pointerenter', Suivi3D.preload, { once: true }); // la 3D commence à se charger
   const img = els.panelStatic.querySelector('.fp-photo img');
   if (img) {
     if (img.complete) img.classList.add('loaded');
@@ -2286,7 +2354,10 @@ function renderLive() {
   let html = '';
   if (ac.approx) html += approxHtml(ac);
   if (hasAlert(ac)) html += alertExplanationHtml(p);
-  if (p.lost) html += `<div class="fp-lost">Plus de données depuis ${Math.round((Date.now() - p.lastSeenAt) / 1000)} s : avion hors de la zone ou signal perdu. Dernière position connue.</div>`;
+  if (p.lost) {
+    const s = Math.round((Date.now() - (p.posTime || p.lastSeenAt)) / 1000);
+    html += `<div class="fp-lost">Plus de position depuis ${s < 120 ? `${s} s` : `${Math.round(s / 60)} min`} : avion hors de la zone ou signal perdu. Dernière position connue.</div>`;
+  }
   html += routeHtml(p);
   html += atcPlaneHtml(p);
   html += trailInfo(p);
