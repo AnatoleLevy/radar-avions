@@ -957,7 +957,230 @@ window.LIVREES = (() => {
       },
     };
   }
-  const MILITAIRE = { t: null, imm: '#3a4148', base: '#929aa2', moteur: '#929aa2', stab: '#929aa2', ailette: '#929aa2', sobre: true, p(d) { d.fond('#929aa2'); } };
+  // -------------------------------------------------------------------
+  // Insignes militaires (cocardes) et drapeaux, dessinés en mètres
+  // -------------------------------------------------------------------
+  const ROUGE = '#c8202f', BLEU = '#1c3f94';
+  // Cocardes faites d'anneaux, de l'extérieur vers le centre
+  const ANNEAUX = {
+    FR: [[ROUGE, 1], [W, 0.68], [BLEU, 0.36]], GB: [[BLEU, 1], [W, 0.7], [ROUGE, 0.38]], IT: [['#12804a', 1], [W, 0.68], [ROUGE, 0.36]],
+    ES: [[ROUGE, 1], ['#f3b81f', 0.68], [ROUGE, 0.36]], BE: [['#15181c', 1], ['#f5c518', 0.68], [ROUGE, 0.36]], GR: [['#2a5caa', 1], [W, 0.68], ['#2a5caa', 0.36]],
+    TR: [[ROUGE, 1], [W, 0.68], [ROUGE, 0.36]], IN: [['#f08c28', 1], [W, 0.68], ['#12804a', 0.36]], DK: [[ROUGE, 1], [W, 0.6]], JP: [[W, 1], [ROUGE, 0.9]],
+  };
+  const etoile = (x, c, s, y, r, n = 5, k = 0.382) => {
+    x.fillStyle = c; x.beginPath();
+    for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n, q = i % 2 ? r * k : r; x.lineTo(s + Math.sin(a) * q, y + Math.cos(a) * q); }
+    x.closePath(); x.fill();
+  };
+  const FEUILLE = [[0, 1], [0.17, 0.66], [0.36, 0.76], [0.28, 0.28], [0.52, 0.5], [0.58, 0.36], [0.88, 0.4], [0.76, 0.12], [0.86, 0.02], [0.42, -0.32], [0.46, -0.5], [0.05, -0.44], [0.05, -0.9]];
+  const feuille = (x, c, s, y, r) => { x.fillStyle = c; x.beginPath(); for (const [a, b] of FEUILLE) x.lineTo(s + a * r, y + b * r); for (const [a, b] of [...FEUILLE].reverse()) x.lineTo(s - a * r, y + b * r); x.closePath(); x.fill(); };
+  // doux = insigne discret, ton sur ton, comme sur beaucoup d'avions gris
+  function cocarde(x, pays, s, y, r, doux) {
+    x.save(); if (doux) { x.globalAlpha = 0.62; x.filter = 'saturate(.35)'; }
+    const rond = (c, k) => { x.fillStyle = c; x.beginPath(); x.arc(s, y, r * k, 0, 7); x.fill(); };
+    if (ANNEAUX[pays]) for (const [c, k] of ANNEAUX[pays]) rond(c, k);
+    else if (pays === 'US') { // étoile dans un disque, avec deux barres
+      const b = doux ? '#4a525a' : '#1d2f5c', w = doux ? '#9aa2a8' : W;
+      x.fillStyle = b; x.fillRect(s - 2.05 * r, y - 0.36 * r, 4.1 * r, 0.86 * r); rond(b, 1.1);
+      x.fillStyle = w; x.fillRect(s - 1.95 * r, y - 0.26 * r, 3.9 * r, 0.66 * r);
+      x.fillStyle = doux ? '#4a525a' : ROUGE; x.fillRect(s - 1.95 * r, y - 0.04 * r, 3.9 * r, 0.22 * r);
+      rond(b, 1); etoile(x, w, s, y, 0.98 * r);
+    } else if (pays === 'DE') { // croix noire bordée de blanc
+      for (const [c, e, l] of [[W, 0.42, 1], ['#15181c', 0.24, 1]]) { x.fillStyle = c; x.fillRect(s - l * r, y - e * r, 2 * l * r, 2 * e * r); x.fillRect(s - e * r, y - l * r, 2 * e * r, 2 * l * r); }
+    } else if (pays === 'PL') { // damier
+      x.fillStyle = ROUGE; x.fillRect(s - r, y - r, 2 * r, 2 * r);
+      for (const [a, b, c] of [[-0.85, 0, W], [0, -0.85, W], [-0.85, -0.85, ROUGE], [0, 0, ROUGE]]) { x.fillStyle = c; x.fillRect(s + a * r, y + b * r, 0.85 * r, 0.85 * r); }
+    } else if (pays === 'NL' || pays === 'CZ') { // trois secteurs
+      (pays === 'NL' ? [ROUGE, W, BLEU] : [W, ROUGE, BLEU]).forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.moveTo(s, y); x.arc(s, y, r, 0.52 + i * 2.094, 0.52 + (i + 1) * 2.094); x.fill(); });
+      if (pays === 'NL') rond('#f08c28', 0.34);
+    } else if (pays === 'CA') { rond(BLEU, 1); rond(W, 0.78); feuille(x, ROUGE, s, y, 0.68 * r); }
+    else if (pays === 'CH') { rond(ROUGE, 1); x.fillStyle = W; x.fillRect(s - 0.6 * r, y - 0.18 * r, 1.2 * r, 0.36 * r); x.fillRect(s - 0.18 * r, y - 0.6 * r, 0.36 * r, 1.2 * r); }
+    else if (pays === 'AT') { rond(ROUGE, 1); etoile(x, W, s, y, 0.95 * r, 3, 0.5); }
+    else if (pays === 'IL') { rond(W, 1); etoile(x, '#1f5fb5', s, y, 0.8 * r, 6, 0.577); }
+    x.restore();
+  }
+  const BANDES = { // drapeaux à bandes : h = couchées (de haut en bas), v = debout (en partant de l'avant)
+    DE: 'h #15181c #c8202f #f3c11b', NL: 'h #b01f2e #f4f6f8 #1c3f94', RU: 'h #f4f6f8 #1f4fa8 #c8202f', UA: 'h #2a6fc9 #f7d117', PL: 'h #f4f6f8 #c8202f', ID: 'h #c8202f #f4f6f8', AT: 'h #c8202f #f4f6f8 #c8202f',
+    IN: 'h #f08c28 #f4f6f8 #12804a', EG: 'h #c8202f #f4f6f8 #15181c', AR: 'h #6fb3e0 #f4f6f8 #6fb3e0', HU: 'h #c8202f #f4f6f8 #12804a', CO: 'h #f7d117 #f7d117 #1c3f94 #c8202f', ES: 'h #c8202f #f3b81f #f3b81f #c8202f',
+    FR: 'v #1c3f94 #f4f6f8 #c8202f', IT: 'v #12804a #f4f6f8 #c8202f', BE: 'v #15181c #f5c518 #c8202f', RO: 'v #1c3f94 #f5c518 #c8202f', IE: 'v #12804a #f4f6f8 #f08c28', GB: 'v #c8202f #f4f6f8 #1c3f94', NG: 'v #12804a #f4f6f8 #12804a',
+    AE: 'h #12804a #f4f6f8 #15181c', KW: 'h #12804a #f4f6f8 #c8202f', CA: 'v #c8202f #f4f6f8 #f4f6f8 #c8202f', KR: 'h #f4f6f8', TR: 'h #c8202f', JP: 'h #f4f6f8',
+  };
+  function drapeau(d, pays, s, y, h) {
+    const { x } = d, w = h * 1.6, g = s - w / 2, b = y - h / 2;
+    if (pays === 'US') {
+      for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? '#fff' : '#b22234'; x.fillRect(g, y + h / 2 - ((i + 1) * h) / 13, w, h / 13 + 0.005); }
+      x.fillStyle = '#2b3a74'; x.fillRect(g, y + h / 2 - (7 * h) / 13, w * 0.4, (7 * h) / 13);
+      for (let i = 0; i < 20; i++) d.rond('#fff', [g + w * 0.4 * ((i % 5) + 0.6) / 5.2, y + h / 2 - (7 * h) / 13 * ((i / 5 | 0) + 0.6) / 4.2], h * 0.018);
+      return;
+    }
+    if (!BANDES[pays]) return;
+    const [sens, ...C] = BANDES[pays].split(' ');
+    C.forEach((c, i) => { x.fillStyle = c; if (sens === 'h') x.fillRect(g, b + (h * (C.length - 1 - i)) / C.length, w, h / C.length + 0.005); else x.fillRect(g + (w * i) / C.length, b, w / C.length + 0.005, h); });
+    if (pays === 'AE') { x.fillStyle = ROUGE; x.fillRect(g, b, w * 0.26, h); }
+    if (pays === 'KW') { x.fillStyle = '#15181c'; x.beginPath(); x.moveTo(g, b); x.lineTo(g, b + h); x.lineTo(g + w * 0.25, b + h * 0.67); x.lineTo(g + w * 0.25, b + h * 0.33); x.fill(); }
+    if (pays === 'CA') feuille(x, ROUGE, s, y, h * 0.42);
+    if (pays === 'IN') { x.strokeStyle = BLEU; x.lineWidth = h * 0.03; x.beginPath(); x.arc(s, y, h * 0.13, 0, 7); x.stroke(); }
+    if (pays === 'AR') etoile(x, '#f3b81f', s, y, h * 0.15, 12, 0.6);
+    if (pays === 'JP') d.rond(ROUGE, [s, y], h * 0.3);
+    if (pays === 'TR') croissant(d, s - w * 0.06, y, h * 0.3, '#f4f6f8', ROUGE);
+    if (pays === 'KR') { yinyang(d, s, y, h * 0.26); for (const [a, e] of [[-1, 1], [1, -1], [1, 1], [-1, -1]]) { x.save(); x.translate(s + a * w * 0.3, y + e * h * 0.27); x.rotate(-a * e * 0.6); x.fillStyle = '#15181c'; for (const k of [-1, 0, 1]) x.fillRect(k * h * 0.06 - h * 0.018, -h * 0.1, h * 0.036, h * 0.2); x.restore(); } }
+    x.strokeStyle = 'rgba(30,38,50,.35)'; x.lineWidth = 0.015; x.strokeRect(g, b, w, h);
+  }
+  const croissant = (d, s, y, r, c, fond) => { d.rond(c, [s, y], r); d.rond(fond, [s + r * 0.25, y], r * 0.8); etoile(d.x, c, s + r * 0.95, y, r * 0.48); };
+  const yinyang = (d, s, y, r) => { const { x } = d; d.rond(BLEU, [s, y], r); x.fillStyle = ROUGE; x.beginPath(); x.arc(s, y, r, 0, Math.PI); x.fill(); d.rond(ROUGE, [s - r / 2, y], r / 2); d.rond(BLEU, [s + r / 2, y], r / 2); };
+  const drapDerive = (d, pays, u = 0.52, v = 0.55, h = 0.2) => { if (d.zone === 'derive') drapeau(d, pays, ...d.G.F([u, v]), (d.G.yt - d.G.yb) * h); };
+  const enCorps = (d, f, h) => [f * d.G.L, h >= 0 ? h * d.G.H : -h * d.G.B];
+  // Bande qui suit une ligne de points du fuselage, d'épaisseur e
+  const bande = (d, c, pts, e) => d.fus(c, [...pts, ...[...pts].reverse().map(([f, h]) => [f, h - e])], 0.1);
+
+  // -------------------------------------------------------------------
+  // Avions présidentiels et gouvernementaux, redessinés d'après des photos
+  // -------------------------------------------------------------------
+  const SERIF = 'Georgia, "Times New Roman", serif';
+  const nomPays = (m, c, o = {}) => ({ mot: m, c, police: SERIF, gras: 600, k: 0.5, a: 0.56, esp: 0.04, ...o });
+  const union = (d) => { // drapeau britannique étiré sur toute la dérive
+    d.derive('#1b2c66');
+    const L = (c, a, b, e) => d.haut(c, [[a[0] - e, a[1]], [a[0] + e, a[1]], [b[0] + e, b[1]], [b[0] - e, b[1]]]);
+    const D = (c, va, vb, e) => d.haut(c, [[-0.2, va - e], [-0.2, va + e], [1.2, vb + e], [1.2, vb - e]]);
+    for (const [c, e] of [[W, 0.13], [ROUGE, 0.05]]) { D(c, 0.12, 0.8, e * 0.62); D(c, 0.8, 0.12, e * 0.62); }
+    for (const [c, e, k] of [[W, 0.15, 0.11], [ROUGE, 0.08, 0.06]]) { L(c, [0.5, 0], [0.5, 1], e); d.haut(c, [[-0.5, 0.46 - k], [1.6, 0.46 - k], [1.6, 0.46 + k], [-0.5, 0.46 + k]]); }
+  };
+  const ETATS = {
+    DE: { t: nomPays('BUNDESREPUBLIK DEUTSCHLAND', '#15181c', { k: 0.42, gras: 500, police: undefined, a: 0.6 }), imm: '#15181c',
+      p(d) { d.fond(W); [['#15181c', -0.2], [ROUGE, -0.26], ['#f3c11b', -0.32]].forEach(([c, h]) => bande(d, c, [[-0.02, h - 0.05], [0.1, h], [0.8, h], [0.92, h + 0.12], [1.05, h + 0.4]], 0.06)); drapDerive(d, 'DE', 0.5, 0.66, 0.17); } },
+    FR: { t: nomPays('RÉPUBLIQUE FRANÇAISE', '#1b2c66', { k: 0.5, gras: 500, a: 0.6 }), imm: '#1b2c66',
+      p(d) {
+        d.fond(W);
+        d.fus(ROUGE, [[0.7, -2], [0.82, -0.75], [0.95, 0.05], [1.02, 0.9], [LOIN, 1.2], [LOIN, -2]], 0.1);
+        d.para('#1b2c66', -0.5, 0.42, 0, 1.3); d.para(W, 0.42, 0.72, 0, 1.3); d.para(ROUGE, 0.72, 2, 0, 1.3);
+        if (d.zone === 'fuselage') drapeau(d, 'FR', d.G.avant - 1.6, d.G.yh + 0.35, d.G.R * 0.2);
+      } },
+    GB: { t: nomPays('UNITED KINGDOM', '#8d7a4a', { k: 0.42, a: 0.5 }), imm: '#1b2c66', ailette: '#1b2c66',
+      p(d) { d.fond(W); d.fus('#1b2c66', [[0.66, -2], [0.78, -0.7], [0.9, 0.2], [0.94, 1.4], [LOIN, 1.4], [LOIN, -2]], 0.1); d.fus(ROUGE, [[0.74, -2], [0.84, -0.75], [0.95, 0.1], [0.99, 1.4], [LOIN, 1.4], [LOIN, -2]], 0.1); d.fus(W, [[0.71, -2], [0.805, -0.72], [0.92, 0.15], [0.955, 1.4], [0.975, 1.4], [0.94, 0.12], [0.83, -0.74], [0.735, -2]], 0.1); union(d); } },
+    TITAN: { t: null, imm: W, base: '#20242a', moteur: '#20242a', p(d) { d.fond('#20242a'); d.fus('#d5d9dd', [[0.78, -2], [0.85, -0.6], [0.92, 1.4], [LOIN, 1.4], [LOIN, -2]], 0.06); d.fus('#d5d9dd', [[0.72, -2], [0.8, -0.6], [0.87, 1.4], [0.88, 1.4], [0.815, -0.6], [0.745, -2]], 0.06); d.derive('#e4e7ea'); } },
+    IT: { t: nomPays('REPUBBLICA ITALIANA', '#1d3f7a', { k: 0.48 }), imm: '#1d3f7a', cocarde: ['IT', 0.3, -0.35, 0.2],
+      p(d) { d.fond(W); bande(d, '#2a4f93', [[-0.02, -0.18], [0.1, -0.1], [0.85, -0.08], [1.05, 0.3]], 0.05); drapDerive(d, 'IT', 0.55, 0.72, 0.16); } },
+    ES: { t: nomPays('REINO DE ESPAÑA', '#1d2531', { k: 0.5, gras: 700, police: undefined }), imm: '#1d2531', cocarde: ['ES', 0.66, -0.4, 0.2],
+      p(d) {
+        d.fond(W);
+        d.fus(ROUGE, [[-0.1, -0.5], [-0.1, 0.4], [0.03, 0.3], [0.09, -0.05], [0.2, -0.16], [0.85, -0.14], [1.1, 0.3], [1.1, 0.16], [0.85, -0.24], [0.2, -0.28], [0.08, -0.3]], 0.08);
+        bande(d, '#f3b81f', [[0.07, -0.3], [0.2, -0.28], [0.85, -0.24], [1.1, 0.16]], 0.05);
+        for (const [a, b] of [[0.18, 0.82], [0.82, 0.18]]) d.haut('#15181c', [[a - 0.05, 0.45], [a + 0.05, 0.45], [b + 0.05, 0.93], [b - 0.05, 0.93]]); // croix de Saint-André
+        if (d.zone === 'fuselage') drapeau(d, 'ES', d.G.L * 0.6, d.G.yh + d.G.dh + d.G.R * 0.24, d.G.R * 0.22);
+      } },
+    JP: { t: nomPays('日本国  JAPAN', '#15181c', { k: 0.5, gras: 700, police: undefined, a: 0.4 }), imm: '#15181c',
+      p(d) { d.fond(W); bande(d, '#b48a3c', [[-0.02, -0.14], [0.1, -0.03], [0.8, -0.03], [0.95, 0.15], [1.1, 0.6]], 0.07); bande(d, ROUGE, [[-0.02, -0.22], [0.1, -0.1], [0.8, -0.1], [0.95, 0.05], [1.1, 0.5]], 0.2); d.disque(ROUGE, [0.52, 0.55], 0.2); } },
+    KR: { t: nomPays('대한민국  KOREA', '#1b2c66', { k: 0.5, gras: 700, police: undefined, a: 0.44 }), imm: '#1b2c66',
+      p(d) { d.fond(W); d.fus(ROUGE, [[-0.1, 0.1], [0.02, -0.02], [0.2, -0.22], [0.32, -0.38], [0.2, -0.46], [0.05, -0.5], [-0.1, -0.55]], 0.08); bande(d, '#2a5caa', [[0.0, 0.06], [0.2, -0.12], [0.8, -0.1], [0.94, 0.1], [1.1, 0.5]], 0.1); drapDerive(d, 'KR', 0.52, 0.58, 0.24); } },
+    TR: { t: nomPays('TÜRKİYE CUMHURİYETİ', '#c8202f', { k: 0.48, gras: 700, police: undefined }), imm: '#1d2531', moteur: W,
+      p(d) { d.fond(W); d.fus('#d0121f', [[-0.1, -0.2], [0.04, -0.2], [0.3, -0.34], [0.62, -0.28], [0.78, 0.1], [0.9, 1.4], [LOIN, 1.4], [LOIN, -2], [-0.1, -2]], 0.08); d.derive('#d0121f'); if (d.zone === 'derive') croissant(d, ...d.G.F([0.46, 0.55]), (d.G.yt - d.G.yb) * 0.19, W, '#d0121f'); } },
+    AE: { t: nomPays('UNITED ARAB EMIRATES', '#8a6d2f', { k: 0.4, a: 0.5 }), imm: '#1d2531',
+      p(d) { d.fond(W); bande(d, ROUGE, [[-0.02, -0.16], [0.1, -0.08], [0.85, -0.06], [1.1, 0.4]], 0.09); bande(d, '#b48a3c', [[-0.02, -0.3], [0.1, -0.22], [0.85, -0.2], [1.1, 0.26]], 0.04); drapDerive(d, 'AE', 0.52, 0.55, 0.3); } },
+    SA: { t: nomPays('KINGDOM OF SAUDI ARABIA', '#0f5a3c', { k: 0.42, a: 0.5 }), imm: '#0f5a3c',
+      p(d) { d.fond('#f1efe6'); d.derive('#0f4f38'); d.ventre('#d9d2bc', -0.42); if (d.zone === 'derive') { const [s, y] = d.G.F([0.5, 0.6]), r = (d.G.yt - d.G.yb) * 0.12, { x } = d; x.strokeStyle = '#c9a646'; x.lineWidth = r * 0.16; for (const a of [-1.15, -0.6, 0, 0.6, 1.15]) { x.beginPath(); x.moveTo(s, y); x.quadraticCurveTo(s + Math.sin(a) * r * 0.9, y + r * 0.9, s + Math.sin(a) * r * 1.3, y + Math.cos(a) * r * 0.7); x.stroke(); } x.beginPath(); x.moveTo(s, y); x.lineTo(s, y - r * 1.1); x.stroke(); for (const k of [-1, 1]) { x.beginPath(); x.moveTo(s - k * r, y - r * 1.7); x.lineTo(s + k * r * 0.9, y - r * 1.1); x.stroke(); } } } },
+    NL: { t: null, imm: W, ailette: '#f07d1a',
+      p(d) { d.fond('#b9b5ad'); d.fus('#1b2440', [[0.62, -2], [0.76, -0.6], [0.88, 0.5], [0.92, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1); d.fus(W, [[0.585, -2], [0.725, -0.6], [0.845, 0.5], [0.885, 1.5], [0.92, 1.5], [0.88, 0.5], [0.76, -0.6], [0.62, -2]], 0.1); d.derive('#1b2440'); d.para(W, 0.22, 0.27); d.para('#f07d1a', 0.27, 0.33); if (d.zone === 'fuselage') drapeau(d, 'NL', d.G.L * 0.72, d.G.yh + d.G.dh + d.G.R * 0.2, d.G.R * 0.2); } },
+    PL: { t: nomPays('REPUBLIC OF POLAND', ROUGE, { k: 0.48, gras: 700, police: undefined }), imm: '#1d2531', ailette: ROUGE,
+      p(d) { d.fond(W); d.ventre(ROUGE, -0.46); d.fus(W, [[-0.1, -0.62], [1.1, -0.62], [1.1, -2], [-0.1, -2]]); for (let i = 0; i < 4; i++) d.para(ROUGE, 0.5 + i * 0.16, 0.56 + i * 0.16, -0.1 + i * 0.12, 1.2); drapDerive(d, 'PL', 0.36, 0.72, 0.14); } },
+    CA: { t: nomPays('GOVERNMENT OF CANADA', '#1b2440', { k: 0.4, gras: 600, police: undefined, a: 0.5 }), imm: '#1b2440', moteur: '#1b2d5c', cocarde: ['CA', 0.2, -0.45, 0.2],
+      p(d) { d.fond(W); d.fus('#1b2d5c', [[-0.1, -0.35], [0.05, -0.28], [0.3, -0.3], [0.65, -0.32], [0.8, -0.1], [0.92, 0.5], [1, 1.4], [LOIN, 1.4], [LOIN, -2], [-0.1, -2]], 0.08); d.fus(W, [[0.5, -2], [0.72, -0.9], [0.86, -0.2], [0.98, 0.6], [LOIN, 0.9], [LOIN, -2]], 0.1); bande(d, ROUGE, [[-0.02, -0.26], [0.05, -0.2], [0.3, -0.22], [0.65, -0.24], [0.8, -0.02], [0.92, 0.58], [1, 1.4]], 0.07); d.para('#1b2d5c', 0.72, 2); d.para(ROUGE, 0.66, 0.72); drapDerive(d, 'CA', 0.32, 0.62, 0.15); } },
+    KW: { t: nomPays('STATE OF KUWAIT', '#1d3f7a', { k: 0.55 }), imm: '#1d3f7a',
+      p(d) { d.fond(W); for (const [c, h] of [['#2a7fc4', -0.06], ['#2a7fc4', -0.2]]) bande(d, c, [[-0.02, h - 0.08], [0.1, h], [0.85, h], [1.1, h + 0.4]], 0.07); drapDerive(d, 'KW', 0.52, 0.62, 0.22); } },
+    BH: { t: nomPays('مملكة البحرين', ROUGE, { k: 0.5, gras: 700, police: undefined, a: 0.4 }), imm: '#1d2531',
+      p(d) { d.fond('#f5f1ea'); bande(d, ROUGE, [[-0.02, -0.12], [0.1, -0.05], [0.85, -0.03], [1.1, 0.4]], 0.07); bande(d, '#b48a3c', [[-0.02, -0.24], [0.1, -0.17], [0.85, -0.15], [1.1, 0.28]], 0.04); d.haut(ROUGE, [[-0.4, 0.42], [1.4, 0.42], [1.4, 0.82], [-0.4, 0.82]]); d.haut('#f5f1ea', [[-0.4, 0.4], [0.35, 0.4], [0.5, 0.46], [0.35, 0.5], [0.5, 0.56], [0.35, 0.6], [0.5, 0.66], [0.35, 0.7], [0.5, 0.76], [0.35, 0.84], [-0.4, 0.84]]); } },
+    TM: { t: nomPays('Turkmenistan', '#12804a', { k: 0.6, gras: 700, police: undefined, a: 0.4 }), imm: '#12804a', p(d) { d.fond(W); d.derive('#12935a'); if (d.zone === 'derive') { const [s, y] = d.G.F([0.5, 0.55]), r = (d.G.yt - d.G.yb) * 0.17; d.rond(W, [s, y], r); d.rond('#12935a', [s + r * 0.3, y + r * 0.2], r * 0.78); } } },
+    AZ: { t: nomPays('AZERBAIJAN', W, { k: 0.7, gras: 600, a: 0.6, esp: 0.12 }), imm: W, moteur: W,
+      p(d) { d.fond(['#1a3f94', '#101d55', [0, 0], [1, 0]]); d.ventre(W, -0.55); for (let i = 0; i < 5; i++) d.haut('#7fb2e6', [[-0.6, -0.1 + i * 0.2], [1.6, 0.12 + i * 0.2], [1.6, 0.18 + i * 0.2], [-0.6, -0.08 + i * 0.2]]); } },
+    IL: { t: nomPays('מדינת ישראל   STATE OF ISRAEL', W, { k: 0.32, gras: 600, police: undefined, a: 0.46, dy: 0.2 }), imm: '#1f5fb5',
+      p(d) { d.fond(W); d.fus('#2a86dd', [[-0.1, -0.2], [0.1, -0.05], [0.4, 0.12], [0.7, 0.35], [0.86, 0.6], [1.1, 0.62], [LOIN, 2], [-0.1, 2]], 0.08); d.derive('#1f6fca'); if (d.zone === 'derive') { const [s, y] = d.G.F([0.5, 0.62]), r = (d.G.yt - d.G.yb) * 0.14, { x } = d; x.strokeStyle = W; x.lineWidth = r * 0.2; for (const e of [0, Math.PI]) { x.beginPath(); for (let i = 0; i < 3; i++) x.lineTo(s + Math.sin(e + i * 2.094) * r, y + Math.cos(e + i * 2.094) * r); x.closePath(); x.stroke(); } } } },
+    RU: { t: nomPays('РОССИЯ', ROUGE, { k: 0.8, gras: 700, a: 0.4 }), imm: '#1b2c66',
+      p(d) { d.fond(W); d.ventre('#c9ced4', -0.6); bande(d, '#1f4fa8', [[-0.02, -0.2], [0.12, -0.14], [0.8, -0.1], [0.92, 0.15], [1.1, 0.75]], 0.12); bande(d, ROUGE, [[-0.02, -0.32], [0.12, -0.26], [0.8, -0.22], [0.92, 0.03], [1.1, 0.63]], 0.12); drapDerive(d, 'RU', 0.52, 0.66, 0.24); } },
+    AR: { t: nomPays('REPÚBLICA ARGENTINA', '#1d3f7a', { k: 0.46, a: 0.5 }), imm: '#1d3f7a',
+      p(d) { d.fond(W); d.fus('#4f9fd8', [[-0.1, 2], [0.06, 2], [0.1, 0.3], [0.2, -0.2], [0.5, -0.36], [0.2, -0.6], [-0.1, -0.7]], 0.08); d.fus('#4f9fd8', [[0.66, -2], [0.78, -0.4], [0.88, 0.5], [0.92, 1.4], [LOIN, 1.4], [LOIN, -2]], 0.1); d.para('#4f9fd8', -0.5, 0.12); d.para('#4f9fd8', 0.9, 2); if (d.zone === 'derive') etoile(d.x, '#e3a21f', ...d.G.F([0.52, 0.55]), (d.G.yt - d.G.yb) * 0.15, 16, 0.6); } },
+    NG: { t: nomPays('FEDERAL REPUBLIC OF NIGERIA', '#3b2f22', { k: 0.4, a: 0.5 }), imm: '#3b2f22',
+      p(d) { d.fond('#f5efe3'); for (const [c, k] of [['#6b4a26', 0], ['#b48a3c', -0.12], ['#3b2f22', -0.24]]) { bande(d, c, [[0.3, -1 + k], [0.5, -0.6 + k], [0.7, -0.2 + k], [0.88, 0.2 + k], [1.1, 0.8 + k]], 0.06); } for (const a of [0.1, 0.22, 0.34]) d.haut('#8a6632', [[-0.6, a - 0.2], [1.6, a + 0.12], [1.6, a + 0.17], [-0.6, a - 0.17]]); } },
+    OM: { t: nomPays('SULTANATE OF OMAN', '#1d2531', { k: 0.42, a: 0.5 }), imm: '#1d2531',
+      p(d) { d.fond(W); d.fus('#12804a', [[-0.1, -0.55], [0.12, -0.5], [0.4, -0.62], [0.8, -0.5], [1.1, 0.2], [1.1, 0.05], [0.8, -0.7], [0.4, -0.8], [0.12, -0.75], [-0.1, -0.8]], 0.08); d.fus(ROUGE, [[-0.1, 0.3], [0.03, 0.1], [0.1, -0.2], [0.25, -0.42], [0.12, -0.5], [-0.1, -0.55]], 0.08); d.haut(ROUGE, [[-0.5, 0.5], [1.6, 0.62], [1.6, 0.72], [-0.5, 0.6]]); d.haut('#12804a', [[-0.5, 0.34], [1.6, 0.46], [1.6, 0.56], [-0.5, 0.44]]); } },
+    MA: { t: nomPays('المملكة المغربية', ROUGE, { k: 0.6, gras: 700, police: undefined, a: 0.4 }), imm: '#1d2531',
+      p(d) { d.fond(W); bande(d, ROUGE, [[-0.02, -0.2], [0.1, -0.12], [0.85, -0.1], [1.1, 0.4]], 0.06); bande(d, '#12804a', [[-0.02, -0.3], [0.1, -0.22], [0.85, -0.2], [1.1, 0.3]], 0.05); if (d.zone === 'derive') { const [s, y] = d.G.F([0.5, 0.45]), r = (d.G.yt - d.G.yb) * 0.3, { x } = d; x.strokeStyle = ROUGE; x.lineWidth = r * 0.22; x.beginPath(); x.arc(s, y, r, 0.1, Math.PI - 0.1); x.stroke(); etoile(x, '#12804a', s, y, r * 0.55); } } },
+    EG: { t: nomPays('جمهورية مصر العربية', '#1d2531', { k: 0.55, gras: 700, police: undefined, a: 0.4 }), imm: '#1d2531',
+      p(d) { d.fond(W); bande(d, ROUGE, [[-0.02, -0.16], [0.1, -0.08], [0.85, -0.06], [1.1, 0.4]], 0.07); bande(d, '#15181c', [[-0.02, -0.28], [0.1, -0.2], [0.85, -0.18], [1.1, 0.28]], 0.05); d.haut(ROUGE, [[-0.5, 0.62], [1.6, 0.62], [1.6, 0.84], [-0.5, 0.84]]); d.haut('#15181c', [[-0.5, 0.2], [1.6, 0.2], [1.6, 0.4], [-0.5, 0.4]]); d.disque('#c9a646', [0.5, 0.51], 0.07); } },
+    IN: { t: nomPays('भारत  INDIA', '#1d2531', { k: 0.62, a: 0.46 }), imm: '#1d2531', p(d) { d.fond(W); bande(d, '#b48a3c', [[-0.02, -0.2], [0.1, -0.12], [0.85, -0.1], [1.1, 0.35]], 0.05); drapDerive(d, 'IN', 0.52, 0.64, 0.2); } },
+    BR: { t: nomPays('REPÚBLICA FEDERATIVA DO BRASIL', '#1d3f7a', { k: 0.4, a: 0.6, de: 0.36 }), imm: '#1d3f7a',
+      p(d) { d.fond(W); d.ventre('#1d3f7a', -0.6); d.fus('#12804a', [[0.2, -2], [0.2, -0.6], [0.2, 0.2], [0.26, 1.4], [0.42, 1.4], [0.35, 0.2], [0.33, -0.6], [0.33, -2]], 0.08); d.fus('#f3b81f', [[0.33, -0.6], [0.35, 0.2], [0.42, 1.4], [0.5, 1.4], [0.4, 0.2], [0.37, -0.6]], 0.08); d.para('#12804a', -0.4, 0.14); d.para('#f3b81f', 0.14, 0.26); } },
+    ZA: { t: nomPays('REPUBLIC OF SOUTH AFRICA', '#1d3f7a', { k: 0.42, a: 0.5 }), imm: '#1d3f7a', p(d) { d.fond(W); bande(d, '#2a5caa', [[-0.02, -0.2], [0.12, -0.12], [0.8, -0.1], [0.95, 0.15], [1.1, 0.6]], 0.06); bande(d, '#c9a646', [[-0.02, -0.28], [0.12, -0.2], [0.8, -0.18], [0.95, 0.07], [1.1, 0.5]], 0.04); } },
+    KZ: { t: nomPays('QAZAQSTAN', '#1fa3b8', { k: 0.6, gras: 700, police: undefined, a: 0.36 }), imm: '#1fa3b8', p(d) { d.fond(W); d.haut('#2cb5c4', [[-0.6, 0.38], [1.6, 0.38], [1.6, 0.95], [-0.6, 0.95]]); if (d.zone === 'derive') etoile(d.x, '#f3c11b', ...d.G.F([0.5, 0.68]), (d.G.yt - d.G.yb) * 0.14, 16, 0.6); } },
+    ID: { t: nomPays('REPUBLIK INDONESIA', ROUGE, { k: 0.5 }), imm: '#1d2531', ailette: ROUGE, p(d) { d.fond(W); bande(d, ROUGE, [[-0.02, -0.1], [0.1, 0.0], [0.85, 0.02], [1.1, 0.45]], 0.24); drapDerive(d, 'ID', 0.52, 0.68, 0.22); } },
+    LY: { t: null, imm: '#1d2531', moteur: '#23272e', p(d) { d.fond(W); d.fus('#23272e', [[0.52, -2], [0.7, -0.4], [0.84, 0.4], [0.9, 1.4], [LOIN, 1.4], [LOIN, -2]], 0.1); d.derive('#1f6f9c'); d.disque('#c9a646', [0.5, 0.55], 0.13); d.disque('#1f6f9c', [0.5, 0.55], 0.09); } },
+    CO: { t: nomPays('REPÚBLICA DE COLOMBIA', '#1d3f7a', { k: 0.5 }), imm: '#1d3f7a', p(d) { d.fond(W); d.ventre('#c9ced4', -0.45); bande(d, '#1d3f7a', [[-0.02, -0.28], [0.1, -0.2], [0.85, -0.18], [1.1, 0.2]], 0.07); drapDerive(d, 'CO', 0.52, 0.5, 0.2); } },
+    UA: { t: nomPays('УКРАЇНА', '#2a6fc9', { k: 0.8, gras: 700, police: undefined, a: 0.36 }), imm: '#1d3f7a', p(d) { d.fond(W); bande(d, '#2a6fc9', [[-0.02, -0.2], [0.1, -0.12], [0.85, -0.1], [1.1, 0.4]], 0.07); bande(d, '#f7d117', [[-0.02, -0.27], [0.1, -0.19], [0.85, -0.17], [1.1, 0.33]], 0.07); drapDerive(d, 'UA', 0.5, 0.55, 0.26); } },
+    // Avion américain prêté par le Qatar, repeint en blanc, rouge et bleu nuit
+    US2: { t: nomPays('UNITED STATES OF AMERICA', '#14213d', { k: 0.6, de: 0.17, a: 0.72, esp: 0.06 }), imm: '#14213d',
+      p(d) { d.fond(W); d.fus('#14213d', [[-0.1, -0.3], [0.1, -0.22], [0.8, -0.22], [0.95, 0], [1.1, 0.3], [1.1, -2], [-0.1, -2]], 0.06); bande(d, '#b8232f', [[-0.02, -0.18], [0.1, -0.08], [0.8, -0.08], [0.95, 0.14], [1.1, 0.46]], 0.15); bande(d, '#c9a646', [[-0.02, -0.15], [0.1, -0.05], [0.8, -0.05], [0.95, 0.17], [1.1, 0.49]], 0.03); drapDerive(d, 'US', 0.5, 0.6, 0.36); } },
+    // C-32, C-37 et C-40 : transport des ministres et des généraux américains
+    SAM: { t: nomPays('UNITED STATES OF AMERICA', '#1d2f5c', { k: 0.6, de: 0.14, a: 0.72, esp: 0.06 }), imm: '#1d2f5c', moteur: '#3d8fc4',
+      p(d) { d.fond(W); const l = [[-0.1, 1.4], [0.015, 0.7], [0.05, 0.12], [0.12, -0.1], [0.3, -0.16], [0.75, -0.14], [0.88, 0.15], [0.96, 0.8], [1, 1.5]]; d.fus('#3d8fc4', [...l, [LOIN, 1.5], [LOIN, -2], [-0.1, -2]], 0.06); d.fus('#b9c0c7', [[0.3, -0.75], [0.8, -0.72], [1.1, -0.2], [1.1, -2], [0.3, -2]], 0.05); bande(d, '#c9a646', l, 0.05); d.haut('#3d8fc4', [[-1, -0.3], [0.6, -0.3], [0.3, 0.2], [0.12, 0.6], [0.05, 1], [-1, 1]], 0.06); drapDerive(d, 'US', 0.58, 0.62, 0.17); } },
+  };
+  ETATS.QA = null; // Qatar : même peinture que la compagnie
+  const REGS_ETATS = [
+    [/^25-33000$/, 'US2'], [/^(9[89]-000[1-4]|09-001[5-7]|97-040[01])$/, 'SAM'], [/^1[0-6]\+0\d$/, 'DE'], [/^F-RA(RF|F[A-Z])$/, 'FR'], [/^(ZZ336|G-GBNI)$/, 'GB'], [/^G-OATW$/, 'TITAN'], [/^(80-111[12]|20-110[12])$/, 'JP'], [/^(22-?001|10001)$/, 'KR'],
+    [/^TC-(TRK|CAN|TUR|GAP|GVA|ATA|CBK|ANA|DAP)$/, 'TR'], [/^A6-PF[A-Z]$/, 'AE'], [/^HZ-HM/, 'SA'], [/^PH-GOV$/, 'NL'], [/^011[0-3]$/, 'PL'], [/^33000[12]$/, 'CA'], [/^9K-G/, 'KW'], [/^A9C-(HM|HAK|BAH)/, 'BH'], [/^EZ-A7/, 'TM'], [/^4K-AI0/, 'AZ'], [/^4X-ISR$/, 'IL'],
+    [/^RA-960\d\d$/, 'RU'], [/^ARG-01$/, 'AR'], [/^5N-FG/, 'NG'], [/^A4O-(OMN|SO|HMS|AA)$/, 'OM'], [/^CN-(MV|AMH)/, 'MA'], [/^SU-(EGY|GG)/, 'EG'], [/^(K706\d|VT-AL[VW])$/, 'IN'], [/^(FAB)?2101$/, 'BR'], [/^ZS-RSA$/, 'ZA'], [/^UP-A2001$/, 'KZ'], [/^A-001$/, 'ID'], [/^5A-ON/, 'LY'], [/^FAC0001$/, 'CO'], [/^UR-ABA$/, 'UA'],
+  ];
+
+  // -------------------------------------------------------------------
+  // Avions militaires : couleur d'après le type, insigne et nom d'après le pays
+  // -------------------------------------------------------------------
+  // Pays d'un avion militaire : chaque État a sa plage de codes d'identification (OACI)
+  const PLAGES = [[0x300000, 0x33ffff, 'IT'], [0x340000, 0x37ffff, 'ES'], [0x380000, 0x3bffff, 'FR'], [0x3c0000, 0x3fffff, 'DE'], [0x400000, 0x43ffff, 'GB'], [0x440000, 0x447fff, 'AT'], [0x448000, 0x44ffff, 'BE'], [0x458000, 0x45ffff, 'DK'],
+    [0x468000, 0x46ffff, 'GR'], [0x470000, 0x477fff, 'HU'], [0x480000, 0x487fff, 'NL'], [0x488000, 0x48ffff, 'PL'], [0x498000, 0x49ffff, 'CZ'], [0x4a0000, 0x4a7fff, 'RO'], [0x4b0000, 0x4b7fff, 'CH'], [0x4b8000, 0x4bffff, 'TR'], [0x4d0000, 0x4d03ff, 'OTAN'],
+    [0x738000, 0x73ffff, 'IL'], [0x7c0000, 0x7fffff, 'AU'], [0x800000, 0x83ffff, 'IN'], [0x840000, 0x87ffff, 'JP'], [0xa00000, 0xafffff, 'US'], [0xc00000, 0xc3ffff, 'CA'], [0x718000, 0x71ffff, 'KR']];
+  const paysDe = (hex) => { const n = parseInt(hex, 16); return PLAGES.find(([a, b]) => n >= a && n <= b)?.[2]; };
+  const ARMEES = { FR: "ARMÉE DE L'AIR", DE: 'LUFTWAFFE', GB: 'ROYAL AIR FORCE', IT: 'AERONAUTICA MILITARE', CA: 'ROYAL CANADIAN AIR FORCE', AU: 'ROYAL AUSTRALIAN AIR FORCE', NL: 'ROYAL NETHERLANDS AIR FORCE', TR: 'TÜRK HAVA KUVVETLERİ', OTAN: 'NATO   OTAN' };
+  const HELICO = /^(H60|S70|H47|CH47|H64|H53S?|NH90|EC\d\d|AS\d\d|A1\d\d|B06|B212|B412|UH1|H1|TIGR|PUMA|GAZL|LYNX|WILD|EH10|S92|H\d{3})$/;
+  const CHASSE = /^(F\d\d?\w?|FA18|EUFI|RFAL|M2000|MIR\d|GRIF|J39|SB39|TORN?|A10|SU\d\d|MG\d\d)$/;
+  const ECOLE = /^(TEX2|T38|T45|HAWK|PC\d\w?|TUCA|AJET|ALPH|M34[56]|L39|L159|T34T?|K8|MB339)$/;
+  const BLANCS = /^(GL|CL|F2TH|F900|FA|LJ|C[25][0-9]|C6[58]|C7|H25|BE40|ASTR|E35L|E5|PC24|PC12|B73|B75|A31|A32|A19|A20|A21|E1|D328|AT[47]|TBM|DHC6|SW|SR2|C1\d\d|P180|B190|D228|B748)/;
+  // Teintes relevées sur des photos
+  const TEINTES = { P8: '#c9ced1', E6: '#e6e9ea', E3TF: '#d3d7d8', E3CF: '#d3d7d8', C17: '#7d858b', C5M: '#7d858b', K35R: '#8b9298', R135: '#8b9298', C30J: '#737b80', C130: '#737b80', A400: '#8a9297', B762: '#858c92', V22: '#848c91', BE20: '#b3b9bd', B350: '#b3b9bd', Q4: '#c3c8cb', Q9: '#a4abb0',
+    F35: '#70777d', F22: '#7b838a', F16: '#7f888e', F15: '#6d757c', F18: '#969ea4', FA18: '#969ea4', F18S: '#969ea4', EUFI: '#969ea3', RFAL: '#757e85', T38: '#7d858b', F5: '#8f979d', B52: '#4a4f54', P3: '#a9b0b5', H53S: '#7a8287', H53: '#7a8287' };
+  function militaire(q, immat) {
+    const t = String(q.type || ''), pays = paysDe(q.hex) || null, heli = HELICO.test(t), chasse = CHASSE.test(t), ecole = ECOLE.test(t);
+    const us = pays === 'US', armee = us && /^\d\d-\d{5}$/.test(immat) && (heli || /^(BE|B350|C12|DH8|C56|GLF|GL|CL|C27J|SW4|Q|DHC)/.test(t)), marine = us && /^\d{6}$/.test(immat), gardes = us && /^\d{4}$/.test(immat), air = us && !armee && /^\d\d-\d{4,5}$/.test(immat);
+    const nomUs = armee ? 'UNITED STATES ARMY' : marine ? (/^(V22|C30J|C130|H53S?|AH1|UH1)$/.test(t) ? 'MARINES' : 'NAVY') : gardes ? 'U.S. COAST GUARD' : air ? 'U.S. AIR FORCE' : null;
+    const nom = us ? nomUs : ARMEES[pays], N2 = '#1d2531';
+    // Gouvernements : jets et avions de ligne blancs
+    if (us && air && /^(B737|GLF5|GLF6)$/.test(t) && parseInt(immat, 10) < 15) return ETATS.SAM;
+    if (/^(IT|ES|DE)$/.test(pays) && /^(GL|F900|FA[57]|F2TH|A31|A320|A332|A359|C56)/.test(t) && !/^1[56]\+[1-9]/.test(immat)) return ETATS[pays];
+    if (gardes) return { t: { mot: nom, c: '#1d2f5c', gras: 700, pos: 'haut', k: 0.5, a: 0.5, de: heli ? 0.45 : undefined }, imm: N2, base: W, aveugle: true,
+      p(d) { d.fond(W); d.fus('#d8452a', [[0.17, -2], [0.25, 2], [0.31, 2], [0.23, -2]]); d.fus('#1d2f5c', [[0.24, -2], [0.32, 2], [0.335, 2], [0.255, -2]]); d.para('#d8452a', 0.3, 0.75); } };
+    if (us && marine && (ecole || t === 'A119')) { // école de la marine américaine : blanc et rouge-orangé
+      const O = '#e2491f';
+      return { t: { mot: 'NAVY', c: N2, gras: 800, pos: 'haut', k: 0.75, de: 0.56, a: 0.74 }, imm: N2, base: W, stab: O, ailette: O, aveugle: true, cocarde: ['US', 0.5, 0.05, 0.36], boutAile: O, p(d) { d.fond(W); d.fus(O, [[-0.1, 2], [0.13, 2], [0.17, 0], [0.13, -2], [-0.1, -2]]); d.derive(O); d.para(W, 0.2, 0.34); } };
+    }
+    if (us && air && t === 'TEX2') return { t: { mot: 'U.S. AIR FORCE', c: W, gras: 700, pos: 'bas', k: 0.5, de: 0.24, a: 0.6, dy: 0.1 }, imm: N2, base: W, stab: W, aveugle: true, cocarde: ['US', 0.68, 0.05, 0.3],
+      p(d) { d.fond(W); d.fus('#1b2f66', [[-0.1, 0.3], [0.2, 0.15], [0.5, -0.02], [0.8, -0.1], [1.1, 0.5], [1.1, -2], [-0.1, -2]], 0.08); d.derive(W); d.para('#1b2f66', 0.62, 2); drapDerive(d, 'US', 0.36, 0.62, 0.15); } };
+    if (BLANCS.test(t) && !TEINTES[t] && !/^1[56]\+[1-9]/.test(immat) && !(us && /^(GLEX|D328|DHC6)$/.test(t))) return { t: null, imm: N2, cocarde: pays && pays !== 'OTAN' ? [pays, 0.68, 0.05, 0.22] : null, p(d) { d.fond(W); bande(d, '#8a9097', [[-0.02, -0.2], [0.1, -0.12], [0.85, -0.1], [1.1, 0.35]], 0.05); drapDerive(d, pays, 0.52, 0.6, 0.18); } };
+    const olive = heli && !marine && !/^(H53S?|A139|EC\d\d)$/.test(t) && !(air && t === 'H60');
+    const g = heli ? (olive ? '#4a4f40' : '#7e868b') : /^1[56]\+/.test(immat) ? '#c9ced0' : t === 'A332' || t === 'MRTT' ? ({ GB: '#dcdedb', FR: '#b3b9bd' }[pays] || '#a9b0b4') : TEINTES[t] || (ecole ? '#8f979c' : '#8b9399');
+    const clair = clarte(g) > 0.7, encreNom = olive ? '#1c1f19' : clair ? '#2b323a' : '#2c3238', petit = heli || chasse || ecole;
+    const radome = /^(K35R|R135|A400|E3TF|E3CF)$/.test(t) ? '#1d2126' : chasse ? '#656d74' : /^(C130|C30J)$/.test(t) ? '#4b5258' : null;
+    return {
+      gris: g, base: g, stab: g, ailette: g, moteur: g, imm: encreNom, sobre: true, aveugle: !/^(A332|MRTT|A21N|E6)$/.test(t),
+      t: nom ? (t === 'P8' || (marine && !petit && t !== 'C30J') ? { mot: nom, c: encreNom, gras: 800, pos: 'plein', k: 0.42, dy: 0.2, de: 0.6, a: 0.72 }
+        : { mot: nom, c: encreNom, gras: 600, pos: 'haut', k: petit ? 0.5 : 0.42, esp: 0.04, ...(heli ? { de: t === 'H47' ? 0.3 : 0.6, a: 0.9, dy: t === 'H47' ? 0 : -0.2 } : petit ? { de: 0.45, a: 0.8, k: 0.36, dy: -0.15 } : { a: 0.5 }) }) : null,
+      cocarde: pays && pays !== 'OTAN' ? [pays, heli ? 0.52 : petit ? 0.4 : t === 'P8' ? 0.57 : 0.66, petit ? -0.1 : 0.02, petit ? 0.3 : 0.24, !clair] : null,
+      p(d) {
+        d.fond(g);
+        if (chasse || t === 'T38') { d.fus('rgba(20,26,32,.16)', [[-0.1, 2], [-0.1, 0.45], [0.3, 0.3], [0.8, 0.4], [1.1, 0.5], [1.1, 2]], 0.08); d.ventre('rgba(255,255,255,.12)', -0.45); }
+        if (radome && d.zone === 'fuselage') { const f = chasse ? 0.09 : (d.G.R * (t === 'A400' ? 0.5 : 0.56)) / d.G.L; d.fus(radome, [[-0.1, 2], [f, 2], [f, -2], [-0.1, -2]]); }
+        if (olive) d.fus('rgba(0,0,0,.12)', [[-0.1, -0.5], [1.1, -0.3], [1.1, -2], [-0.1, -2]]);
+        if (!petit && d.zone === 'derive') drapDerive(d, pays, 0.5, 0.6, pays === 'GB' ? 0.1 : 0.11);
+        if (t === 'K35R' && us) d.haut('rgba(29,37,49,.75)', [[-0.4, 0.86], [1.4, 0.86], [1.4, 0.94], [-0.4, 0.94]]);
+      },
+    };
+  }
+
   // Avions présidentiels des États-Unis (VC-25, C-32, C-40)
   const ETATS_UNIS = {
     t: { mot: 'UNITED STATES OF AMERICA', c: '#14275c', police: 'Georgia, "Times New Roman", serif', gras: 600, k: 0.6, de: 0.17, a: 0.72, esp: 0.06 }, imm: '#14275c', moteur: '#6fb3d6',
@@ -993,7 +1216,7 @@ window.LIVREES = (() => {
     x.stroke();
     x.strokeStyle = 'rgba(40,50,62,.3)'; x.beginPath(); x.moveTo(R * 0.52, B - 2); x.quadraticCurveTo(R * 0.6, 0, R * 0.52, H); x.stroke();
     // Hublots
-    if (!o.cargo && !o.sobre) {
+    if (!o.cargo && !o.sobre && !o.aveugle || o.sobre && !o.aveugle) {
       const clair = 'rgba(214,219,225,.9)';
       for (const [de, a, y, l, h, pas, sauf] of hub) {
         let i = 0;
@@ -1006,6 +1229,7 @@ window.LIVREES = (() => {
         }
       }
     }
+    if (o.cocarde) { const [pays, f, h, r, doux] = o.cocarde, [cs, cy] = [f * L, h >= 0 ? h * H : -h * B]; cocarde(x, pays, cs, cy, r * R, doux); }
     // Portes, issues de secours et soutes
     const bord = 'rgba(38,46,60,.62)';
     for (const [s0, s1, y0, y1, t] of por) {
@@ -1049,15 +1273,18 @@ window.LIVREES = (() => {
       for (let i = n; i >= 0; i--) x.lineTo(...P(e0 + ((e1 - e0) * i) / n, c1));
       x.closePath(); if (c) { x.fillStyle = c; x.fill(); }
     };
-    const base = o.sobre ? '#929aa2' : dessus ? '#a9afb7' : '#b3b9c0';
+    const base = o.gris ? o.gris : dessus ? '#a9afb7' : '#b3b9c0';
     x.fillStyle = base; x.fillRect(-2, -99, X + 60, 300);
     x.lineWidth = 0.03; x.strokeStyle = 'rgba(38,44,54,.42)';
     if (!o.sobre) zone(dessus ? '#b9bfc6' : '#bfc5cb', 0.02, 0.97, 0.13, 0.62);
-    zone('#cdd2d7', 0.1, 0.98, -0.05, 0.1); x.stroke(); // becs en métal clair
+    zone(o.gris || '#cdd2d7', 0.1, 0.98, -0.05, 0.1); x.stroke(); // becs en métal clair
     for (const e of [0.26, 0.42, 0.58, 0.74, 0.88]) { x.beginPath(); x.moveTo(...P(e, -0.05)); x.lineTo(...P(e, 0.1)); x.stroke(); }
-    for (const [a, b] of [[0.03, 0.31], [0.315, 0.72]]) { zone(dessus ? '#a1a8b0' : '#abb1b9', a, b, 0.74, 1.05); x.stroke(); } // volets
-    zone(dessus ? '#b4bac1' : '#b9bfc6', 0.76, 0.94, 0.74, 1.05); x.stroke(); // aileron
-    if (dessus) for (const [a, b] of [[0.1, 0.27], [0.33, 0.42], [0.42, 0.51], [0.51, 0.6], [0.6, 0.69]]) { zone('#adb3bb', a, b, 0.6, 0.735); x.stroke(); }
+    for (const [a, b] of [[0.03, 0.31], [0.315, 0.72]]) { zone(o.gris || (dessus ? '#a1a8b0' : '#abb1b9'), a, b, 0.74, 1.05); x.stroke(); } // volets
+    zone(o.gris || (dessus ? '#b4bac1' : '#b9bfc6'), 0.76, 0.94, 0.74, 1.05); x.stroke(); // aileron
+    if (o.boutAile) zone(o.boutAile, 0.72, 1.05, -0.1, 1.1);
+    if (o.cocarde && o.gris && o.cocarde[0] !== 'US' && X > 4) { const [q, a] = P(0.72, 0.45), [, b] = P(0.72, 1), [, c] = P(0.72, 0); cocarde(x, o.cocarde[0], q, a, Math.min(0.9, (b - c) * 0.26), o.cocarde[4]); }
+    if (X < 8) return; // petite aile : pas d'aérofreins ni de trappes visibles
+    if (dessus) for (const [a, b] of [[0.1, 0.27], [0.33, 0.42], [0.42, 0.51], [0.51, 0.6], [0.6, 0.69]]) { zone(o.gris || '#adb3bb', a, b, 0.6, 0.735); x.stroke(); }
     else for (let e = 0.08; e < 0.93; e += 0.055) { const [a, b] = P(e, 0.38); x.beginPath(); x.ellipse(a, b, 0.2, 0.34, 0, 0, 7); x.stroke(); } // trappes des réservoirs
     x.strokeStyle = 'rgba(38,44,54,.2)'; x.lineWidth = 0.022;
     for (const c of [0.3, 0.46]) { x.beginPath(); x.moveTo(...P(0.02, c)); x.lineTo(...P(0.97, c)); x.stroke(); }
@@ -1082,8 +1309,11 @@ window.LIVREES = (() => {
   // q = { code : trois lettres de la compagnie, immat, militaire, cargo, type }
   function choix(q) {
     const immat = String(q.immat || '').toUpperCase();
-    if (/^(82-8000|92-9000|9[89]-000\d|09-001[5-7])$/.test(immat)) return { o: ETATS_UNIS };
-    if (q.militaire) return { o: MILITAIRE };
+    if (/^(82-8000|92-9000)$/.test(immat)) return { o: ETATS_UNIS };
+    const etat = REGS_ETATS.find(([r]) => r.test(immat))?.[1] || (q.code === 'RSD' ? 'RU' : q.etat === 'TR' ? 'TR' : null);
+    if (etat) return { o: ETATS[etat] };
+    if (q.militaire && !/^A7-/.test(immat)) return { o: militaire(q, immat) };
+    if (/^A7-H/.test(immat)) q = { ...q, code: 'QTR' }; // vol de l'émir du Qatar
     let code = (partagee(q.code) && regionale(immat, q.photo)) || PAREIL[q.code] || q.code;
     // Alaska : ses Boeing 787 ont une livrée à part, et les avions venus d'Hawaiian gardent la leur
     if (code === 'ASA') code = /^B78/.test(q.type) ? 'ASA787' : /^N\d+HA$/.test(immat) ? 'HAL' : code;
@@ -1136,7 +1366,7 @@ window.LIVREES = (() => {
       }
       if (C.aile) { const [, s0, X, s1] = boites.aile; moities(C.aile, [0, s0, X, s1], (x, cote) => peinsAile(x, plan, cote === 'g', o)); }
       if (C.moteur) { const [l, dia] = plan.mot; moities(C.moteur, [0, dia * 0.53, l, -dia * 0.53], (x, cote) => peinsMoteur(x, plan.mot, o, cote)); }
-      return { ailette: o.ailette || o.base || W, stab: o.stab || (o.sobre ? '#929aa2' : '#c6cbd1'), carene: o.sobre ? '#929aa2' : '#b3b9c0', blanc: o.base || W };
+      return { ailette: o.ailette || o.base || W, stab: o.stab || '#c6cbd1', carene: o.gris || (G.hub.length || plan.mot ? '#b3b9c0' : o.base || W), blanc: o.base || W };
     };
     const couleurs = dessine(null), images = {};
     for (const nom in C) {
@@ -1149,5 +1379,5 @@ window.LIVREES = (() => {
     return { images, couleurs, pret, jette() { fini = true; for (const n in images) images[n].dispose(); } };
   }
 
-  return { peins, logo, partagee, connues: () => Object.keys(LIV) };
+  return { peins, cocarde, logo, partagee, connues: () => Object.keys(LIV) };
 })();

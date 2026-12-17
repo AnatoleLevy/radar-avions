@@ -540,10 +540,13 @@ window.Suivi3D = (function () {
   const EXACT = new Map(Object.entries({
     a319: 'A318 A319', narrow: 'A320', a321: 'A321', a19n: 'A19N', a20n: 'A20N C919', a21n: 'A21N', a220: 'BCS3', a221: 'BCS1',
     b733: 'B732 B733 B734 B735', b737: 'B736 B737', b738: 'B738 P8 E737', b739: 'B739', b37m: 'B37M', b38m: 'B38M', b39m: 'B39M B3XM',
-    b752: 'B752 B753 T204', b763: 'B762 B763 B764 K46 KC46', b772: 'B772', b77l: 'B77L', b777: 'B773 B77W B779 B778', b788: 'B788', b789: 'B789', b78x: 'B78X',
+    b752: 'B752 B753 T204', b763: 'B762 B763 B764 K46 KC46 E767', b772: 'B772', b77l: 'B77L', b777: 'B773 B77W B779 B778', b788: 'B788', b789: 'B789', b78x: 'B78X',
     b747: 'B741 B742 B743 B744 B74D B74R B74S', b748: 'B748', jumbo4: 'A388', tri: 'MD11 DC10', md80: 'MD81 MD82 MD83 MD87 MD88 MD90 B712 DC91 DC93 DC95',
     wide: 'A306 A30B A310 A333', a332: 'A332', a339: 'A338 A339', quad4: 'A342 A343', a346: 'A345 A346', a350: 'A359', a35k: 'A35K',
     e170: 'E170 E75S E75L', e190: 'E190 E195 E290 SU95 AJ27', e295: 'E295', rearjet: 'CRJ7 CRJ9 CRJX F70 F100', crj2: 'CRJ1 CRJ2', e145: 'E135 E145 E45X',
+    kc135: 'K35R K35E K35T R135 C135', e3: 'E3TF E3CF', b707: 'E6 B703 B707 E8', a400: 'A400', p3: 'P3 L188', cargo4: 'C17 C5M', turboprop4: 'C130 C30J',
+    h60: 'H60 S70 NH90 AS32 PUMA SA33 EH10 H53 H53S MI8 MI17', h47: 'H47 CH47', h64: 'H64 TIGR EC65', v22: 'V22', drone: 'Q4 Q9 HRON',
+    typhoon: 'EUFI', f35: 'F35 F22', delta: 'RFAL M2000 MIR2 MIR4 GRIF J39 SB39', fighter: 'F16', fighter2: 'F15 F18 F18H F18S FA18 F14 SU27 SU30 SU35 MG29', t38: 'T38 F5', jetecole: 'HAWK T45 ALPH AJET M346 M345 L39 L159 K8 MB339 A10 TOR TORN',
     turboprop: 'AT72 AT73 AT75 AT76', at45: 'AT43 AT44 AT45 AT46', dh8d: 'DH8A DH8B DH8C DH8D',
   }).flatMap(([nom, types]) => types.split(' ').map((t) => [t, nom])));
   function modelFor(p) {
@@ -552,7 +555,7 @@ window.Suivi3D = (function () {
     const v = t && VARIANTS.find(([shape, , re]) => shape === p.shape && re.test(t));
     return v ? v[1] : SHAPES.all.includes(p.shape) ? p.shape : 'narrow';
   }
-  const MODELES = 5; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 6; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
   function loadModel(L3, name) {
     if (!models.has(name)) {
@@ -845,7 +848,7 @@ window.Suivi3D = (function () {
     const phone = Math.min(innerWidth, innerHeight) < 600;
     const code = airlineCode(p.ac), nom = /airline|cargo/.test(cat) && code ? airlineName(code) : '';
     try {
-      return LIVREES.peins(THREE, plan, { code, nom: nom === code ? '' : nom, immat: p.ac.r, type: p.ac.t, photo: photoCache.get(p.hex)?.link, militaire: cat === 'military', cargo: cat === 'cargo' }, { maxi: phone ? 3072 : 6144, net: phone ? 0.7 : 1 });
+      return LIVREES.peins(THREE, plan, { code, nom: nom === code ? '' : nom, immat: p.ac.r, type: p.ac.t, photo: photoCache.get(p.hex)?.link, militaire: cat === 'military', hex: p.hex, etat: STATE_HEX[String(p.hex).toLowerCase()], cargo: cat === 'cargo' }, { maxi: phone ? 3072 : 6144, net: phone ? 0.7 : 1 });
     } catch (e) {
       console.warn('Peinture impossible :', e); // l'avion reste blanc, avec la dérive de la couleur de sa catégorie
       return null;
