@@ -1,57 +1,37 @@
 {
-  "updated": "2026-12-16T16:56:11+01:00",
+  "updated": "2026-12-17T07:06:06+01:00",
   "airports": {
     "LFPG": [
       {
-        "date": "2026-12-15T20:00:00+01:00",
-        "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
-        "summary": "La CGT et FO maintiennent leur préavis à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'était annoncée mardi 15 décembre au soir.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
+        "date": "2026-12-17T06:01:00+01:00",
+        "title": "Paris : grève chez Groupe ADP du 17 au 20 décembre",
+        "summary": "La CGT et FO maintiennent leur préavis à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'était annoncée jeudi matin.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/paris-cdg-and-orly-airport-staff-plan-four-day-strike-1720-december-2026-12-17/",
         "severity": 1,
         "start": "2026-12-17T05:00:00+01:00",
         "end": "2026-12-20T23:59:00+01:00"
-      },
-      {
-        "date": "2026-12-15T20:00:00+01:00",
-        "title": "Air France : préavis de grève de Noël presque tous levés",
-        "summary": "Les pilotes et deux syndicats d'hôtesses et stewards ont renoncé à la grève du 17 au 26 décembre. Le syndicat UNAC n'a pas encore dit s'il retirait son préavis.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
-        "severity": 1,
-        "start": "2026-12-17T00:00:00+01:00",
-        "end": "2026-12-26T23:59:00+01:00"
       }
     ],
     "LFPO": [
       {
-        "date": "2026-12-15T20:00:00+01:00",
-        "title": "Préavis de grève chez Groupe ADP du 17 au 20 décembre",
-        "summary": "La CGT et FO maintiennent leur préavis à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'était annoncée mardi 15 décembre au soir.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
+        "date": "2026-12-17T06:01:00+01:00",
+        "title": "Paris : grève chez Groupe ADP du 17 au 20 décembre",
+        "summary": "La CGT et FO maintiennent leur préavis à Roissy et Orly, du jeudi 17 décembre 5 h au dimanche 20 décembre. Aucune annulation n'était annoncée jeudi matin.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/paris-cdg-and-orly-airport-staff-plan-four-day-strike-1720-december-2026-12-17/",
         "severity": 1,
         "start": "2026-12-17T05:00:00+01:00",
         "end": "2026-12-20T23:59:00+01:00"
-      },
-      {
-        "date": "2026-12-15T20:00:00+01:00",
-        "title": "Air France : préavis de grève de Noël presque tous levés",
-        "summary": "Les pilotes et deux syndicats d'hôtesses et stewards ont renoncé à la grève du 17 au 26 décembre. Le syndicat UNAC n'a pas encore dit s'il retirait son préavis.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
-        "severity": 1,
-        "start": "2026-12-17T00:00:00+01:00",
-        "end": "2026-12-26T23:59:00+01:00"
       }
     ],
     "EBBR": [
       {
-        "date": "2026-12-15T20:00:00+01:00",
+        "date": "2026-12-17T06:01:00+01:00",
         "title": "Belgique : préavis de grève des contrôleurs aériens jusqu'au 9 janvier",
-        "summary": "Aucun jour de grève n'était fixé chez Skeyes au 15 décembre. Les syndicats disent vouloir épargner les vacances de Noël.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
+        "summary": "Le préavis chez Skeyes est toujours en place, mais aucun jour de grève n'est fixé.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/belgium-skeyes-air-traffic-control-strike-notice-to-9-january-2026-12-09/",
         "severity": 1,
         "start": "2026-12-09T00:00:00+01:00",
         "end": "2027-01-09T00:00:00+01:00"
@@ -59,33 +39,33 @@
     ],
     "LEBL": [
       {
-        "date": "2026-12-10T16:39:00+01:00",
-        "title": "Barcelone : grève illimitée d'agents de sécurité annoncée dès le 21 décembre",
-        "summary": "Des agents d'I-SEC, chargés de la sécurité des installations, appellent à la grève. Une première médiation a échoué, une autre était prévue le 15 décembre.",
-        "source": "Crónica Global",
-        "url": "https://cronicaglobal.elespanol.com/business/20261210/lote-seguridad-huelga-prat-paros-indefinidos-navidad/1003742819402_0.html",
-        "severity": 1,
-        "start": "2026-12-21T00:00:00+01:00",
-        "end": "2026-12-21T23:59:00+01:00"
-      },
-      {
-        "date": "2026-12-07T14:17:00+01:00",
-        "title": "Barcelone : la grève aux contrôles de sûreté pourrait reprendre le 21 décembre",
-        "summary": "Après des arrêts début décembre, de nouveaux sont annoncés du 21 décembre au 7 janvier, sauf accord avec la direction. Des files d'attente sont possibles.",
-        "source": "TourMaG",
-        "url": "https://www.tourmag.com/Aeroport-de-Barcelone-les-agents-de-securite-en-greve-le-8-decembre_a134353.html",
+        "date": "2026-12-17T06:01:00+01:00",
+        "title": "Barcelone : grève aux contrôles de sûreté à partir du 21 décembre",
+        "summary": "La médiation a échoué. Des arrêts sont prévus du 21 au 24 et le 31 décembre, puis les 1er, 5, 6 et 7 janvier : des files d'attente sont possibles.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/barcelona-airport-security-staff-strike-more-action-planned-21-dec7-ja-2026-12-21/",
         "severity": 1,
         "start": "2026-12-21T00:00:00+01:00",
         "end": "2027-01-07T23:59:00+01:00"
+      },
+      {
+        "date": "2026-12-17T06:01:00+01:00",
+        "title": "Barcelone : grève illimitée d'agents de sécurité annoncée dès le 21 décembre",
+        "summary": "Un autre groupe d'agents, chargé de protéger les installations de l'aéroport, prévoit d'arrêter le travail à partir du 21 décembre à minuit.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/barcelona-airport-security-staff-strike-more-action-planned-21-dec7-ja-2026-12-21/",
+        "severity": 1,
+        "start": "2026-12-21T00:00:00+01:00",
+        "end": "2026-12-21T23:59:00+01:00"
       }
     ],
     "OERK": [
       {
-        "date": "2026-12-14T06:41:20+03:00",
-        "title": "Riyad : aéroport en partie rouvert, beaucoup de vols suspendus",
-        "summary": "Etihad, IndiGo et Air India ne desservent pas Riyad jusqu'au 31 décembre, KLM jusqu'au 10 janvier. Des vols sont déroutés vers Qassim et Médine.",
-        "source": "Time Out Jeddah",
-        "url": "https://www.timeoutjeddah.com/news/jeddah-airport-flight-cancellations",
+        "date": "2026-12-17T04:40:00+00:00",
+        "title": "Riyad : beaucoup de vols étrangers toujours suspendus",
+        "summary": "Etihad, IndiGo et Air India ne desservent pas Riyad jusqu'au 31 décembre, KLM jusqu'au 26 mars. Aucune date de réouverture complète n'est annoncée, et un missile a été intercepté le 16 décembre.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 1,
         "start": "2026-12-01T00:00:00+03:00",
         "end": "2026-12-31T23:59:00+03:00"
@@ -127,26 +107,6 @@
         "end": "2026-12-31T23:59:00+03:00"
       }
     ],
-    "KMIA": [
-      {
-        "date": "2026-12-15T11:11:00-05:00",
-        "title": "Miami : retards et annulations après de violents orages",
-        "summary": "Les vols vers Miami ont été suspendus un moment le 14 décembre, avec 267 retards et 72 annulations. Le 15 décembre à 11 h, on comptait encore 115 retards et 8 annulations.",
-        "source": "TheTravel",
-        "url": "https://www.thetravel.com/faa-halts-miami-international-airport-flights-cancellations-hit-triple-digits-us-airlines/",
-        "severity": 1
-      },
-      {
-        "date": "2026-12-10T11:17:00-05:00",
-        "title": "Miami : retards possibles pendant le sommet du G20, jusqu'au 16 décembre",
-        "summary": "L'arrivée des avions officiels peut bloquer un moment les décollages et les atterrissages. Les vols commerciaux sont maintenus, mais l'aéroport conseille d'arriver 3 heures avant.",
-        "source": "Latin Times",
-        "url": "https://www.latintimes.com/miami-airport-braces-g20-what-travelers-need-know-before-flying-through-dec-16-602524",
-        "severity": 1,
-        "start": "2026-12-10T00:00:00-05:00",
-        "end": "2026-12-16T23:59:00-05:00"
-      }
-    ],
     "LPPT": [
       {
         "date": "2026-12-13T01:27:00+00:00",
@@ -167,16 +127,6 @@
         "severity": 1,
         "start": "2026-12-30T00:00:00+00:00",
         "end": "2027-01-03T23:59:00+00:00"
-      }
-    ],
-    "ZSPD": [
-      {
-        "date": "2026-12-15T12:00:00+08:00",
-        "title": "Shanghai-Pudong : 286 vols annulés à cause de la neige",
-        "summary": "Une tempête de neige touche le centre et l'est de la Chine. Mardi 15 décembre à 11 h, Pudong comptait 286 annulations et 40 retards.",
-        "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/15/pvg-snowstorm-cancels-hundreds-of-flights-at-shanghai-pudong-and-hongqiao-wuhan-hit-hardest/",
-        "severity": 2
       }
     ],
     "KJFK": [
@@ -219,16 +169,28 @@
         "severity": 1
       }
     ],
-    "CYYZ": [
+    "EIDW": [
       {
-        "date": "2026-12-16T12:00:00+01:00",
-        "title": "Toronto : grève possible des pilotes de Porter dès jeudi soir",
-        "summary": "Sans accord, les pilotes de Porter Airlines peuvent faire grève à partir du 17 décembre à 19 h, heure locale. Les discussions avancent et aucune annulation n'est annoncée.",
-        "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/16/update-porter-pilot-talks-show-significant-progress-but-strike-still-possible-from-7-p-m-et-thursday/",
+        "date": "2026-12-17T03:30:00+00:00",
+        "title": "Dublin : grève chez Aer Lingus les 23 et 26 décembre",
+        "summary": "Des hôtesses, stewards et employés de bureau arrêteront le travail de 5 h à 17 h le 23 et de 5 h à 19 h le 26. Aucun vol n'est encore annulé.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/aer-lingus-cabin-crew-plan-12-hour-strike-on-23-december-2026-12-23/",
         "severity": 1,
-        "start": "2026-12-17T19:00:00-05:00",
-        "end": "2026-12-17T23:59:00-05:00"
+        "start": "2026-12-23T05:00:00+00:00",
+        "end": "2026-12-26T19:00:00+00:00"
+      }
+    ],
+    "OMDB": [
+      {
+        "date": "2026-12-17T05:00:00+00:00",
+        "title": "Dubaï : aéroport ouvert, mais plusieurs compagnies étrangères absentes",
+        "summary": "KLM, SWISS, Cathay Pacific et d'autres suspendent leurs vols jusqu'au 27 mars, Singapore Airlines jusque fin avril. Emirates et flydubai volent.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/live/airlines-flying-to-dubai/",
+        "severity": 1,
+        "start": "2026-10-25T00:00:00+04:00",
+        "end": "2027-03-27T23:59:00+04:00"
       }
     ]
   }
