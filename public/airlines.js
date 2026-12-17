@@ -2,6 +2,8 @@
 // Liste volontairement courte (compagnies fréquentes en Europe et grandes
 // compagnies mondiales). Ajoute une ligne si une compagnie te manque.
 window.AIRLINES = {
+  RXI: 'Riyadh Air', JAF: 'TUI fly Belgium', VKG: 'Sunclass Airlines', AIZ: 'Arkia', SDR: 'Sundair', MBU: 'Marabu Airlines', EAI: 'Emerald Airlines (Aer Lingus Regional)',
+  UCA: 'CommuteAir (United Express)', AWI: 'Air Wisconsin', JES: 'JetSMART',
   AFR: 'Air France', HOP: 'Air France Hop', TVF: 'Transavia France', TRA: 'Transavia',
   EZY: 'easyJet', EJU: 'easyJet Europe', EZS: 'easyJet Switzerland', RYR: 'Ryanair',
   RUK: 'Ryanair UK', MAY: 'Malta Air (Ryanair)', LDM: 'Lauda Europe', BAW: 'British Airways',
@@ -62,7 +64,7 @@ window.AIRLINES = {
   DKH: 'Juneyao Air', CSH: 'Shanghai Airlines', CDG: 'Shandong Airlines', CXA: 'XiamenAir',
   GCR: 'Tianjin Airlines', CBJ: 'Beijing Capital Airlines', CUA: 'China United Airlines', LKE: 'Lucky Air',
   CSS: 'SF Airlines', AMU: 'Air Macau', HKE: 'HK Express', SJX: 'Starlux Airlines', TTW: 'Tigerair Taiwan',
-  MDA: 'Mandarin Airlines', JJA: 'Jeju Air', JNA: 'Jin Air', TWB: 'T\'way Air', ABL: 'Air Busan',
+  MDA: 'Mandarin Airlines', JJA: 'Jeju Air', JNA: 'Jin Air', TWB: 'Trinity Airways', ABL: 'Air Busan',
   ASV: 'Air Seoul', ESR: 'Eastar Jet', APZ: 'Air Premia', SKY: 'Skymark Airlines', APJ: 'Peach',
   SFJ: 'StarFlyer', JJP: 'Jetstar Japan', ADO: 'Air Do', SNJ: 'Solaseed Air', TZP: 'ZIPAIR',
   NCA: 'Nippon Cargo Airlines', JST: 'Jetstar', VOZ: 'Virgin Australia', FJI: 'Fiji Airways',
@@ -76,6 +78,7 @@ window.AIRLINES = {
 // Code OACI (3 lettres, début de l'indicatif) -> code IATA (2 caractères).
 // Sert à afficher le logo de la compagnie au-dessus des avions.
 window.AIRLINE_IATA = {
+  AIZ: 'IZ', JES: 'JA', JAF: 'TB',
   AFR: 'AF', HOP: 'A5', TVF: 'TO', TRA: 'HV', EZY: 'U2', EJU: 'EC', EZS: 'DS', RYR: 'FR', RUK: 'RK',
   BAW: 'BA', VIR: 'VS', DLH: 'LH', CLH: 'CL', EWG: 'EW', CFG: 'DE', TUI: 'BY', KLM: 'KL', KLC: 'WA',
   SWR: 'LX', EDW: 'WK', AUA: 'OS', BEL: 'SN', IBE: 'IB', IBS: 'I2', VLG: 'VY', AEA: 'UX', ITY: 'AZ',
@@ -100,7 +103,7 @@ window.AIRLINE_IATA = {
   MXD: 'OD', BTK: 'ID', CTV: 'QG', TNU: '8B', HVN: 'VN', VJC: 'VJ', TVJ: 'VZ', BKP: 'PG', NOK: 'DD', RBA: 'BI',
   LAO: 'QV', CHH: 'HU', CSZ: 'ZH', CSC: '3U', CQH: '9C', DKH: 'HO', CSH: 'FM', CDG: 'SC', CXA: 'MF', GCR: 'GS',
   CBJ: 'JD', CUA: 'KN', LKE: '8L', AMU: 'NX', HKE: 'UO', SJX: 'JX', TTW: 'IT', MDA: 'AE', JJA: '7C',
-  JNA: 'LJ', TWB: 'TW', ABL: 'BX', ASV: 'RS', ESR: 'ZE', APZ: 'YP', SKY: 'BC', APJ: 'MM', SFJ: '7G', JJP: 'GK',
+  JNA: 'LJ', ABL: 'BX', ASV: 'RS', ESR: 'ZE', APZ: 'YP', SKY: 'BC', APJ: 'MM', SFJ: '7G', JJP: 'GK',
   ADO: 'HD', SNJ: '6J', TZP: 'ZG', NCA: 'KZ', JST: 'JQ', VOZ: 'VA', FJI: 'FJ', ANG: 'PX', THT: 'TN', ACI: 'SB',
   FBU: 'BF', LHX: 'VL', EFW: 'BA', SEH: 'GQ', AEZ: 'XZ', LBT: 'BJ', IBB: 'NT', WIF: 'WF', FLI: 'RC',
   AUR: 'GR', SFR: 'FA', RWD: 'WB', DTA: 'DT', MAU: 'MK', SEY: 'HM', MDG: 'MD', SZN: 'HC', LAM: 'TM', AHK: 'LD',

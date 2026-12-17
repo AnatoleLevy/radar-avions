@@ -845,7 +845,7 @@ window.Suivi3D = (function () {
     const phone = Math.min(innerWidth, innerHeight) < 600;
     const code = airlineCode(p.ac), nom = /airline|cargo/.test(cat) && code ? airlineName(code) : '';
     try {
-      return LIVREES.peins(THREE, plan, { code, nom: nom === code ? '' : nom, immat: p.ac.r, militaire: cat === 'military', cargo: cat === 'cargo' }, { maxi: phone ? 3072 : 6144, net: phone ? 0.7 : 1 });
+      return LIVREES.peins(THREE, plan, { code, nom: nom === code ? '' : nom, immat: p.ac.r, type: p.ac.t, photo: photoCache.get(p.hex)?.link, militaire: cat === 'military', cargo: cat === 'cargo' }, { maxi: phone ? 3072 : 6144, net: phone ? 0.7 : 1 });
     } catch (e) {
       console.warn('Peinture impossible :', e); // l'avion reste blanc, avec la dérive de la couleur de sa catégorie
       return null;
@@ -1260,6 +1260,12 @@ window.Suivi3D = (function () {
     if (my !== session) return true;
     const gltf = await Promise.race([loadModel(L3, modelFor(p)).catch(() => loadModel(L3, 'narrow')), giveUp]);
     if (my !== session) return true;
+
+    // Compagnies régionales américaines : la photo dit pour qui vole l'avion, on l'attend un court instant
+    if (window.LIVREES?.partagee(airlineCode(p.ac))) {
+      for (let i = 0; i < 20 && (photoCache.get(hex)?.loading || !photoCache.has(hex)); i++) await new Promise((ok) => { setTimeout(ok, 100); });
+      if (my !== session) return true;
+    }
 
     if (!ui) buildUi();
     const { THREE, maplibre } = L3;

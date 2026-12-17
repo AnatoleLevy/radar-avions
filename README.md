@@ -288,10 +288,12 @@ Bon à savoir :
   immobile au sol). La rotation est ralentie exprès : à la vraie vitesse, on ne la verrait pas.
 - **Les avions ressemblent aux vrais** : 60 formes (A320, A350, 737, 777, 787, ATR, jets d'affaires,
   hélicoptère, militaires…), à leur taille réelle si elle est connue. Un type rare reçoit la forme la plus proche.
-- **La peinture est celle de la compagnie** : environ 150 livrées, la plupart dessinées d'après des photos, avec le nom
+- **La peinture est celle de la compagnie** : environ 180 livrées, la plupart dessinées d'après des photos, avec le nom
   ou le logo, les couleurs, les hublots et l'immatriculation. Les autres compagnies connues ont un avion
   blanc avec leur logo et leur couleur. Les avions privés ont deux filets de couleur choisis au hasard
   de leur immatriculation : ce n'est pas leur vraie peinture.
+- **Compagnies régionales américaines** (SkyWest, Republic…) : elles volent aux couleurs de Delta, United, American
+  ou Alaska. Le site regarde pour qui vole l'avion d'après sa photo ; sans photo, il garde parfois leur propre logo.
 - **La peinture peut différer de la réalité** : décoration spéciale, ancienne livrée ou avion loué. La photo
   de la fiche montre l'avion tel qu'il est. Les petits avions à hélice, les planeurs et les hélicoptères
   ne sont pas peints : leur couleur indique la catégorie.
