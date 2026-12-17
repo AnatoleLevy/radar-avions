@@ -1,0 +1,1097 @@
+// =====================================================================
+//  Peinture des avions de la vue 3D : couleurs et nom de la compagnie,
+//  hublots, portes, joints de tôles et immatriculation.
+//
+//  Chaque avion est peint sur quatre images (fuselage, dérive, aile, réacteur)
+//  collées ensuite sur le modèle 3D. On dessine en mètres : « s » est la
+//  distance depuis le nez, « y » la hauteur. Les mesures de chaque avion sont
+//  dans son fichier 3D (voir outils/modeles3d.mjs).
+//
+//  Les livrées sont redessinées à la main d'après des photos d'avions réels.
+//  Les logos viennent du même service que ceux de la carte (pics.avs.io) ;
+//  s'il ne répond pas, le nom est écrit avec une police ordinaire.
+// =====================================================================
+window.LIVREES = (() => {
+  const MARGE = 0.02; // bande de sécurité autour de chaque moitié d'image (comme dans outils/modeles3d.mjs)
+  const borne = (v, a, b) => Math.min(b, Math.max(a, v));
+  const toile = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
+  // Lecture d'une table [[clé, valeur…], …] entre deux lignes (prolongée en ligne droite aux deux bouts)
+  const lis = (t, x, k = 1) => {
+    let i = 1;
+    while (i < t.length - 1 && x > t[i][0]) i++;
+    const [a, b] = [t[i - 1], t[i]];
+    return a[k] + ((b[k] - a[k]) * (x - a[0])) / ((b[0] - a[0]) || 1);
+  };
+  const rvb = (c) => { const n = parseInt(c.slice(1), 16); return c.length === 4 ? [(n >> 8) * 17, ((n >> 4) & 15) * 17, (n & 15) * 17] : [n >> 16, (n >> 8) & 255, n & 255]; };
+  const clarte = (c) => { const [r, v, b] = rvb(c); return (0.3 * r + 0.59 * v + 0.11 * b) / 255; };
+
+  // -------------------------------------------------------------------
+  // Logos : le fond uni est rendu transparent, puis les bords vides sont coupés
+  // -------------------------------------------------------------------
+  const logos = new Map();
+  function logo(iata) {
+    if (!iata) return Promise.resolve(null);
+    if (!logos.has(iata)) {
+      logos.set(iata, new Promise((fini) => {
+        const i = new Image();
+        i.crossOrigin = 'anonymous';
+        i.onload = () => { try { fini(detoure(i)); } catch { fini(null); } };
+        i.onerror = () => { logos.delete(iata); fini(null); };
+        i.src = `https://pics.avs.io/1000/300/${encodeURIComponent(iata)}.png`;
+      }));
+    }
+    return logos.get(iata);
+  }
+  function detoure(img, zone, cadre) {
+    const z = zone || [0, 0, img.naturalWidth, img.naturalHeight];
+    const c = toile(z[2], z[3]), x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, -z[0], -z[1]);
+    const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+    const f = cadre || (d[3] < 128 ? [255, 255, 255] : [d[0], d[1], d[2]]); // couleur du fond : celle du coin
+    let x0 = c.width, x1 = 0, y0 = c.height, y1 = 0;
+    const somme = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      let a = 0;
+      for (let k = 0; k < 3; k++) { const v = d[i + k], g = f[k]; a = Math.max(a, v < g ? (g - v) / g : v > g ? (v - g) / (255 - g) : 0); }
+      a *= d[i + 3] / 255;
+      if (a < 0.07) { d[i + 3] = 0; continue; }
+      for (let k = 0; k < 3; k++) d[i + k] = borne((d[i + k] - (1 - a) * f[k]) / a, 0, 255);
+      d[i + 3] = a * 255;
+      const px = (i / 4) % c.width, py = (i / 4 / c.width) | 0;
+      if (a > 0.25) { x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+      if (a > 0.6) { const q = ((d[i] >> 5) << 6) | ((d[i + 1] >> 5) << 3) | (d[i + 2] >> 5), o = somme.get(q) || [0, 0, 0, 0]; o[0]++; o[1] += d[i]; o[2] += d[i + 1]; o[3] += d[i + 2]; somme.set(q, o); }
+    }
+    if (x1 <= x0 || y1 <= y0) return null;
+    if (!cadre) { // logo écrit dans un cadre de couleur : on garde seulement ce qui est écrit dedans
+      const m = 6, coins = [[x0 + m, y0 + m], [x1 - m, y0 + m], [x0 + m, y1 - m], [x1 - m, y1 - m]].map(([a, b]) => { const i = (b * c.width + a) * 4; const al = d[i + 3] / 255; return [0, 1, 2].map((k) => d[i + k] * al + f[k] * (1 - al)).concat(al); });
+      if (coins.every((q) => q[3] > 0.5 && Math.max(...q.slice(0, 3).map((v, k) => Math.abs(v - coins[0][k]))) < 14)) {
+        const r = detoure(img, [x0 + m, y0 + m, x1 - x0 - 2 * m, y1 - y0 - 2 * m], coins[0].slice(0, 3));
+        if (r) { r.couleur = `#${coins[0].slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`; r.cadre = true; return r; }
+      }
+    }
+    x.putImageData(im, 0, 0);
+    const r = toile(x1 - x0 + 1, y1 - y0 + 1);
+    r.getContext('2d').drawImage(c, -x0, -y0);
+    // Couleur principale du logo : sert aux compagnies sans livrée dessinée
+    const m = [...somme.values()].sort((a, b) => b[0] - a[0])[0] || [1, 30, 60, 120];
+    r.couleur = `#${m.slice(1).map((v) => Math.round(v / m[0]).toString(16).padStart(2, '0')).join('')}`;
+    r.fond = `#${f.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    return r;
+  }
+  // Morceau d'un logo (x0 à x1, en fraction de la largeur), recoloré si « couleur » est donnée
+  function morceau(l, x0 = 0, x1 = 1, couleur) {
+    const a = Math.round(x0 * l.width), w = Math.max(1, Math.round(x1 * l.width) - a);
+    const c = toile(w, l.height), x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(l, -a, 0);
+    const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+    let y0 = c.height, y1 = 0, g = c.width, dr = 0, max = 1;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > max) max = d[i];
+    const t = couleur && rvb(couleur);
+    for (let i = 3; i < d.length; i += 4) {
+      if (t) { d[i - 3] = t[0]; d[i - 2] = t[1]; d[i - 1] = t[2]; d[i] = Math.min(255, (d[i] / max) * 290); }
+      if (d[i] > 70) { const px = ((i - 3) / 4) % c.width, py = ((i - 3) / 4 / c.width) | 0; g = Math.min(g, px); dr = Math.max(dr, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+    }
+    x.putImageData(im, 0, 0);
+    if (dr <= g || y1 <= y0) return c;
+    const r = toile(dr - g + 1, y1 - y0 + 1);
+    r.getContext('2d').drawImage(c, -g, -y0);
+    return r;
+  }
+
+  // -------------------------------------------------------------------
+  // Mesures utiles d'un avion, calculées une fois depuis son plan
+  // -------------------------------------------------------------------
+  function mesures(plan) {
+    const { L, prof, der, hub, por, ail } = plan;
+    const haut = (s) => lis(prof, borne(s, 0, L)), bas = (s) => lis(prof, borne(s, 0, L), 2);
+    const H = haut(L * 0.45), B = bas(L * 0.45); // dessus et dessous du fuselage, au milieu
+    let yb = der[0][0]; // pied visible de la dérive : là où elle sort du fuselage
+    for (let i = 0; i < 6; i++) yb = haut(lis(der, yb));
+    yb = Math.min(yb, der[der.length - 1][0] - 0.5);
+    const yt = der[der.length - 1][0], corde = lis(der, yb, 2) - lis(der, yb);
+    const rang = hub[0], rang2 = hub.find((h) => h !== rang && Math.abs(h[2] - rang?.[2]) > 1);
+    const yh = rang ? rang[2] : H * 0.25, dh = rang ? rang[4] / 2 + 0.08 : 0.2;
+    const avant = por.length ? Math.min(...por.map((p) => p[1])) : plan.cock + 0.8;
+    return {
+      ...plan, haut, bas, H, B, R: (H - B) / 2, yb, yt, corde, yh, dh, avant, aile: ail[0][1], y2: rang2 && rang2[2] > yh ? rang2[2] - 0.4 : null,
+      // Point de la dérive : u = 0 au bord d'attaque, 1 au bord de fuite ; v = 0 au pied, 1 en haut
+      F: ([u, v]) => { const y = yb + (yt - yb) * v, a = lis(der, y); return [a + (lis(der, y, 2) - a) * u, y]; },
+      // Point du fuselage : f = 0 au nez, 1 à la queue ; h = 1 en haut, 0 à l'axe, −1 sous le ventre
+      C: ([f, h]) => [f * L, h >= 0 ? h * H : -h * B],
+    };
+  }
+
+  // -------------------------------------------------------------------
+  // Pinceau : les outils donnés aux livrées. Les formes sont dessinées de la même façon
+  // sur le fuselage et sur la dérive : un motif peut donc passer de l'un à l'autre.
+  // -------------------------------------------------------------------
+  function pinceau(x, G, zone, cote, img) {
+    const trace = (pts, lisse) => {
+      x.beginPath();
+      const n = pts.length;
+      if (!lisse) pts.forEach((p, i) => (i ? x.lineTo(...p) : x.moveTo(...p)));
+      else {
+        x.moveTo(...pts[0]);
+        for (let i = 0; i < n; i++) { // courbe qui passe par tous les points
+          const [a, b, c, d] = [pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n], pts[(i + 2) % n]], k = lisse === true ? 1 / 6 : lisse;
+          x.bezierCurveTo(b[0] + (c[0] - a[0]) * k, b[1] + (c[1] - a[1]) * k, c[0] - (d[0] - b[0]) * k, c[1] - (d[1] - b[1]) * k, c[0], c[1]);
+        }
+      }
+      x.closePath();
+    };
+    // Couleur simple, ou dégradé [couleur1, couleur2, point1, point2] dans le repère donné
+    const encre = (c, M) => {
+      if (!Array.isArray(c)) return c;
+      const g = x.createLinearGradient(...M(c[2]), ...M(c[3]));
+      g.addColorStop(0, c[0]); g.addColorStop(1, c[1]);
+      return g;
+    };
+    const forme = (c, pts, M, lisse) => { x.fillStyle = encre(c, M); trace(pts.map(M), lisse); x.fill(); };
+    // Image posée au centre (s, y), largeur w, hauteur h. sens : « lu » se lit des deux côtés ;
+    // « g » ou « d » : motif tourné vers la gauche ou la droite, à orienter vers le nez
+    const pose = (im, s, y, w, h, sens = 'lu', angle = 0) => {
+      const miroir = sens === 'lu' ? cote === 'd' : sens === 'd';
+      x.save();
+      x.translate(s, y); x.scale(miroir ? -1 : 1, -1); if (angle) x.rotate(miroir && sens === 'lu' ? -angle : angle);
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(im, -w / 2, -h / 2, w, h);
+      x.restore();
+    };
+    const d = {
+      G, zone, cote, x, forme, pose, W: '#f4f6f8',
+      logo: (a, b, c) => (img ? morceau(img, a, b, c) : null),
+      fond(c) { x.fillStyle = encre(c, G.C); x.fillRect(-9, -30, G.L + 18, 60); },
+      derive(c) { if (zone === 'derive') { x.fillStyle = encre(c, G.F); x.fillRect(-9, -30, G.L + 18, 60); } },
+      fus(c, pts, lisse) { if (zone === 'fuselage') forme(c, pts, G.C, lisse); },
+      der(c, pts, lisse) { forme(c, pts, G.F, lisse); },
+      haut(c, pts, lisse) { if (zone === 'derive') forme(c, pts, G.F, lisse); }, // dérive seulement
+      // Bande parallèle au bord d'attaque de la dérive, de a à b (en fraction de la corde au pied)
+      para(c, a, b, v0 = -0.4, v1 = 1.3) {
+        const P = (k, v) => { const p = G.F([0, v]); return [p[0] + k * G.corde, p[1]]; };
+        x.fillStyle = encre(c, G.F); trace([P(a, v0), P(a, v1), P(b, v1), P(b, v0)]); x.fill();
+      },
+      ventre(c, h, ...filets) { // dessous du fuselage coloré jusqu'à la hauteur h, avec des filets de couleur au-dessus
+        d.fus(c, [[-0.1, h], [1.1, h], [1.1, -2], [-0.1, -2]]);
+        let y = h;
+        for (const [col, e] of filets) { d.fus(col, [[-0.1, y], [1.1, y], [1.1, y + e], [-0.1, y + e]]); y += e; }
+      },
+      rond(c, [s, y], r) { x.fillStyle = c; x.beginPath(); x.arc(s, y, r, 0, 7); x.fill(); },
+      disque(c, [u, v], r) { if (zone === 'derive') d.rond(c, G.F([u, v]), r * (G.yt - G.yb)); }, // sur la dérive, rayon en fraction de sa hauteur
+      emb(im, u, v, h, sens, angle) { // emblème sur la dérive : h = hauteur, en fraction de celle de la dérive
+        if (!im) return;
+        const [s, y] = G.F([u, v]), c = G.F([1, v])[0] - G.F([0, v])[0];
+        let hh = h * (G.yt - G.yb), w = hh * (im.width / im.height);
+        const k = Math.min(1, (c * 0.92) / w);
+        pose(im, s, y, w * k, hh * k, sens, angle);
+      },
+    };
+    return d;
+  }
+  // Nom écrit avec une police ordinaire (logo absent, ou livrée différente du logo)
+  function mot(t, c, o = {}) {
+    const px = 160, police = `${o.ital ? 'italic ' : ''}${o.gras ?? 700} ${px}px ${o.police || '"Helvetica Neue", Helvetica, Arial, sans-serif'}`;
+    const m = toile(8, 8).getContext('2d');
+    m.font = police; if ('letterSpacing' in m) m.letterSpacing = `${(o.esp || 0) * px}px`;
+    const k = m.measureText(t), g = Math.ceil(k.actualBoundingBoxLeft) + 2, w = g + Math.ceil(k.actualBoundingBoxRight) + 4, a = Math.ceil(k.actualBoundingBoxAscent) + 2;
+    const r = toile(Math.max(2, w), Math.max(2, a + Math.ceil(k.actualBoundingBoxDescent) + 2)), x = r.getContext('2d');
+    x.font = police; if ('letterSpacing' in x) x.letterSpacing = `${(o.esp || 0) * px}px`;
+    x.fillStyle = c; x.fillText(t, g, a);
+    return r;
+  }
+
+  // Nom de la compagnie sur le fuselage. pos : « haut » au-dessus des hublots, « plein » en grand sur toute la
+  // hauteur, « bas » sous les hublots. de, a : place disponible, en fraction de la longueur.
+  function titre(d, im, o = {}) {
+    if (!im || d.zone !== 'fuselage') return;
+    const { G } = d, { H, B, yh, dh, L } = G;
+    const plafond = o.pos !== 'plein' && G.y2 ? G.y2 : H * 0.84;
+    const [y0, y1] = o.pos === 'plein' ? [B * 0.62, H * 0.8] : o.pos === 'bas' ? [B * 0.6, yh - dh - 0.05] : [yh + dh + 0.06, plafond];
+    const s0 = o.de != null ? o.de * L : G.avant + 0.45, s1 = o.a != null ? o.a * L : Math.max(G.aile + 1.5, s0 + L * 0.2);
+    const hm = (y1 - y0) * (o.k ?? 1), k = Math.min(hm / im.height, (s1 - s0) / im.width);
+    const w = im.width * k, h = im.height * k;
+    const s = o.cale === 'fin' ? s1 - w / 2 : o.cale === 'milieu' ? (s0 + s1) / 2 : s0 + w / 2;
+    d.pose(im, s, (y0 + y1) / 2 + (o.dy || 0), w, h, 'lu');
+  }
+
+  // -------------------------------------------------------------------
+  // Livrées, dessinées d'après des photos. Coordonnées :
+  //  d.fus : [f, h] sur le fuselage (f de 0 au nez à 1 à la queue ; h = 1 en haut, 0 à l'axe, −1 dessous)
+  //  d.der : [u, v] sur la dérive (u de 0 à l'avant à 1 à l'arrière ; v = 0 au pied, 1 en haut, négatif sur le fuselage)
+  // t = nom sur le fuselage : [début, fin] du logo, ou { l: [début, fin], c: couleur, mot: 'TEXTE', …options de titre() }
+  // moteur, ailette, stab : couleurs. imm : couleur de l'immatriculation. cargo : sans hublots.
+  // -------------------------------------------------------------------
+  const W = '#f4f6f8', N = '#10224f';
+  const LOIN = 1.6; // en dehors de l'avion
+  // Arrière du fuselage coloré, limite penchée : f0 en bas, f1 en haut
+  const queue = (d, c, f0, f1, courbe = 0) => d.fus(c, courbe ? [[f0, -LOIN], [f0 + (f1 - f0) * 0.3, -0.5], [(f0 + f1) / 2 + courbe, 0.2], [f1, 1], [f1 + 0.02, LOIN], [LOIN, LOIN], [LOIN, -LOIN]] : [[f0, -1], [f1, 1], [LOIN, 1], [LOIN, -1]], false);
+  // Arrière coloré avec une limite en vague, plus en avant sous le ventre
+  const vague = (d, c, f) => d.fus(c, [[f, -2], [f + 0.06, -0.75], [f + 0.13, 0.1], [f + 0.17, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+  // Compagnie « simple » : avion blanc, dérive d'une couleur avec l'emblème du logo
+  const simple = (derive, e, t, o = {}) => ({
+    t, ...o,
+    p(d) {
+      d.fond(o.base || W);
+      if (o.ventre) d.ventre(...o.ventre);
+      if (o.queue) queue(d, o.queue[0], o.queue[1], o.queue[2], o.queue[3]);
+      if (derive) d.derive(derive);
+      o.plus?.(d);
+      if (e) d.emb(d.logo(e[0], e[1], e[2]), e[4] ?? 0.52, e[5] ?? 0.5, e[3] ?? 0.42, e[6]);
+    },
+  });
+
+  const LIV = {
+    // --- France ---
+    AFR: {
+      t: { l: [0, 1], k: 0.8 }, imm: '#0b1d4a',
+      p(d) {
+        d.fond(W);
+        for (const [a, b, c] of [[0.07, 0.33, '#12276b'], [0.375, 0.52, '#12276b'], [0.565, 0.665, '#12276b'], [0.71, 0.775, '#12276b'], [0.82, 1.6, '#d8202f']]) d.para(c, a, b, 0.05);
+      },
+    },
+    HOP: {
+      logo: 'AF', t: { l: [0, 1], k: 0.8 }, imm: '#0b1d4a',
+      p(d) { LIV.AFR.p(d); if (d.zone === 'fuselage') { const { G } = d, m = mot('HOP', '#d8202f', { gras: 800 }), h = G.R * 0.24; d.pose(m, G.avant + 1.6, G.yh - G.dh - h * 0.9, (h * m.width) / m.height, h); } },
+    },
+    TRA: {
+      t: { l: [0.18, 1], c: '#3ccb78', pos: 'plein', k: 0.7, a: 0.52, dy: 0.12 }, moteur: W, ailette: W, imm: '#1d2531',
+      p(d) {
+        d.fond(W);
+        d.haut('#3ccb78', [[-0.6, 0.3], [0.1, 0.1], [0.75, 0.12], [1.6, 0.34], [1.6, 0.8], [0.9, 0.88], [0.3, 0.86], [-0.2, 0.7]], true);
+        d.emb(mot('t', W, { gras: 900, police: '"Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif' }), 0.52, 0.5, 0.46);
+      },
+    },
+    CRL: simple(['#0d2f7d', '#1b63c8', [0, 0], [1, 1]], [0.865, 1, W, 0.6, 0.5, 0.45, 'g'], { l: [0, 0.84], c: '#0e2f7c', pos: 'haut' }, { queue: ['#0d2f7d', 0.86, 0.78, 0.01], imm: '#fff', moteur: '#0d2f7d' }),
+    FWI: {
+      t: { l: [0, 1], pos: 'plein', k: 0.54, dy: 0.25, a: 0.46 }, logo: 'TX', imm: '#1561ad', moteur: '#1c8fd6', ailette: '#1c8fd6',
+      p(d) {
+        d.fond(W);
+        d.fus('#35b0e6', [[0.5, -2], [0.66, -0.8], [0.8, -0.1], [0.86, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.fus('#1561ad', [[0.58, -2], [0.72, -0.8], [0.85, 0], [0.9, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.derive(['#2aa7dd', '#12468f', [0.3, 1], [0.6, 0]]);
+        d.emb(d.logo(0.03, 0.21), 0.5, 0.42, 0.62);
+      },
+    },
+    REU: simple(['#dcebf5', '#4c9bd6', [0.2, 1], [0.8, 0]], [0, 0.15, '#123a7a', 0.55, 0.52, 0.5], { l: [0, 1], pos: 'plein', k: 0.56, dy: 0.25, a: 0.5 }, { queue: ['#4c9bd6', 0.93, 0.87], imm: '#123a7a' }),
+    CCM: simple('#1a4fa8', [0, 0.065, W, 0.62, 0.5, 0.48], { l: [0.075, 1], c: '#1a4fa8', pos: 'plein', k: 0.5, dy: 0.25, a: 0.46 }, { queue: ['#1a4fa8', 0.93, 0.85], ailette: '#1a4fa8' }),
+    FBU: {
+      logo: 'BF', t: { l: [0, 1], pos: 'plein', k: 0.54, dy: 0.25, a: 0.44 }, moteur: '#35a3dc', ailette: '#35a3dc', imm: '#fff',
+      p(d) {
+        d.fond(W);
+        d.fus('#35a3dc', [[0.56, -2], [0.7, -0.7], [0.8, 0.1], [0.84, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.derive('#35a3dc');
+        d.emb(d.logo(0.84, 1, '#1d4f9f'), 0.56, 0.66, 0.42); d.emb(d.logo(0.84, 1, W), 0.36, 0.24, 0.34);
+      },
+    },
+    FPO: simple('#1b3f94', [0, 1, W, 0.3], { l: [0, 1], k: 1 }, { logo: '5O', cargo: true }),
+
+    // --- Compagnies à bas prix ---
+    EZY: {
+      t: { l: [0, 1], c: '#ffffff', k: 1, a: 0.33 }, moteur: '#ff6600', ailette: '#ff6600', imm: '#fff',
+      p(d) {
+        d.fond(W); d.derive('#ff6600');
+        d.fus('#ff6600', [[0.05, 1.7], [0.06, 0.85], [0.085, 0.42], [0.14, 0.29], [0.34, 0.31], [0.48, 0.55], [0.6, 1.1], [0.66, 1.7]], 0.12);
+        d.fus('#ff6600', [[0.69, -1.8], [0.8, -0.6], [0.87, 0.6], [0.885, 1.6], [LOIN, 1.6], [LOIN, -1.8]], 0.1);
+        d.emb(d.logo(0, 1, W), 0.5, 0.48, 0.27, 'lu', -0.98);
+      },
+    },
+    RYR: {
+      t: { l: [0.13, 1], c: '#0e2c73', pos: 'plein', k: 0.62, dy: 0.2, a: 0.46 }, imm: '#f2c500', moteur: W,
+      p(d) {
+        d.fond(W); d.derive('#0e2c73');
+        d.fus('#0e2c73', [[-0.1, -0.5], [0.06, -0.42], [0.7, -0.42], [0.82, -0.15], [0.9, 1.1], [LOIN, 1.4], [LOIN, -2], [-0.1, -2]], 0.08);
+        d.fus('#f2c500', [[-0.1, -0.5], [0.06, -0.42], [0.7, -0.42], [0.82, -0.15], [0.9, 1.1], [0.888, 1.1], [0.81, -0.1], [0.69, -0.35], [0.06, -0.35], [-0.1, -0.43]]);
+        d.emb(d.logo(0, 0.115, '#f2c500'), 0.52, 0.52, 0.62, 'lu');
+      },
+    },
+    WZZ: {
+      t: { l: [0, 1], pos: 'plein', k: 0.86, de: 0.16, a: 0.42 }, moteur: '#e0157f', ailette: '#e0157f', imm: '#fff',
+      p(d) {
+        d.fond(W);
+        d.fus('#e0157f', [[0.42, -2], [0.45, -0.8], [0.5, 0], [0.54, 1.6], [LOIN, 1.6], [LOIN, -2]], 0.12);
+        d.fus('#2a2a86', [[0.72, -2], [0.8, -0.7], [0.88, 0.3], [0.9, 1.6], [LOIN, 1.6], [LOIN, -2]], 0.1);
+        d.derive('#e0157f');
+        d.haut('#7a2391', [[-0.5, -0.5], [1.4, -0.5], [0.95, 0.12], [0.7, 0.5], [0.42, 1.4], [-0.5, 1.4]], 0.1);
+        d.haut('#2a2a86', [[-0.5, -0.5], [1.1, -0.5], [0.75, 0.04], [0.48, 0.4], [0.16, 1.3], [-0.5, 1.4]], 0.1);
+      },
+    },
+    VLG: {
+      t: { l: [0, 1], pos: 'plein', k: 0.7, de: 0.13, a: 0.36 }, moteur: '#ffcc00', imm: '#4d5156',
+      p(d) {
+        d.fond(W);
+        const { G } = d, pas = G.L * 0.0135, debut = G.L * 0.74;
+        for (let i = 0; i * pas * 0.86 < G.L * 0.3; i++) {
+          for (let j = -12; j < 40; j++) {
+            const s = debut + i * pas * 0.86, y = G.B + (j + (i % 2) / 2) * pas, r = pas * 0.42 * borne((s - debut) / (G.L * 0.12), 0.12, 1) * borne(1.25 - (y - G.yb) / (G.yt - G.yb) * 0.75, 0.35, 1);
+            d.rond('#5d6167', [s, y], r);
+          }
+        }
+        d.rond('#ffcc00', G.F([0.55, 0.72]), pas * 0.5);
+      },
+    },
+    VOE: {
+      t: { l: [0, 0.78], k: 1 }, moteur: W, imm: '#4a1526',
+      p(d) {
+        d.fond(W);
+        const { G } = d, p = (G.yt - G.yb) / 7;
+        if (d.zone === 'derive') for (let i = -3; i < 18; i++) for (let j = -2; j < 10; j++) if ((i + j) % 2 === 0) { const [s] = G.F([0, j / 7]), y = G.yb + j * p, a = s + i * p * 0.95; d.forme(i % 3 ? '#c8102e' : '#7c1230', [[a, y], [a + p * 0.95, y], [a + p * 1.6, y + p], [a + p * 0.65, y + p]], (q) => q); }
+      },
+    },
+    EXS: simple('#d8232a', [0, 1, W, 0.2, 0.52, 0.5], { l: [0, 1], c: '#d8232a', pos: 'plein', k: 0.66, a: 0.48 }, { base: '#d5d9de', ventre: ['#d8232a', -0.62], queue: ['#d8232a', 0.86, 0.79], imm: '#fff', moteur: '#d8232a', ailette: '#d8232a' }),
+    PGT: {
+      t: { mot: 'flypgs.com', c: '#e2001a', ital: 1, pos: 'plein', k: 0.62, a: 0.44 }, imm: '#333',
+      p(d) { d.fond(W); d.derive('#fdb913'); queue(d, '#fdb913', 0.93, 0.87); d.emb(d.logo(0, 1, '#e2001a'), 0.5, 0.48, 0.3, 'lu', -0.98); },
+    },
+    NAX: {
+      t: { mot: 'norwegian.com', c: '#ffffff', gras: 600, k: 0.62, a: 0.25 }, imm: '#0b2a63',
+      p(d) {
+        d.fond(W);
+        d.fus('#d81939', [[-0.1, -2], [0.16, -2], [0.23, -0.6], [0.262, 0.3], [0.27, 2], [-0.1, 2]], 0.1);
+        d.derive(['#2f9fd4', '#a9d9ef', [0, 0.2], [1, 0.9]]);
+        d.fus('#2f9fd4', [[0.86, -2], [0.88, -0.4], [0.84, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.haut('rgba(255,255,255,.35)', [[0.3, 0.2], [0.8, 0.22], [0.88, 0.5], [0.72, 0.78], [0.42, 0.74], [0.28, 0.48]], true);
+      },
+    },
+    SXS: simple('#0a4ea2', [0, 0.235, W, 0.6, 0.5, 0.5], { l: [0.33, 1], c: '#0a4ea2', pos: 'plein', k: 0.4, dy: 0.35, a: 0.4 }, { ventre: ['#0a4ea2', -0.5], queue: ['#f58220', 0.89, 0.84], moteur: '#0a4ea2', imm: '#0a4ea2' }),
+    BTI: {
+      t: { l: [0, 1], pos: 'plein', k: 0.62, a: 0.44, c: '#14284b' }, moteur: '#c4d600', ailette: '#c4d600', imm: '#14284b',
+      p(d) { d.fond(W); d.derive('#c4d600'); queue(d, '#c4d600', 0.86, 0.79, 0.01); d.emb(mot('Baltic', '#14284b', { gras: 700 }), 0.5, 0.2, 0.2); },
+    },
+    EWG: {
+      t: { l: [0, 0.78], pos: 'plein', k: 0.42, dy: 0.28, a: 0.4 }, moteur: W, imm: '#8b1a4f',
+      p(d) {
+        d.fond(W);
+        d.der('#2ba4cf', [[-0.5, 0.3], [0.35, 0.62], [1.4, 0.82], [1.4, 1.4], [-0.5, 1.4]], 0.1);
+        d.der('#8b1a4f', [[-0.4, -0.5], [0.02, 0.05], [0.45, 0.4], [1.4, 0.68], [1.4, -0.6]], 0.1);
+        d.der('#b94a7f', [[0.45, 0.4], [1.4, 0.68], [1.4, 0.36], [0.8, 0.2]], 0.1);
+      },
+    },
+    TUI: {
+      t: { mot: 'TUI', gras: 700, pos: 'plein', k: 0.46, c: '#d40e14', dy: 0.45, a: 0.3 }, moteur: '#70cbf4', imm: '#0f2b5b', ailette: '#70cbf4',
+      p(d) {
+        d.fond('#70cbf4');
+        d.fus(W, [[-0.1, -0.35], [0.1, -0.3], [0.5, -0.22], [0.72, -0.4], [0.8, -1.6], [-0.1, -2]], 0.1);
+        d.fus('#16366f', [[0.5, -0.16], [0.72, -0.3], [0.86, 0.1], [LOIN, 1], [LOIN, -2], [0.78, -1.6], [0.72, -0.5], [0.6, -0.26]], 0.1);
+        d.emb(d.logo(0, 0.62, '#d40e14'), 0.52, 0.5, 0.42);
+      },
+    },
+    CFG: {
+      t: { l: [0.28, 1], c: '#14352a', k: 1 }, imm: '#14352a', moteur: W,
+      p(d) {
+        d.fond(W);
+        const p = d.G.L / 26;
+        for (let i = 0; i < 16; i++) d.forme('#2f9c6b', [[(i * 2 + 1) * p, -30], [(i * 2 + 2) * p, -30], [(i * 2 + 2) * p, 60], [(i * 2 + 1) * p, 60]], (q) => q);
+        d.emb(d.logo(0, 0.2, '#14352a'), 0.5, 0.5, 0.36);
+      },
+    },
+
+    // --- Europe ---
+    BAW: {
+      t: { l: [0, 1], pos: 'plein', k: 0.42, dy: 0.38, a: 0.42 }, moteur: '#14275c', imm: '#14275c',
+      p(d) {
+        d.fond(W);
+        d.fus('#14275c', [[-0.1, -0.42], [0.03, -0.42], [0.1, -0.36], [0.72, -0.36], [0.9, -0.22], [LOIN, -0.1], [LOIN, -2], [-0.1, -2]], 0.1);
+        d.fus('#d2202f', [[0.945, -2], [0.952, 2], [LOIN, 2], [LOIN, -2]]);
+        d.haut('#d2202f', [[-0.3, 0.4], [0.2, 0.46], [0.5, 0.62], [1.3, 0.72], [1.3, 0.96], [0.6, 0.9], [0.3, 0.74], [-0.3, 0.64]], true);
+        d.haut('#14275c', [[0.06, 0.2], [0.35, 0.24], [0.6, 0.36], [1.3, 0.36], [1.3, 0.62], [0.65, 0.58], [0.4, 0.42]], true);
+        d.haut('#d2202f', [[-0.4, -0.3], [0.3, -0.1], [0.6, 0.06], [1.3, 0.04], [1.3, 0.26], [0.6, 0.24], [0.3, 0.1], [-0.4, 0.08]], true);
+      },
+    },
+    VIR: simple('#d0112b', [0.79, 1, W, 0.36, 0.5, 0.55], { l: [0, 0.79], c: '#5f4b6b', pos: 'plein', k: 0.66, dy: 0.2, a: 0.46 }, { moteur: '#d0112b', ailette: '#d0112b', queue: ['#d0112b', 0.93, 0.87], imm: '#5f4b6b' }),
+    DLH: simple('#05164d', [0, 0.175, W, 0.5, 0.52, 0.5], { l: [0.28, 1], c: '#05164d', pos: 'plein', k: 0.4, dy: 0.4, a: 0.4 }, { queue: ['#05164d', 0.9, 0.82, 0.008], imm: '#05164d', moteur: W }),
+    GEC: simple('#05164d', [0, 0.175, W, 0.5, 0.52, 0.5], { l: [0.28, 1], c: '#05164d', mot2: 'Cargo' }, { logo: 'LH', queue: ['#05164d', 0.9, 0.82, 0.008], cargo: true }),
+    SWR: {
+      t: { mot: 'SWISS', c: '#e2001a', gras: 800, pos: 'plein', k: 0.48, dy: 0.2, a: 0.4, esp: 0.01 }, imm: '#333',
+      p(d) {
+        d.fond(W); d.derive('#e2001a'); d.der('#e2001a', [[-0.7, -0.02], [0.1, -0.12], [1.3, -0.1], [1.3, 0.1]]);
+        const [s, y] = d.G.F([0.52, 0.52]), c = (d.G.yt - d.G.yb) * 0.25, e = c * 0.34;
+        if (d.zone === 'derive') { d.x.fillStyle = '#fff'; d.x.fillRect(s - c, y - e, 2 * c, 2 * e); d.x.fillRect(s - e, y - c, 2 * e, 2 * c); }
+      },
+    },
+    EDW: simple('#d7182a', [0, 0.17, W, 0.5], { l: [0.2, 1], c: '#1c2c6b' }, { queue: ['#d7182a', 0.92, 0.86] }),
+    AUA: {
+      t: { l: [0.2, 0.78], c: '#d81e05', pos: 'plein', k: 0.5, dy: 0.25, de: 0.14, a: 0.42 }, imm: '#444', moteur: W,
+      p(d) {
+        d.fond(W); d.derive('#d81e05');
+        d.haut(W, [[-0.5, 0.36], [1.5, 0.36], [1.5, 0.64], [-0.5, 0.64]]);
+        d.emb(d.logo(0.79, 1, '#d81e05'), 0.5, 0.5, 0.22, 'd');
+        d.der('#d81e05', [[-0.5, -0.1], [1.5, -0.1], [1.5, 0.02], [-0.5, 0.02]]);
+      },
+    },
+    BEL: {
+      t: { l: [0.25, 1], c: '#0f1f52' }, imm: '#fff', moteur: W,
+      p(d) { d.fond(W); queue(d, '#0f1f52', 0.84, 0.75, 0.012); d.derive('#0f1f52'); d.emb(d.logo(0, 0.205, '#f04e37'), 0.52, 0.5, 0.66); },
+    },
+    KLM: {
+      t: { l: [0, 0.36], c: '#ffffff', k: 1, a: 0.3 }, moteur: W, imm: '#ffffff', ailette: W,
+      p(d) {
+        d.fond('#0e9bd8');
+        d.fus('#dfe5ea', [[-0.1, -0.35], [0.03, -0.42], [0.1, -0.26], [LOIN, -0.26], [LOIN, -2], [-0.1, -2]], 0.1);
+        d.fus('#0b3d7f', [[-0.1, -0.35], [0.03, -0.42], [0.1, -0.26], [LOIN, -0.26], [LOIN, -0.18], [0.1, -0.18], [0.025, -0.3], [-0.1, -0.2]], 0.1);
+        d.derive(W); d.emb(d.logo(0, 0.36, '#0e9bd8'), 0.55, 0.62, 0.3);
+      },
+    },
+    IBE: {
+      t: { l: [0, 0.7], pos: 'plein', k: 0.42, dy: 0.38, a: 0.36, c: '#d7192d' }, imm: '#444', moteur: W,
+      p(d) {
+        d.fond(W);
+        d.fus('#d7192d', [[0.86, -2], [0.88, -0.5], [0.87, 0.3], [0.84, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.derive('#d7192d');
+        d.haut(['#ffb81c', '#f58220', [0.2, 1], [0.6, 0.4]], [[-0.5, 0.1], [0.05, 0.2], [0.4, 0.56], [1.4, 0.8], [1.4, 1.5], [-0.5, 1.5]], 0.1);
+        d.haut(W, [[-0.5, 0.06], [0.08, 0.14], [0.45, 0.52], [1.4, 0.77], [1.4, 0.8], [0.4, 0.56], [0.05, 0.2], [-0.5, 0.12]], 0.1);
+      },
+    },
+    AEA: simple('#1c7fd4', [0, 0.26, W, 0.42, 0.52, 0.5], { l: [0.3, 1], c: '#1c7fd4', pos: 'plein', k: 0.48, a: 0.4, dy: 0.2 }, { queue: ['#1c7fd4', 0.92, 0.85], imm: '#1c7fd4' }),
+    ITY: {
+      t: { l: [0, 1], c: '#ffffff', pos: 'plein', k: 0.74, a: 0.32 }, moteur: W, imm: '#ffffff', ailette: '#1657c9', base: '#1657c9',
+      p(d) {
+        d.fond('#1657c9'); 
+        d.haut('#1c8a43', [[0.68, -0.02], [0.8, -0.02], [0.72, 1.2], [0.58, 1.2]]); d.haut(W, [[0.8, -0.02], [0.91, -0.02], [0.86, 1.2], [0.72, 1.2]]); d.haut('#d8262f', [[0.91, -0.02], [1.3, -0.02], [1.3, 1.2], [0.86, 1.2]]);
+      },
+    },
+    TAP: {
+      t: { mot: 'AIR PORTUGAL', c: '#4d5156', gras: 600, k: 0.62, de: 0.235, a: 0.42 }, imm: '#333', moteur: W,
+      p(d) {
+        d.fond(W);
+        // Le motif se lit de gauche à droite des deux côtés, comme le logo : vert puis rouge
+        const g = d.cote === 'g', U = (r) => (g ? r : 1 - r), f = (r) => (g ? 0.085 + r * 0.14 : 0.225 - r * 0.14);
+        d.fus('#79b51c', [[f(0), -1.1], [f(0.06), 1.1], [f(0.46), 1.1], [f(0.4), -1.1]]); d.fus('#d9262c', [[f(0.4), -1.1], [f(0.46), 1.1], [f(1), 1.1], [f(0.94), -1.1]]);
+        if (d.zone === 'fuselage') { const { G } = d, m = mot('TAP', W, { gras: 800 }), h = G.R * 0.42; d.pose(m, G.L * 0.158, G.yh - h * 0.1, (h * m.width) / m.height, h); }
+        d.haut('#d9262c', [[U(0.36), -0.3], [U(0.36), 1.3], [U(0.7), 1.3], [U(0.7), -0.3]]);
+        d.haut('#d9262c', [[U(0.68), 0.74], [U(1.5), 0.7], [U(1.5), 0.4], [U(0.68), 0.44]]);
+        d.haut('#79b51c', [[U(-0.6), -0.3], [U(-0.6), 1.3], [U(0.36), 1.3], [U(0.36), -0.3]]);
+        d.emb(mot('TAP PORTUGAL', W, { gras: 600 }), U(0.53), 0.4, 0.085, 'lu', g ? -1.45 : 1.45);
+      },
+    },
+    SAS: {
+      t: { mot: 'Scandinavian', c: '#8d949e', gras: 500, pos: 'plein', k: 0.34, dy: 0.5, a: 0.4 }, base: '#eceae6', moteur: '#e8502e', imm: '#17329c', ailette: '#17329c',
+      p(d) { d.fond('#eceae6'); d.derive('#17329c'); queue(d, '#17329c', 0.95, 0.89); d.emb(d.logo(0, 1, '#ffffff'), 0.52, 0.5, 0.36); },
+    },
+    FIN: {
+      t: { l: [0, 1], c: '#0b1560', pos: 'plein', k: 0.56, a: 0.42, dy: 0.15 }, imm: '#0b1560',
+      p(d) {
+        d.fond(W);
+        d.haut('#0b1560', [[0.2, 0.3], [0.5, 0.36], [0.62, 0.66], [1.3, 0.74], [1.3, 0.86], [0.42, 0.78], [0.3, 0.5]], 0.1);
+        d.haut('#0b1560', [[0.35, 0.18], [0.5, 0.18], [0.62, 0.42], [1.3, 0.5], [1.3, 0.62], [0.5, 0.54]], 0.1);
+      },
+    },
+    ICE: {
+      t: { l: [0, 0.7], c: '#001b71', pos: 'plein', k: 0.66, a: 0.5, dy: 0.15 }, moteur: '#001b71', imm: '#fff', ailette: '#001b71',
+      p(d) { d.fond(W); queue(d, '#001b71', 0.84, 0.77, 0.01); d.derive('#001b71'); d.para('#00b388', -0.05, 0.17, -0.2); },
+    },
+    EIN: {
+      t: { l: [0, 0.8], c: '#006272', k: 1 }, moteur: '#006272', imm: '#fff',
+      p(d) {
+        d.fond(W);
+        d.fus(['#0a7f86', '#006272', [0.5, 0], [0.95, 0]], [[0.36, -2], [0.6, -0.75], [0.78, 0], [0.87, 1.2], [LOIN, 1.6], [LOIN, -2]], 0.1);
+        d.derive('#006272'); d.emb(d.logo(0.8, 1, '#6cc24a'), 0.52, 0.5, 0.48);
+      },
+    },
+    LOT: {
+      t: { l: [0, 1], c: '#11397e', pos: 'plein', k: 0.86, de: 0.12, a: 0.36 }, imm: '#11397e', moteur: W,
+      p(d) {
+        d.fond(W); d.derive('#11397e'); queue(d, '#11397e', 0.92, 0.86);
+        const [s, y] = d.G.F([0.52, 0.52]), r = (d.G.yt - d.G.yb) * 0.27;
+        if (d.zone === 'derive') { d.x.strokeStyle = '#fff'; d.x.lineWidth = r * 0.12; d.x.beginPath(); d.x.arc(s, y, r, 0, 7); d.x.stroke(); }
+        d.haut('#ffffff', [[0.3, 0.38], [0.48, 0.5], [0.4, 0.68], [0.55, 0.56], [0.78, 0.72], [0.6, 0.5], [0.72, 0.38], [0.55, 0.46]]);
+      },
+    },
+    AEE: {
+      t: { l: [0, 0.82], c: '#14318f', pos: 'plein', k: 0.36, dy: 0.45, a: 0.4 }, moteur: '#14318f', imm: '#14318f', ailette: '#14318f',
+      p(d) {
+        d.fond(W);
+        d.fus('#c3d3ea', [[0.72, -2], [0.79, -0.7], [0.86, 0.3], [0.88, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1); d.fus('#14318f', [[0.76, -2], [0.83, -0.7], [0.885, 0.3], [0.9, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.derive('#14318f'); d.emb(d.logo(0.84, 1, '#e9eff5'), 0.52, 0.5, 0.8, 'd');
+      },
+    },
+    THY: {
+      t: { l: [0, 0.82], c: '#1c2b5e', k: 0.95 }, imm: '#1c2b5e', ailette: '#c8102e',
+      p(d) {
+        d.fond(W); d.derive('#c8102e'); d.der('#c8102e', [[-0.9, -0.25], [-0.3, 0.1], [1.3, 0.1], [1.3, -0.18]], 0.1);
+        d.emb(d.logo(0.835, 1, '#ffffff'), 0.5, 0.5, 0.46, 'g');
+      },
+    },
+    LGL: {
+      t: { l: [0.15, 1], c: '#2f9fd0', pos: 'plein', k: 0.42, dy: 0.35, a: 0.38 }, imm: '#2f9fd0', moteur: W, ailette: '#2f9fd0',
+      p(d) {
+        d.fond(W);
+        d.fus('#2f9fd0', [[0.62, -2], [0.74, -0.6], [0.84, 0.3], [0.88, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.derive('#2f9fd0'); d.haut(W, [[-0.5, 0.3], [1.5, 0.52], [1.5, 1.5], [-0.5, 1.5]]); d.haut('#d8202a', [[-0.5, 0.56], [1.5, 0.76], [1.5, 1.5], [-0.5, 1.5]]);
+      },
+    },
+    CSA: simple('#e3001b', [0, 0.28, W, 0.3], { l: [0.33, 1], c: '#1c3f94' }),
+    ROT: simple('#123a7c', [0, 0.37, W, 0.42], { l: [0.4, 1], c: '#123a7c' }, { queue: ['#123a7c', 0.92, 0.86] }),
+    CAI: simple('#d8202a', [0, 0.24, W, 0.45], { l: [0.25, 1], c: '#d8202a', k: 1 }, { queue: ['#d8202a', 0.92, 0.85] }),
+    ASL: simple('#14307a', [0, 0.23, W, 0.44], { l: [0.28, 1], c: '#14307a' }, { ventre: ['#14307a', -0.6], queue: ['#c8102e', 0.94, 0.9], plus(d) { d.haut('#c8102e', [[0.62, -0.3], [0.5, 1.3], [1.5, 1.3], [1.5, -0.3]]); } }),
+    NOS: simple('#e2231a', [0.5, 1, W, 0.36, 0.5, 0.5, 'd'], { l: [0, 0.51], c: '#e2231a', k: 1 }, { queue: ['#e2231a', 0.92, 0.86] }),
+    DLA: simple('#00857c', [0, 0.23, W, 0.44], { l: [0.24, 1] }),
+    CTN: simple(W, null, { l: [0.06, 1], c: '#1d3f8f', k: 0.9 }, { plus(d) { if (d.zone === 'derive') for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) if ((i + j) % 2 === 0 && i + j < 10) { const [a, y] = d.G.F([0.18, 0.15 + j * 0.1]); const p = (d.G.yt - d.G.yb) * 0.1; d.forme(j < 3 ? '#1d3f8f' : '#d8202a', [[a + i * p, y], [a + i * p + p, y], [a + i * p + p, y + p], [a + i * p, y + p]], (q) => q); } } }),
+    LZB: simple('#ffffff', [0.8, 1, undefined, 0.36], { l: [0, 0.8], c: '#1a7a4c' }, { queue: ['#1a7a4c', 0.95, 0.92] }),
+    TVS: simple('#f47c20', [0.87, 1, W, 0.4], { l: [0, 0.87], c: '#123a7c' }, { queue: ['#123a7c', 0.92, 0.86] }),
+    ENT: simple('#2f7fd3', [0, 0.76, W, 0.17], { l: [0, 1], k: 1 }, { queue: ['#2f7fd3', 0.92, 0.85] }),
+    AFL: simple('#12306b', [0.78, 1, W, 0.2], { l: [0, 0.8], c: '#12306b', k: 0.9 }, { base: '#c9ced4', ventre: ['#12306b', -0.5, ['#e2711d', 0.05]], queue: ['#12306b', 0.9, 0.84], moteur: '#12306b' }),
+    AUI: simple('#0a4fa0', [0, 0.27, '#ffd100', 0.46], { l: [0.32, 1], c: '#0a4fa0' }, { queue: ['#0a4fa0', 0.92, 0.85] }),
+    LOG: simple('#d8202a', [0, 0.25, W, 0.38], { l: [0.27, 1], c: '#d8202a' }),
+    KMM: simple('#d8202a', [0, 0.2, W, 0.48], { l: [0.24, 1], c: '#2b2b2b' }, { ailette: '#d8202a', queue: ['#d8202a', 0.94, 0.9] }),
+    SWT: simple('#d8202a', [0.8, 1, W, 0.35], { l: [0, 1] }, { cargo: true }),
+
+    // --- Afrique et Moyen-Orient ---
+    RAM: {
+      t: { mot: 'royal air maroc', c: '#c1272d', gras: 600, pos: 'plein', k: 0.34, dy: 0.45, a: 0.42 }, imm: '#c1272d',
+      p(d) {
+        d.fond(W);
+        d.fus('#0a7a3b', [[-0.1, -0.5], [0.6, -0.5], [0.8, -0.22], [LOIN, 0.4], [LOIN, 0.3], [0.8, -0.3], [0.6, -0.57], [-0.1, -0.57]], 0.1);
+        d.fus('#c1272d', [[-0.1, -0.4], [0.6, -0.4], [0.8, -0.1], [LOIN, 0.6], [LOIN, 0.4], [0.8, -0.22], [0.6, -0.5], [-0.1, -0.5]], 0.1);
+        if (d.zone === 'derive') {
+          const [s, y] = d.G.F([0.56, 0.5]), r = (d.G.yt - d.G.yb) * 0.36;
+          d.x.strokeStyle = '#c1272d'; d.x.lineWidth = r * 0.2; d.x.beginPath(); d.x.ellipse(s, y, r * 0.72, r, -0.5, 0.2, 5.4); d.x.stroke();
+          d.x.strokeStyle = '#0a7a3b'; d.x.lineWidth = r * 0.07; d.x.beginPath();
+          for (let i = 0; i <= 5; i++) { const a = Math.PI / 2 + i * 0.8 * Math.PI; d.x[i ? 'lineTo' : 'moveTo'](s + Math.cos(a) * r * 0.36 - r * 0.12, y + Math.sin(a) * r * 0.36 - r * 0.25); }
+          d.x.stroke();
+        }
+      },
+    },
+    DAH: {
+      t: { l: [0, 0.7], k: 1 }, imm: '#d8202a', ailette: '#d8202a',
+      p(d) {
+        d.fond(W);
+        d.fus('#d8202a', [[0.22, -0.12], [0.5, 0.02], [0.75, 0.28], [0.9, 0.72], [LOIN, 1.4], [LOIN, 0.5], [0.92, 0.08], [0.74, -0.36], [0.5, -0.42], [0.22, -0.22]], 0.12);
+        d.emb(d.logo(0.7, 1, '#d8202a'), 0.52, 0.55, 0.34);
+      },
+    },
+    TAR: { t: { mot: 'TUNISAIR', c: '#d8202a', pos: 'plein', k: 0.36, dy: 0.4, a: 0.4 }, imm: '#d8202a', p(d) { d.fond(W); d.ventre(W, -0.5, ['#d8202a', 0.05]); d.emb(d.logo(0, 0.28, '#d8202a'), 0.52, 0.48, 0.6); } },
+    MSR: simple(['#3f8fd2', '#12306b', [0.6, 1], [0.3, 0]], [0.85, 1, W, 0.5, 0.52, 0.5, 'd'], { l: [0, 0.85], c: '#12306b', pos: 'plein', k: 0.44, dy: 0.3, a: 0.42 }, { queue: ['#12306b', 0.86, 0.79, 0.01], moteur: W, imm: '#fff' }),
+    ETH: {
+      t: { mot: 'Ethiopian', c: '#c8202f', pos: 'plein', k: 0.6, dy: 0.15, gras: 500, police: 'Georgia, serif', a: 0.42 }, imm: '#444',
+      p(d) { d.fond(W); d.para('#1c8a43', -0.2, 0.24, 0.04); d.para('#ffd100', 0.28, 0.54, 0.04); d.para('#d8202a', 0.58, 1.6, 0.04); },
+    },
+    KQA: {
+      t: { l: [0.22, 1], c: '#d8202a', pos: 'plein', k: 0.42, dy: 0.35, a: 0.42 }, imm: '#2b2b2b', moteur: '#d8202a', ailette: '#d8202a',
+      p(d) {
+        d.fond(W);
+        for (const [c, f] of [['#1b1b1b', 0], [W, 0.035], ['#0b7a3b', 0.05]]) d.fus(c, [[0.56 + f, -2], [0.7 + f, -0.7], [0.82 + f, 0.2], [0.88 + f, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.derive('#0b7a3b'); d.haut(W, [[-0.5, 0.1], [1.5, 0.34], [1.5, 1.5], [-0.5, 1.5]]); d.haut('#d8202a', [[-0.5, 0.16], [1.5, 0.4], [1.5, 1.5], [-0.5, 1.5]]);
+        d.emb(d.logo(0, 0.2, W), 0.55, 0.6, 0.4);
+      },
+    },
+    SAA: {
+      t: { mot: 'SOUTH AFRICAN', c: '#14307a', pos: 'plein', k: 0.36, dy: 0.45, a: 0.46, police: 'Georgia, serif' }, imm: '#14307a',
+      p(d) {
+        d.fond(W); d.derive('#14307a');
+        d.haut('#d8202a', [[-0.5, 0.75], [1.5, 0.75], [1.5, 1.5], [-0.5, 1.5]]); d.haut('#f4f6f8', [[0.1, 0.1], [0.75, 0.48], [1.5, 0.48], [1.5, 0.8], [0.75, 0.8], [0.1, 1.05]]);
+        d.haut('#1c8a43', [[0.0, 0.1], [0.75, 0.54], [1.5, 0.54], [1.5, 0.73], [0.75, 0.73], [0, 1.05]]); d.haut('#ffb81c', [[-0.5, 0.0], [0.5, 0.6], [-0.5, 1.2]]); d.haut('#1b1b1b', [[-0.5, 0.1], [0.36, 0.6], [-0.5, 1.1]]);
+      },
+    },
+    UAE: {
+      t: { l: [0, 1], c: '#b88a2d', pos: 'plein', k: 0.66, a: 0.4, dy: 0.2 }, imm: '#d71a21', moteur: W,
+      p(d) {
+        d.fond('#f3f2ee');
+        d.haut('#d71a21', [[0.02, -0.25], [0.2, 0.06], [0.47, 0.66], [0.2, 0.7], [-0.5, 0.5], [-0.5, -0.25]]);
+        d.der('#d71a21', [[-0.75, -0.16], [-0.2, 0.1], [0.2, 0.06], [0.02, -0.2]]);
+        d.haut('#00843d', [[0.3, 0.38], [0.6, 0.48], [1.4, 0.64], [1.4, 0.94], [0.7, 0.78], [0.47, 0.66]], 0.1);
+        d.haut('#141414', [[0.14, 0.06], [0.5, 0.18], [1.4, 0.28], [1.4, 0.54], [0.6, 0.4], [0.25, 0.28]], 0.1);
+      },
+    },
+    QTR: simple('#f0f0ee', [0.7, 1, '#5c0632', 0.95, 0.52, 0.46, 'd'], { l: [0, 0.68], c: '#5c0632', mot: 'QATAR', police: 'Georgia, serif', pos: 'plein', k: 0.6, a: 0.42, dy: 0.15, esp: 0.06 }, { base: '#d5d6d8', imm: '#5c0632', plus(d) { d.derive('#d5d6d8'); } }),
+    ETD: {
+      t: { mot: 'ETIHAD', c: '#a8803b', esp: 0.08, pos: 'plein', k: 0.4, dy: 0.4, a: 0.4, gras: 600 }, imm: '#a8803b', base: '#e9e3d6',
+      p(d) {
+        d.fond('#e9e3d6');
+        const C = ['#8f6a2a', '#c8a25a', '#e4cf9e', '#6e5122', '#b3883f', '#d9bc7d', '#f3ead2'];
+        for (let i = -1; i < 6; i++) for (let j = -5; j < 8; j++) for (const k of [0, 1]) { const u = i / 4, v = j / 6; if (u - v * 0.35 < 0.05) continue; const q = (i * 5 + j * 3 + k * 2 + 77) % 7; d.der(C[q], k ? [[u, v], [u + 0.25, v], [u + 0.25, v + 1 / 6]] : [[u, v], [u, v + 1 / 6], [u + 0.25, v + 1 / 6]]); }
+      },
+    },
+    SVA: simple('#006937', [0, 0.4, W, 0.4, 0.52, 0.5], { l: [0.45, 1], c: '#006937' }, { base: '#f1ede2', imm: '#006937', ventre: ['#f1ede2', -0.5, ['#1b3f8b', 0.06], ['#006937', 0.06]] }),
+    GFA: simple('#f5f1e8', [0, 0.65, '#b48a3c', 0.92, 0.52, 0.5], { mot: 'GULF AIR', c: '#2b2b2b', pos: 'plein', k: 0.46, dy: 0.3, a: 0.4, gras: 800 }, { base: '#f5f1e8' }),
+    OMA: {
+      t: { l: [0, 0.4], c: '#1d7f96', pos: 'plein', k: 0.36, dy: 0.42, a: 0.36 }, imm: '#fff', moteur: W, ailette: '#1d7f96',
+      p(d) {
+        d.fond(W);
+        d.fus('#c9b27a', [[0.3, -0.75], [0.55, -0.5], [0.74, 0.05], [0.84, 1.5], [LOIN, 1.5], [LOIN, -2], [0.3, -2]], 0.1);
+        d.fus('#1d7f96', [[0.34, -0.95], [0.58, -0.66], [0.765, -0.05], [0.865, 1.5], [LOIN, 1.5], [LOIN, -2], [0.34, -2]], 0.1);
+        d.derive('#1d7f96'); d.emb(d.logo(0.42, 0.63, '#dcc78f'), 0.52, 0.55, 0.62);
+      },
+    },
+    ELY: simple(W, null, { l: [0, 1], c: '#14307a', pos: 'plein', k: 0.38, dy: 0.4, a: 0.44 }, { imm: '#14307a', plus(d) { d.fus('#14307a', [[-0.1, -0.5], [0.5, -0.46], [0.75, -0.1], [0.9, 0.6], [LOIN, 1], [LOIN, 0.2], [0.8, -0.5], [0.5, -0.68], [-0.1, -0.6]], 0.1); d.haut('#14307a', [[-0.5, 0.72], [1.5, 0.82], [1.5, 0.95], [-0.5, 0.85]]); d.haut('#14307a', [[-0.5, 0.12], [1.5, 0.22], [1.5, 0.35], [-0.5, 0.25]]); d.emb(mot('✡', '#14307a', { gras: 400 }), 0.55, 0.53, 0.3); } }),
+    RJA: simple('#2b2b2e', [0.71, 1, '#c9a45c', 0.3], { l: [0, 0.69], c: '#c9a45c', k: 0.9 }, { base: '#3a3a3e', ventre: ['#e6e6e6', -0.4, ['#c9a45c', 0.05]], imm: '#c9a45c' }),
+    MEA: {
+      t: { l: [0.35, 1], pos: 'plein', k: 0.5, dy: 0.2, a: 0.34 }, imm: '#fff', moteur: W,
+      p(d) {
+        d.fond(W);
+        d.fus('#d8202a', [[0.26, -0.75], [0.45, -0.35], [0.68, -0.1], [0.86, 0.1], [LOIN, 0.2], [LOIN, -0.4], [0.86, -0.5], [0.66, -0.62], [0.45, -0.72]], 0.1);
+        d.fus('#1f3f9c', [[0.32, 0.0], [0.5, 0.2], [0.7, 0.5], [0.82, 1.5], [LOIN, 1.5], [LOIN, 0.3], [0.86, 0.18], [0.68, 0], [0.5, -0.16]], 0.1);
+        d.emb(d.logo(0, 0.25, '#0a7a3b'), 0.52, 0.5, 0.8);
+      },
+    },
+    // --- Amériques ---
+    AAL: {
+      t: { l: [0, 0.475], c: '#36495a', k: 1, pos: 'plein', a: 0.36, dy: 0.2 }, base: '#c3c9cf', moteur: '#c3c9cf', imm: '#36495a', ailette: '#c3c9cf',
+      p(d) {
+        d.fond('#c9ced4'); d.derive('#f1f3f5');
+        // Bandes : bleues en bas et à l'avant, rouges en haut et à l'arrière
+        for (let i = 0; i < 9; i++) {
+          const v = -0.06 + i * 0.125, e = 0.078, m = borne(1.1 - i * 0.17, -0.6, 1.6);
+          d.haut('#0f2c5f', [[-0.6, v - 0.05], [m, v], [m, v + e], [-0.6, v + e - 0.05]]);
+          d.haut('#c8102e', [[m + 0.04, v], [1.6, v + 0.05], [1.6, v + e + 0.05], [m + 0.04, v + e]]);
+        }
+      },
+    },
+    DAL: {
+      t: { l: [0.25, 1], c: '#0b1f41', pos: 'plein', k: 0.36, dy: 0.42, a: 0.36 }, moteur: '#0b1f41', imm: '#0b1f41',
+      p(d) {
+        d.fond(W); d.ventre('#0b1f41', -0.62); d.derive('#0b1f41'); queue(d, '#0b1f41', 0.97, 0.9);
+        d.haut('#c8102e', [[-0.2, -0.3], [0.5, -0.3], [0.78, 0.42], [0.62, 0.95], [0.35, 0.6], [0.05, 0.1]]);
+        d.haut('#8e1128', [[0.5, -0.3], [0.78, 0.42], [0.62, 0.95], [0.52, 0.4]]);
+      },
+    },
+    UAL: {
+      t: { l: [0, 0.73], c: '#0033a0', pos: 'plein', k: 0.5, a: 0.4, dy: 0.2 }, moteur: '#0033a0', imm: '#0033a0', ailette: '#0033a0',
+      p(d) { d.fond(W); d.fus('#bfc7cf', [[-0.1, -2], [-0.1, -0.5], [0.2, -0.55], [0.6, -0.75], [0.85, -0.5], [LOIN, 0.2], [LOIN, -2]], 0.1); d.fus('#0033a0', [[-0.1, -0.42], [0.2, -0.5], [0.6, -0.7], [0.85, -0.4], [LOIN, 0.4], [LOIN, 0.2], [0.85, -0.5], [0.6, -0.78], [0.2, -0.57], [-0.1, -0.5]], 0.1); d.derive(['#0b3fae', '#4aa3df', [0.2, 0], [0.7, 1]]); queue(d, '#0033a0', 0.95, 0.87); d.emb(d.logo(0.765, 1, '#cfe4f7'), 0.6, 0.45, 0.8); },
+    },
+    ACA: simple('#17181a', [0, 0.14, '#e2001a', 0.5], { l: [0.17, 1], c: '#17181a' }, { ventre: ['#17181a', -0.62], queue: ['#17181a', 0.94, 0.88], imm: '#17181a' }),
+    TSC: simple(['#4bb4e2', '#1d66b5', [0, 1], [0.6, 0]], [0, 0.235, W, 0.62], { l: [0.22, 1], c: '#0a3d8f', pos: 'plein', k: 0.48, dy: 0.2, a: 0.42 }, { queue: ['#1d66b5', 0.85, 0.79, 0.01], imm: '#0a3d8f' }),
+    WJA: simple('#00a3ad', [0.84, 1, W, 0.5], { l: [0, 0.83], pos: 'plein', k: 0.42, dy: 0.32, c: '#003b5c', a: 0.46 }, { queue: ['#003b5c', 0.92, 0.86] }),
+    JBU: {
+      t: { l: [0, 1], c: '#0a2f87', pos: 'plein', k: 0.62, dy: 0.15, a: 0.34 }, imm: '#fff', moteur: '#0a2f87', ailette: '#0a2f87',
+      p(d) {
+        d.fond(W); queue(d, '#0a2f87', 0.9, 0.82); d.derive('#0a2f87');
+        const C = ['#2f7fd6', '#6db3ee', '#1a54b5'];
+        for (let i = -1; i < 5; i++) for (let j = 1; j < 8; j++) { const u = i / 4 + (j % 2) / 8, v = j / 7.4; d.haut(C[(i * 5 + j * 3 + 10) % 3], [[u, v - 0.05], [u + 0.11, v], [u, v + 0.05], [u - 0.11, v]]); }
+        d.emb(d.logo(0, 1, W), 0.5, 0.62, 0.13);
+      },
+    },
+    AMX: simple('#0b2343', [0, 0.23, W, 0.4], { l: [0.25, 1], c: '#0b2343', pos: 'plein', k: 0.36, dy: 0.42, a: 0.4 }, { queue: ['#0b2343', 0.88, 0.8, 0.01], imm: '#fff' }),
+    AVA: {
+      t: { l: [0, 0.78], c: '#d8202a', pos: 'plein', k: 0.62, dy: 0.15, a: 0.4 }, imm: '#fff', moteur: '#d8202a', ailette: '#d8202a',
+      p(d) {
+        d.fond(W);
+        d.fus('#d8202a', [[0.62, -2], [0.72, -0.7], [0.82, 0.2], [0.87, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.derive(['#d8202a', '#f0562b', [0.2, 0], [0.8, 1]]); d.emb(d.logo(0.78, 1, W), 0.52, 0.5, 0.36);
+      },
+    },
+    LAN: {
+      t: { l: [0.19, 1], pos: 'plein', k: 0.4, dy: 0.36, a: 0.36, c: '#1b0088' }, imm: '#fff', moteur: W, logo: 'LA',
+      p(d) { d.fond(W); queue(d, '#1b0088', 0.85, 0.78, 0.01); d.derive('#1b0088'); d.haut('#ed1650', [[-0.5, 0.35], [0.5, 0.55], [1.4, 0.95], [1.4, 0.75], [0.5, 0.4], [-0.5, 0.1]]); d.haut(W, [[-0.5, 0.44], [0.5, 0.63], [1.4, 1.03], [1.4, 0.97], [0.5, 0.57], [-0.5, 0.37]]); d.haut('#7b68c8', [[-0.5, 0.0], [0.5, 0.28], [1.4, 0.64], [1.4, 0.52], [0.5, 0.18], [-0.5, -0.14]]); },
+    },
+    AZU: simple('#12306b', [0.72, 1, undefined, 0.5], { l: [0, 0.64], c: '#12306b', pos: 'plein', k: 0.62, dy: 0.1, a: 0.36 }, { queue: ['#12306b', 0.9, 0.83], moteur: '#12306b' }),
+    ARG: simple('#3f8fd2', [0.7, 1, W, 0.2, 0.5, 0.5], { mot: 'Aerolíneas Argentinas', c: '#3f8fd2', ital: 1 }, { base: '#d9dee3', queue: ['#3f8fd2', 0.9, 0.83] }),
+
+    // --- Asie et Océanie ---
+    SIA: {
+      t: { mot: 'SINGAPORE AIRLINES', c: '#101f49', k: 0.85, gras: 600, esp: 0.03, a: 0.5 }, imm: '#101f49',
+      p(d) { d.fond(W); d.ventre(W, -0.34, ['#101f49', 0.1], [W, 0.04], ['#f2a900', 0.06]); d.derive('#101f49'); d.emb(d.logo(0.74, 1, '#f2a900'), 0.5, 0.5, 0.62, 'g'); },
+    },
+    CPA: {
+      t: { l: [0.14, 1], c: '#23514b', pos: 'plein', k: 0.34, dy: 0.45, a: 0.42 }, imm: '#23514b',
+      p(d) { d.fond(W); d.derive('#006564'); queue(d, '#006564', 0.93, 0.88); d.haut(W, [[-0.3, 0.05], [0.3, 0.36], [0.75, 0.62], [1.5, 0.75], [0.9, 0.72], [0.55, 0.62], [0.1, 0.5], [-0.3, 0.3]], 0.1); d.haut('#8fa39d', [[-0.4, 0.5], [0.4, 0.66], [1.5, 0.8], [1.5, 1.2], [-0.4, 1.2]], 0.1); },
+    },
+    QFA: simple('#e40000', [0, 0.175, W, 0.5, 0.5, 0.48, 'g'], { l: [0.19, 1], c: '#2b2b2b', k: 1 }, { queue: ['#e40000', 0.86, 0.79, 0.01], imm: '#fff', moteur: W }),
+    ANZ: simple('#17181a', [0.84, 1, W, 0.5], { l: [0, 0.82], c: '#17181a' }, { queue: ['#17181a', 0.86, 0.78, 0.01], imm: '#fff' }),
+    ANA: {
+      t: { l: [0, 0.68], c: '#13448f', k: 1 }, logo: 'NH', imm: '#13448f',
+      p(d) {
+        d.fond(W); d.derive('#13448f'); d.fus('#c9ced4', [[-0.1, -0.5], [LOIN, -0.5], [LOIN, -2], [-0.1, -2]]);
+        d.fus('#13448f', [[-0.1, -0.2], [0.7, -0.2], [0.82, 0.3], [0.88, 1.6], [LOIN, 1.6], [LOIN, -0.3], [0.84, -0.4], [0.7, -0.42], [-0.1, -0.42]], 0.08);
+        d.fus('#2aa7dd', [[-0.1, -0.12], [0.68, -0.12], [0.8, 0.35], [0.85, 1.6], [0.875, 1.6], [0.815, 0.28], [0.7, -0.2], [-0.1, -0.2]], 0.08);
+        d.emb(d.logo(0, 0.68, W), 0.52, 0.5, 0.26);
+      },
+    },
+    JAL: simple(W, [0, 1, '#d7000f', 0.62], { mot: 'JAPAN AIRLINES', c: '#17181a', pos: 'plein', k: 0.34, dy: 0.45, a: 0.42, esp: 0.03 }, { imm: '#17181a' }),
+    KAL: {
+      t: { l: [0.2, 1], c: '#0a2f87', k: 0.95 }, imm: '#0a2f87', moteur: '#c9ced4', ailette: '#86c8ea',
+      p(d) {
+        d.fond('#86c8ea'); d.ventre('#c9ced4', -0.3, [W, 0.05]);
+        if (d.zone !== 'derive') return;
+        const { x, G } = d, [s, y] = G.F([0.52, 0.5]), r = (G.yt - G.yb) * 0.22, k = d.cote === 'g' ? 1 : -1; // le cercle rouge et bleu
+        d.rond(W, [s, y], r * 1.1);
+        x.fillStyle = '#d7192d'; x.beginPath(); x.arc(s, y, r, 0, Math.PI); x.fill();
+        x.fillStyle = '#123a8f'; x.beginPath(); x.arc(s, y, r, Math.PI, 2 * Math.PI); x.fill();
+        d.rond('#d7192d', [s + k * r * 0.5, y], r * 0.5); d.rond('#123a8f', [s - k * r * 0.5, y], r * 0.5);
+        x.strokeStyle = W; x.lineWidth = r * 0.14; x.beginPath(); x.arc(s - k * r * 0.5, y, r * 0.5, 0, Math.PI); x.stroke(); x.beginPath(); x.arc(s + k * r * 0.5, y, r * 0.5, Math.PI, 2 * Math.PI); x.stroke();
+      },
+    },
+    AAR: simple('#f1f1ee', [0.82, 1, '#e2231a', 0.5], { l: [0, 0.82], c: '#5d6167', k: 0.9 }, { ventre: ['#a8a59c', -0.45], plus(d) { for (const [i, c] of ['#e2231a', '#f2a900', '#3f8fd2', '#1b3f8b'].entries()) d.para(c, 0.62 + i * 0.16, 0.78 + i * 0.16, -0.1); } }),
+    CCA: {
+      t: { mot: 'AIR CHINA', k: 0.8, c: '#17181a', gras: 800, ital: 1 }, imm: '#17181a',
+      p(d) { d.fond(W); d.ventre('#c9ced4', -0.36, ['#14307a', 0.12]); d.emb(d.logo(0, 0.34, '#e2001a'), 0.52, 0.5, 0.58); },
+    },
+    CES: simple(W, [0, 0.25, undefined, 0.42], { mot: 'CHINA EASTERN', c: '#d7000f', gras: 700, k: 0.75 }, { queue: ['#14307a', 1.02, 0.98] }),
+    CSN: simple('#0a7abf', [0.11, 0.29, '#e2001a', 0.42], { l: [0.34, 1], c: '#0a4f93', k: 1 }, { ventre: ['#0a7abf', -0.4, ['#8fd0ee', 0.1]], queue: ['#0a7abf', 0.9, 0.84] }),
+    CAL: simple('#c8a2d6', [0, 0.2, '#e0447c', 0.5], { l: [0.22, 1], c: '#1b2a6b' }, { ventre: ['#a98fd0', -0.5, ['#1b2a6b', 0.05]], queue: ['#c8a2d6', 0.93, 0.87] }),
+    EVA: simple('#0a8a4c', [0.71, 1, W, 0.4], { l: [0, 0.7], c: '#0a8a4c', k: 1 }, { queue: ['#0a8a4c', 0.9, 0.8, 0.015], imm: '#0a8a4c', ailette: '#0a8a4c' }),
+    THA: {
+      t: { l: [0.33, 1], c: '#4b1f7a', k: 0.95 }, imm: '#4b1f7a',
+      p(d) { d.fond(W); queue(d, '#e9408b', 0.86, 0.75, 0.02); queue(d, '#f2a900', 0.885, 0.78, 0.02); queue(d, '#4b1f7a', 0.91, 0.8, 0.02); d.derive('#4b1f7a'); d.emb(d.logo(0, 0.31), 0.5, 0.5, 0.44); },
+    },
+    MAS: simple('#12306b', [0.76, 1, W, 0.4], { l: [0, 0.75], c: '#12306b', k: 1 }, { ventre: [W, -0.36, ['#d7000f', 0.07], ['#12306b', 0.07]], queue: ['#12306b', 0.94, 0.88] }),
+    GIA: simple('#0a6f8f', [0.8, 1, W, 0.5], { l: [0, 0.8], c: '#12406b' }, { queue: ['#0a6f8f', 0.92, 0.85] }),
+    AIC: {
+      t: { l: [0, 0.9], c: '#d8202a', pos: 'plein', k: 0.48, a: 0.42, dy: 0.2 }, moteur: '#8e1128', imm: '#8e1128',
+      p(d) { d.fond(W); d.fus('#d8202a', [[-0.1, -2], [-0.1, -0.68], [0.5, -0.72], [0.85, -0.5], [LOIN, 0], [LOIN, -2]], 0.1); d.derive('#8e1128'); for (const [i, c] of ['#d8202a', '#f2a900', '#d8202a', '#5b1f6b', '#f2a900'].entries()) d.haut(c, [[-0.4 + i * 0.28, -0.3], [-0.2 + i * 0.28, -0.3], [0.5 + i * 0.28, 1.3], [0.3 + i * 0.28, 1.3]]); },
+    },
+
+    // --- Fret ---
+    FDX: {
+      cargo: true, t: { l: [0, 1], pos: 'plein', k: 0.8, de: 0.28, a: 0.52 }, moteur: W, imm: '#fff', stab: '#4d148c',
+      p(d) { d.fond(W); d.fus('#4d148c', [[0.6, -2], [0.72, -0.6], [0.8, 0.5], [0.84, 1.6], [LOIN, 1.6], [LOIN, -2]], 0.1); d.derive('#4d148c'); d.emb(d.logo(0, 1, W), 0.5, 0.45, 0.2); },
+    },
+    UPS: {
+      cargo: true, logo: '', t: { mot: 'Worldwide Services', c: '#4a2c1a', k: 0.8, gras: 600 }, moteur: W, imm: '#fff', stab: W,
+      p(d) {
+        d.fond(W); d.fus('#4a2c1a', [[-0.1, -0.5], [0.06, -0.4], [0.62, -0.36], [0.78, 0.1], [0.86, 1.6], [LOIN, 1.6], [LOIN, -2], [-0.1, -2]], 0.08); d.fus('#ffb500', [[-0.1, -0.42], [0.06, -0.32], [0.61, -0.28], [0.77, 0.16], [0.845, 1.6], [0.86, 1.6], [0.78, 0.1], [0.62, -0.36], [0.06, -0.4], [-0.1, -0.5]], 0.08);
+        d.derive('#4a2c1a');
+        d.haut('#ffb500', [[0.32, 0.7], [0.52, 0.75], [0.74, 0.7], [0.73, 0.48], [0.66, 0.37], [0.52, 0.28], [0.38, 0.37], [0.31, 0.48]], 0.06); d.emb(mot('ups', '#4a2c1a', { gras: 800 }), 0.52, 0.48, 0.15);
+      },
+    },
+    BCS: {
+      cargo: true, logo: '', t: { mot: 'DHL', c: '#d40511', gras: 900, ital: 1, pos: 'plein', k: 0.62, de: 0.13, a: 0.36, dy: 0.2 }, base: '#ffcc00', moteur: '#ffcc00', imm: '#d40511', ailette: '#ffcc00',
+      p(d) { d.fond('#ffcc00'); d.fus('#d40511', [[-0.1, -0.5], [LOIN, -0.5], [LOIN, -2], [-0.1, -2]]); d.emb(mot('DHL', '#d40511', { gras: 900, ital: 1 }), 0.52, 0.45, 0.26); },
+    },
+    CLX: {
+      cargo: true, t: { l: [0.38, 1], c: '#17181a', pos: 'plein', k: 0.5, de: 0.28, a: 0.56, dy: 0.2 }, imm: '#fff', moteur: W,
+      p(d) { d.fond(W); d.fus('#d8202a', [[0.6, -2], [0.72, -0.6], [0.8, 0.5], [0.84, 1.6], [LOIN, 1.6], [LOIN, -2]], 0.1); d.derive('#d8202a'); d.emb(d.logo(0, 0.355, W), 0.5, 0.5, 0.5); },
+    },
+    BOX: simple('#14307a', null, { mot: 'AEROLOGIC', c: '#14307a', k: 0.8 }, { cargo: true, ventre: ['#14307a', -0.5], plus(d) { d.haut('#8fd0ee', [[-0.5, 0.2], [0.5, 0.5], [1.5, 0.6], [1.5, 0.8], [0.4, 0.66], [-0.5, 0.4]], 0.1); } }),
+    ABR: simple('#1b3f94', null, { mot: 'ASL Airlines', c: '#1b3f94', k: 0.8 }, { cargo: true, queue: ['#1b3f94', 0.93, 0.87], plus(d) { d.emb(mot('ASL', W, { gras: 900, ital: 1 }), 0.5, 0.5, 0.22); } }),
+    NPT: simple('#14307a', null, { mot: 'WEST ATLANTIC', c: '#14307a', k: 0.7 }, { cargo: true }),
+    BBD: simple('#14307a', null, { mot: 'BLUEBIRD', c: '#14307a', k: 0.7 }, { cargo: true }),
+
+    // --- Aviation d'affaires ---
+    VJT: { t: null, imm: '#333', base: '#c9ced4', moteur: '#c9ced4', p(d) { d.fond('#cfd3d8'); d.fus('#d8202a', [[-0.1, 0.02], [LOIN, 0.02], [LOIN, 0.12], [-0.1, 0.12]]); d.haut('#d8202a', [[-0.5, 0.35], [1.5, 0.35], [1.5, 0.62], [-0.5, 0.62]]); } },
+    NJE: { t: null, imm: '#123a6b', p(d) { d.fond(W); d.ventre('#123a6b', -0.5, ['#b48a3c', 0.06]); } },
+    // --- Autres grandes compagnies ---
+    SWA: {
+      t: { l: [0, 0.84], c: W, pos: 'plein', k: 0.62, dy: 0.15, a: 0.4 }, base: '#2b47b0', imm: W, moteur: '#2b47b0', ailette: '#d5152e',
+      p(d) {
+        d.fond('#2b47b0');
+        vague(d, '#c9ced4', 0.66); vague(d, '#f9b612', 0.67); vague(d, '#d5152e', 0.73); vague(d, '#2b47b0', 0.82);
+        d.derive('#f9b612'); d.haut('#d5152e', [[0.22, -0.3], [0.62, 1.3], [1.5, 1.3], [1.5, -0.3]]); d.haut('#2b47b0', [[0.72, -0.3], [1.02, 1.3], [1.5, 1.3], [1.5, -0.3]]); d.haut('#c9ced4', [[-0.6, -0.3], [-0.05, -0.3], [0.36, 1.3], [-0.6, 1.3]]);
+      },
+    },
+    FFT: {
+      t: { l: [0, 1], c: '#006643', pos: 'plein', k: 0.62, dy: 0.15, de: 0.3, a: 0.72 }, imm: '#006643', moteur: W, ailette: '#006643',
+      p(d) { d.fond(W); d.derive(['#4f8f6f', '#a9c6b4', [0.2, 0], [0.8, 1]]); vague(d, '#4f8f6f', 0.72); d.haut('#006643', [[0.82, -0.3], [0.9, 1.3], [1.5, 1.3], [1.5, -0.3]]); d.ventre('#dfe5e2', -0.6); },
+    },
+    AAY: {
+      t: { l: [0, 1], pos: 'plein', k: 0.62, dy: 0.15, a: 0.38 }, imm: W, moteur: '#1c4fa0', ailette: '#f59a22',
+      p(d) {
+        d.fond(W); vague(d, '#f7b538', 0.38); vague(d, '#2d7dc8', 0.41); vague(d, '#1c4fa0', 0.56);
+        d.derive('#1c4fa0'); d.haut(['#f59a22', '#fbd24b', [0.4, 1], [0.6, 0.2]], [[-0.5, 0.36], [0.2, 0.3], [0.9, 0.44], [1.5, 0.7], [1.5, 1.4], [-0.5, 1.4]], 0.1);
+      },
+    },
+    GLO: { t: { l: [0, 1], c: '#f36f21', pos: 'plein', k: 0.72, dy: 0.08, de: 0.14, a: 0.4 }, imm: '#5b6168', moteur: W, ailette: '#f36f21', p(d) { d.fond(W); d.ventre('#cfd4d9', -0.45); d.derive('#f36f21'); d.haut('#cfd4d9', [[0.7, -0.3], [0.95, 1.3], [1.5, 1.3], [1.5, -0.3]]); } },
+    IGO: {
+      t: { l: [0, 1], c: '#1b1c8c', pos: 'plein', k: 0.6, dy: 0.18, a: 0.36 }, imm: W, moteur: '#1b1c8c', ailette: '#1b1c8c',
+      p(d) {
+        d.fond(W); d.fus('#1b1c8c', [[-0.1, -2], [-0.1, -0.72], [0.35, -0.6], [0.6, -0.3], [0.78, 0.25], [0.86, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
+        d.derive('#1b1c8c'); for (const [u, v] of [[0.2, 0.3], [0.35, 0.42], [0.5, 0.54], [0.65, 0.66], [0.8, 0.78], [0.5, 0.3], [0.65, 0.42], [0.35, 0.66], [0.5, 0.78]]) d.emb(mot('●', '#e9edf5'), u, v, 0.06);
+      },
+    },
+    MXY: {
+      t: { l: [0, 1], c: W, pos: 'plein', k: 0.6, dy: 0.15, a: 0.4 }, base: '#2f86dc', imm: W, moteur: '#16377c', ailette: '#16377c',
+      p(d) { d.fond(['#3f9bea', '#1f6cc4', [0, 1], [0, 0]]); vague(d, '#16377c', 0.78); d.derive('#16377c'); d.haut(W, [[0.02, 0.42], [0.22, 0.5], [0.44, 0.3], [1.05, 0.86], [1.16, 0.74], [0.46, 0.08]]); },
+    },
+    ASA: {
+      t: { l: [0, 1], c: '#01426a', pos: 'plein', k: 0.78, dy: 0.1, a: 0.42 }, imm: W, moteur: '#01426a', ailette: '#01426a',
+      p(d) { d.fond(W); vague(d, '#b7d432', 0.7); vague(d, '#4ba3d9', 0.715); vague(d, '#0b6aa6', 0.745); vague(d, '#01426a', 0.78); d.derive('#01426a'); d.disque('#dfe8ee', [0.5, 0.52], 0.27); d.disque('#01426a', [0.5, 0.5], 0.2); d.disque('#dfe8ee', [0.47, 0.47], 0.135); d.haut('#01426a', [[0.3, 0.5], [0.42, 0.52], [0.42, 0.49], [0.3, 0.47]]); d.haut('#01426a', [[0.5, 0.52], [0.62, 0.5], [0.62, 0.47], [0.5, 0.49]]); d.haut('#01426a', [[0.36, 0.4], [0.58, 0.4], [0.54, 0.375], [0.4, 0.375]]); },
+    },
+    TKJ: { t: { l: [0, 1], c: '#1f5fd0', pos: 'plein', k: 0.62, dy: 0.12, a: 0.36 }, imm: '#1f5fd0', moteur: '#39b6ee', ailette: '#39b6ee', p(d) { d.fond(W); d.derive(['#1f5fd0', '#49c4f5', [0.1, 0], [0.7, 0.9]]); vague(d, '#39b6ee', 0.8); d.emb(d.logo(0, 0.3, W), 0.5, 0.5, 0.42); } },
+    CEB: {
+      t: { l: [0, 1], c: '#1d6fb8', pos: 'plein', k: 0.62, dy: 0.15, a: 0.44 }, imm: '#1d6fb8', moteur: W, ailette: '#ffcb05',
+      p(d) { d.fond(W); d.fus('#4fb3e8', [[-0.1, -2], [-0.1, -0.5], [0.3, -0.45], [0.62, 0.05], [0.72, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1); d.fus('#ffcb05', [[0.2, -2], [0.42, -0.7], [0.68, 0.0], [0.76, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1); d.derive('#ffcb05'); d.haut('#f58220', [[0.75, -0.3], [0.95, 1.3], [1.5, 1.3], [1.5, -0.3]]); d.haut(W, [[-0.2, 0.28], [0.75, 0.62], [0.7, 0.52], [1.0, 0.4], [0.5, 0.36]], 0.1); },
+    },
+    AXM: {
+      t: { mot: 'AirAsia', c: W, ital: 1, gras: 700, police: 'Georgia, "Times New Roman", serif', pos: 'plein', k: 0.74, dy: 0.1, a: 0.42 }, base: '#e3000f', imm: W, moteur: '#e3000f', ailette: '#e3000f',
+      p(d) { d.fond('#e3000f'); d.ventre(W, -0.55); d.derive('#e3000f'); d.emb(mot('AirAsia', W, { gras: 700, ital: 1, police: 'Georgia, "Times New Roman", serif' }), 0.52, 0.45, 0.16, 'lu'); },
+    },
+    VOI: {
+      t: { l: [0.3, 1], c: '#1a1a1a', pos: 'plein', k: 0.62, dy: 0.15, a: 0.42 }, imm: W, moteur: '#a1268f', ailette: '#1a1a1a',
+      p(d) {
+        d.fond(W); queue(d, '#1a1a1a', 0.92, 0.86); d.derive('#1a1a1a');
+        const C = ['#a1268f', '#8dc63f', '#4fb3e8', '#f2f2f2', '#6a3d9a', '#c4d600'];
+        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (Math.abs(i) + Math.abs(j) < 4 && (i * 7 + j * 5 + 30) % 4) { const u = 0.52 + i * 0.15, v = 0.52 + j * 0.095, c = C[(i * 3 + j * 4 + 28) % 6]; d.haut(c, [[u - 0.065, v - 0.042], [u + 0.065, v - 0.042], [u + 0.065, v + 0.042], [u - 0.065, v + 0.042]]); }
+      },
+    },
+    FDB: {
+      t: { l: [0, 1], pos: 'plein', k: 0.66, dy: 0.2, a: 0.42 }, imm: '#1b5faa', moteur: W, ailette: '#f58220',
+      p(d) { d.fond(W); d.derive('#e8eef4'); for (const [c, a, b] of [['#1b5faa', -0.3, 0.12], ['#4fa8dc', 0.2, 0.46], ['#f58220', 0.54, 0.68], ['#1b5faa', 0.78, 1.5]]) d.haut(c, [[a, -0.3], [a + 0.1, 0.3], [a + 0.34, 0.75], [a + 0.4, 1.4], [b + 0.4, 1.4], [b + 0.34, 0.75], [b + 0.1, 0.3], [b, -0.3]], 0.1); vague(d, '#4fa8dc', 0.84); },
+    },
+    VIV: {
+      t: { l: [0, 1], c: '#00a94f', pos: 'plein', k: 0.66, dy: 0.12, a: 0.36 }, imm: '#5b6168', moteur: '#00a94f', ailette: '#00a94f',
+      p(d) { d.fond(W); d.derive(W); d.ventre('#dfe4e8', -0.62); d.haut('#00a94f', [[-0.5, -0.1], [1.5, 0.14], [1.5, 0.4], [-0.5, 0.2]], 0.1); d.haut('#d8202a', [[0.4, 1.4], [0.5, 0.82], [0.9, 0.6], [1.5, 0.58], [1.5, 1.4]], 0.1); },
+    },
+    HVN: {
+      t: { mot: 'Vietnam Airlines', c: '#e5c36a', gras: 600, pos: 'plein', k: 0.36, dy: 0.42, a: 0.42 }, base: '#17697f', imm: W, moteur: '#17697f', ailette: '#17697f',
+      p(d) {
+        d.fond('#17697f'); d.ventre('#e9ecee', -0.5, ['#d9b65a', 0.08]); d.derive('#17697f');
+        // Lotus doré : pétales en éventail
+        for (const a of [-0.62, -0.36, -0.12, 0.12, 0.36, 0.62]) { const u = 0.5 + Math.sin(a) * 0.62, v = 0.22 + Math.cos(a) * 0.52; d.haut('#e0ba5c', [[0.5, 0.2], [(0.5 + u) / 2 - 0.085, (0.22 + v) / 2 + 0.03], [u, v], [(0.5 + u) / 2 + 0.085, (0.22 + v) / 2 - 0.02]], true); }
+      },
+    },
+    CHH: {
+      t: { l: [0, 1], c: '#c8102e', pos: 'plein', k: 0.44, dy: 0.32, a: 0.42 }, imm: W, moteur: W, ailette: '#c8102e',
+      p(d) { d.fond(W); vague(d, '#f9b612', 0.62); vague(d, '#d8202a', 0.68); d.derive('#d8202a'); d.haut('#f9b612', [[-0.5, 0.1], [0.3, 0.3], [0.8, 0.62], [1.5, 0.8], [1.5, 0.6], [0.85, 0.42], [0.35, 0.16], [-0.5, -0.05]], 0.1); d.emb(d.logo(0, 0.27, '#f9d35b'), 0.5, 0.72, 0.28); },
+    },
+    VJC: { t: { l: [0, 1], c: '#e31e24', pos: 'plein', k: 0.5, dy: 0.25, a: 0.44 }, imm: W, moteur: '#e31e24', ailette: '#e31e24', p(d) { d.fond(W); vague(d, '#e31e24', 0.4); d.derive('#e31e24'); d.haut('#ffd400', [[0.72, -0.3], [0.9, 1.3], [1.5, 1.3], [1.5, -0.3]]); d.emb(d.logo(0, 1, '#ffd400'), 0.46, 0.48, 0.13, 'lu', -0.95); } },
+    CMP: {
+      t: { l: [0, 0.79], c: '#0b4ea2', pos: 'plein', k: 0.4, dy: 0.36, a: 0.38 }, imm: '#0b4ea2', moteur: '#d9dde1', ailette: '#0b4ea2',
+      p(d) { d.fond(W); d.ventre('#c5cbd1', -0.45, ['#b98a3c', 0.05]); d.derive('#0b3f8c'); queue(d, '#0b3f8c', 0.93, 0.87); d.emb(d.logo(0.805, 1, '#dfe8f5'), 0.55, 0.45, 0.62); },
+    },
+    TGW: {
+      t: { mot: 'scoot', c: '#1a1a1a', gras: 800, police: '"Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif', pos: 'plein', k: 0.6, dy: 0.15, a: 0.3 }, imm: '#1a1a1a', moteur: W, ailette: '#ffd900',
+      p(d) { d.fond(W); d.fus('#ffd900', [[-0.1, -2], [-0.1, -0.62], [0.3, -0.5], [0.55, 0.1], [0.66, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1); d.derive('#ffd900'); d.emb(mot('scoot', '#1a1a1a', { gras: 800, police: '"Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif' }), 0.5, 0.48, 0.2, 'lu', -0.95); },
+    },
+    LNI: { t: { l: [0, 1], c: '#e31e24', pos: 'plein', k: 0.62, dy: 0.15, de: 0.12, a: 0.46 }, imm: '#e31e24', moteur: '#e31e24', ailette: '#e31e24', p(d) { d.fond(W); d.ventre('#e31e24', -0.72); d.derive(W); d.emb(d.logo(0.44, 0.67, '#e31e24'), 0.54, 0.52, 0.62); } },
+    KAC: { t: { mot: 'KUWAIT', c: '#0a2a5e', gras: 700, pos: 'plein', k: 0.54, dy: 0.2, a: 0.34 }, imm: W, moteur: W, ailette: '#0a2a5e', p(d) { d.fond(W); vague(d, '#4fa8dc', 0.68); vague(d, '#0a4ea2', 0.71); vague(d, '#0a2a5e', 0.78); d.derive('#0a2a5e'); d.haut('#4fa8dc', [[-0.4, 0.1], [0.5, 0.5], [1.4, 0.95], [1.4, 0.75], [0.6, 0.32], [-0.4, -0.1]], 0.1); d.emb(d.logo(0, 0.3, W), 0.5, 0.68, 0.22); } },
+    HAL: {
+      t: { l: [0.3, 1], c: '#413691', pos: 'plein', k: 0.62, dy: 0.15, a: 0.42 }, imm: W, moteur: W, ailette: '#413691',
+      p(d) { d.fond(W); vague(d, '#e3217f', 0.7); vague(d, '#c01f86', 0.725); vague(d, '#413691', 0.76); d.derive('#413691'); d.haut('#e3217f', [[-0.5, -0.2], [0.3, -0.1], [0.7, 0.14], [1.5, 0.3], [1.5, -0.3], [-0.5, -0.4]], 0.1); d.emb(d.logo(0, 0.27, '#f3d9ea'), 0.52, 0.58, 0.46); },
+    },
+    VOZ: {
+      t: { mot: 'Virgin Australia', c: '#5b4a66', gras: 500, pos: 'plein', k: 0.4, dy: 0.36, a: 0.42 }, imm: '#5b6168', moteur: W, ailette: '#e10a0a',
+      p(d) { d.fond(W); d.derive(W); d.emb(d.logo(0, 0.36, '#e10a0a'), 0.5, 0.48, 0.62, 'lu', -0.75); queue(d, '#e10a0a', 0.965, 0.95); },
+    },
+    JST: { t: { l: [0, 1], pos: 'plein', k: 0.5, dy: 0.25, a: 0.4 }, base: '#c3c8cd', imm: '#1a1a1a', moteur: '#c3c8cd', ailette: '#1a1a1a', p(d) { d.fond('#c6cbd0'); d.derive('#1a1a1a'); d.haut('#c6cbd0', [[0.7, -0.3], [1.05, 1.3], [1.5, 1.3], [1.5, -0.3]]); d.emb(d.logo(0, 0.4, W), 0.42, 0.62, 0.22, 'lu', -0.4); d.emb(d.logo(0.79, 1, '#ff5115'), 0.62, 0.3, 0.3); } },
+    JJA: { t: { l: [0, 1], c: '#ff5000', pos: 'plein', k: 0.56, dy: 0.18, a: 0.42 }, imm: '#ff5000', moteur: W, ailette: '#ff5000', p(d) { d.fond(W); d.fus('#ff5000', [[0.06, -0.5], [0.4, -0.52], [0.75, -0.3], [0.88, 0.2], [0.9, 1.5], [LOIN, 1.5], [LOIN, -0.2], [0.8, -0.5], [0.4, -0.66], [0.06, -0.6]], 0.1); d.derive('#ff5000'); d.emb(d.logo(0, 1, W), 0.5, 0.42, 0.12, 'lu'); } },
+    PAL: {
+      t: { mot: 'Philippines', c: '#14307a', gras: 700, ital: 1, pos: 'plein', k: 0.44, dy: 0.32, a: 0.36 }, imm: '#14307a', moteur: W, ailette: W,
+      p(d) { d.fond(W); d.derive('#14307a'); d.haut('#d8202a', [[0.28, -0.3], [0.62, 0.34], [1.5, 0.6], [1.5, -0.3]]); d.haut('#14307a', [[-0.5, -0.3], [0.28, -0.3], [1.5, 1.2], [1.5, 1.4], [-0.5, 1.4]]); d.disque('#f9c80e', [0.5, 0.36], 0.11); for (let i = 0; i < 8; i++) { const a = i * 0.785; d.haut('#f9c80e', [[0.5 + Math.cos(a) * 0.36, 0.36 + Math.sin(a) * 0.23], [0.5 + Math.cos(a + 0.22) * 0.18, 0.36 + Math.sin(a + 0.22) * 0.115], [0.5 + Math.cos(a - 0.22) * 0.18, 0.36 + Math.sin(a - 0.22) * 0.115]]); } },
+    },
+    CQH: { t: { l: [0, 1], c: '#00843d', pos: 'plein', k: 0.5, dy: 0.25, a: 0.4 }, imm: W, moteur: W, ailette: '#00843d', p(d) { d.fond(W); vague(d, '#7ac143', 0.66); vague(d, '#00843d', 0.69); d.derive('#00843d'); d.emb(d.logo(0, 0.3, W), 0.52, 0.5, 0.46); } },
+    CSZ: simple('#c8102e', [0.83, 1, '#f5d9a8', 0.5], { l: [0, 0.82], c: '#1a1a1a', pos: 'plein', k: 0.36, dy: 0.42, a: 0.4 }, { ventre: ['#c9a35a', -0.5, ['#c8102e', 0.06]], queue: ['#c8102e', 0.93, 0.87], ailette: '#c8102e' }),
+    CSC: simple('#e2231a', [0, 0.29, W, 0.5], { l: [0.33, 1], c: '#1a1a1a', pos: 'plein', k: 0.42, dy: 0.36, a: 0.36 }, { ventre: ['#d5d9dd', -0.42, ['#e2231a', 0.16]], queue: ['#e2231a', 0.91, 0.84], imm: W, ailette: '#e2231a' }),
+    ABY: { t: { l: [0, 1], c: '#e31b23', pos: 'plein', k: 0.48, dy: 0.28, de: 0.16, a: 0.46 }, imm: '#5b6168', moteur: W, ailette: '#e31b23', p(d) { d.fond(W); d.derive(W); d.haut('#e31b23', [[-0.5, -0.3], [0.5, -0.3], [0.82, 0.35], [0.6, 0.7], [0.75, 1.4], [0.2, 1.4], [0.02, 0.6], [-0.5, 0.2]], 0.1); d.haut('#8a9099', [[0.6, -0.3], [0.92, 0.35], [0.7, 0.7], [0.82, 1.4], [0.92, 1.4], [0.8, 0.72], [1.04, 0.35], [0.75, -0.3]], 0.1); vague(d, '#e31b23', 0.86); } },
+    GTI: {
+      cargo: true, t: { mot: 'ATLAS AIR', c: '#14275c', gras: 800, pos: 'plein', k: 0.5, dy: 0.12, de: 0.3, a: 0.6 }, imm: W, moteur: '#14275c', ailette: '#14275c',
+      p(d) { d.fond(W); d.ventre('#14275c', -0.4, ['#d9a441', 0.06]); vague(d, '#d9a441', 0.74); vague(d, '#14275c', 0.76); d.derive('#14275c'); d.emb(d.logo(0.62, 1), 0.52, 0.5, 0.62); },
+    },
+    SKY: { t: { l: [0, 0.6], c: '#0b1f6b', pos: 'plein', k: 0.6, dy: 0.15, a: 0.34 }, imm: '#0b1f6b', moteur: W, ailette: W, p(d) { d.fond(W); queue(d, '#0b1f6b', 0.94, 0.88); d.derive('#0b1f6b'); d.emb(mot('★', '#ffc61a', { gras: 400 }), 0.55, 0.5, 0.56); } },
+    IBB: { t: { l: [0, 1], c: '#43a02a', pos: 'plein', k: 0.6, dy: 0.15, a: 0.4 }, imm: '#43a02a', moteur: W, ailette: '#43a02a', p(d) { d.fond(W); d.derive(W); for (const [c, a] of [['#43a02a', 0], ['#9bd04a', 0.22], ['#43a02a', 0.44], ['#9bd04a', 0.66]]) d.haut(c, [[-0.5, a - 0.42], [0.4, a - 0.12], [1.5, a + 0.42], [1.5, a + 0.54], [0.4, a], [-0.5, a - 0.32]], 0.1); } },
+    WIF: { t: { l: [0, 1], c: '#004f3b', pos: 'plein', k: 0.5, dy: 0.2, a: 0.4 }, imm: W, moteur: '#004f3b', ailette: '#004f3b', p(d) { d.fond(W); vague(d, '#a6d5b5', 0.6); vague(d, '#3f9d78', 0.66); vague(d, '#004f3b', 0.74); d.derive('#004f3b'); d.haut('#3f9d78', [[0.5, -0.3], [0.9, 1.3], [1.5, 1.3], [1.5, -0.3]]); } },
+    NKS: { t: { l: [0, 1], c: '#1a1a1a', pos: 'plein', k: 0.7, dy: 0.1, a: 0.42 }, base: '#ffe600', imm: '#1a1a1a', moteur: '#ffe600', ailette: '#ffe600', p(d) { d.fond('#ffe600'); d.derive('#ffe600'); } },
+    SBI: { t: { mot: 'S7 Airlines', c: W, gras: 600, pos: 'plein', k: 0.56, dy: 0.2, a: 0.42 }, base: '#a6ce38', imm: W, moteur: '#a6ce38', ailette: '#a6ce38', p(d) { d.fond('#a6ce38'); d.derive('#a6ce38'); d.disque(W, [0.52, 0.5], 0.2); d.emb(mot('S7', '#a6ce38', { gras: 800 }), 0.52, 0.5, 0.2, 'lu'); } },
+    KNE: simple('#00a99d', [0, 1, W, 0.17], { l: [0, 1], c: '#00a99d', pos: 'plein', k: 0.56, dy: 0.2, a: 0.36 }, { queue: ['#00a99d', 0.9, 0.82], imm: W, ailette: '#00a99d' }),
+    POE: simple('#0c2340', [0, 1, W, 0.16], { l: [0, 1], c: '#0c2340', pos: 'plein', k: 0.56, dy: 0.2, a: 0.36 }, { queue: ['#0c2340', 0.92, 0.85], imm: '#0c2340', ailette: '#0c2340' }),
+    OCN: { logo: '', t: { mot: 'DISCOVER', c: '#0c1f3f', gras: 600, esp: 0.08, pos: 'plein', k: 0.36, dy: 0.4, a: 0.36 }, imm: W, moteur: W, ailette: '#0c1f3f', p(d) { d.fond(W); vague(d, '#e9b44c', 0.76); vague(d, '#0c1f3f', 0.775); d.derive('#0c1f3f'); } },
+    ROU: simple('#c8102e', [0, 1, W, 0.2], { l: [0, 1], c: '#c8102e', pos: 'plein', k: 0.95, a: 0.34 }, { queue: ['#c8102e', 0.92, 0.85], imm: '#c8102e', moteur: '#c8102e', ailette: '#c8102e' }),
+  };
+  // Même livrée pour les filiales
+  const PAREIL = { EJU: 'EZY', EZS: 'EZY', RUK: 'RYR', MAY: 'RYR', LDM: 'RYR', RYS: 'RYR', SHT: 'BAW', CFE: 'BAW', CLH: 'DLH', GWI: 'EWG', WUK: 'WZZ', WMT: 'WZZ', WAZ: 'WZZ', NOZ: 'NAX', NSZ: 'NAX', TVF: 'TRA', TOM: 'TUI', TFL: 'TUI', TUB: 'TUI', KLC: 'KLM', IBS: 'IBE', ANE: 'IBE', XLF: 'FWI', DHK: 'BCS', DHX: 'BCS', SWN: 'WZZ', TAM: 'LAN', LPE: 'LAN', CXI: 'CAI', SMX: 'TVS', TAY: 'ABR', EJA: 'NJE', SZS: 'SAS', SDM: 'AFL', RZO: 'TAP', CRK: 'CPA', JIA: 'AAL', ENY: 'AAL', PDT: 'AAL', EDV: 'DAL', GJS: 'UAL', ASH: 'UAL', QXE: 'ASA', JZA: 'ACA', WEN: 'WJA', EFW: 'BAW', LHX: 'DLH', AIQ: 'AXM', APG: 'AXM', XAX: 'AXM', MAC: 'ABY', TVJ: 'VJC', TLM: 'LNI', GAP: 'PAL', SLI: 'AMX', JJP: 'JST', LCO: 'LAN', LAP: 'LAN', LNE: 'LAN', DSM: 'LAN', ARE: 'LAN', SQC: 'SIA', CAO: 'CCA', CKK: 'CES', AKX: 'ANA', JLJ: 'JAL', QLK: 'QFA', BLX: 'TUI' };
+  // Compagnies régionales américaines qui volent pour plusieurs grandes compagnies : l'immatriculation dit laquelle
+  const REGIONALES = [[/^N1\d\dHQ$|^N4\d\dYX$/, 'AAL'], [/^N2\d\dJQ$/, 'DAL'], [/^N7\d\dYX$|^N1[0-5]\dSY$|^N7\d\dSK$/, 'UAL']];
+
+  // Autres compagnies : avion blanc, logo entier sur le fuselage, dérive de la couleur principale du logo
+  function automatique(img, cargo) {
+    const c = img ? (clarte(img.couleur) > 0.86 ? '#8a9099' : img.couleur) : W;
+    return {
+      t: { l: [0, 1], pos: 'plein', k: img && img.width / img.height < 3 ? 0.72 : 0.5, dy: 0.25, a: 0.42, ...(img?.cadre ? { c } : {}) }, imm: '#2b3442', cargo, seul: true,
+      p(d) { d.fond(W); queue(d, c, 0.95, 0.88); d.derive(c); if (img) d.emb(d.logo(0, 1, clarte(c) > 0.6 ? '#1d2531' : W), 0.5, 0.45, img.width / img.height > 2 ? 0.2 : 0.4); },
+    };
+  }
+  // Avions privés et compagnies inconnues : deux filets de couleur, choisis d'après l'immatriculation
+  function prive(immat) {
+    const T = [['#1b3a6b', '#b48a3c'], ['#7c1230', '#8a9099'], ['#2b2f36', '#c8102e'], ['#0a5f73', '#c9ced4'], ['#234a35', '#b48a3c'], ['#1b3a6b', '#c8102e']];
+    let n = 0;
+    for (const l of String(immat || '')) n = (n * 31 + l.charCodeAt(0)) % 997;
+    const [a, b] = T[n % T.length];
+    return {
+      t: null, imm: a,
+      p(d) {
+        d.fond(W);
+        const h = n % 2 ? -0.3 : -0.12;
+        d.fus(a, [[-0.1, h - 0.1], [0.5, h - 0.08], [0.8, h + 0.12], [LOIN, 1.2], [LOIN, 0.7], [0.8, h - 0.06], [0.5, h - 0.24], [-0.1, h - 0.16]], 0.1);
+        d.fus(b, [[-0.1, h - 0.2], [0.5, h - 0.29], [0.8, h - 0.12], [LOIN, 0.6], [LOIN, 0.5], [0.8, h - 0.2], [0.5, h - 0.34], [-0.1, h - 0.24]], 0.1);
+        d.haut(a, [[-0.5, 0.2], [1.5, 0.62], [1.5, 0.9], [-0.5, 0.48]]); d.haut(b, [[-0.5, 0.12], [1.5, 0.54], [1.5, 0.6], [-0.5, 0.18]]);
+      },
+    };
+  }
+  const MILITAIRE = { t: null, imm: '#3a4148', base: '#929aa2', moteur: '#929aa2', stab: '#929aa2', ailette: '#929aa2', sobre: true, p(d) { d.fond('#929aa2'); } };
+  // Avions présidentiels des États-Unis (VC-25, C-32, C-40)
+  const ETATS_UNIS = {
+    t: { mot: 'UNITED STATES OF AMERICA', c: '#14275c', police: 'Georgia, "Times New Roman", serif', gras: 600, k: 0.6, de: 0.17, a: 0.72, esp: 0.06 }, imm: '#14275c', moteur: '#6fb3d6',
+    p(d) {
+      d.fond(W);
+      d.fus('#b9c0c7', [[-0.1, -2], [-0.1, -0.5], [0.9, -0.5], [LOIN, -0.2], [LOIN, -2]]);
+      d.fus('#6fb3d6', [[-0.1, 2], [0.075, 2], [0.1, 0.55], [0.16, -0.02], [0.3, -0.12], [0.8, -0.1], [LOIN, 0.5], [LOIN, 0], [0.85, -0.5], [0.2, -0.5], [-0.1, -0.62]], 0.06);
+      d.fus('#14275c', [[0.0, 0.0], [0.05, 0.55], [0.078, 2], [0.1, 2], [0.12, 0.6], [0.17, 0.06], [0.3, -0.05], [0.8, -0.04], [LOIN, 0.56], [LOIN, 0.5], [0.8, -0.1], [0.3, -0.12], [0.16, -0.02], [0.1, 0.2], [0.07, 0.1]], 0.05);
+      d.derive(W);
+      const [s, y] = d.G.F([0.5, 0.55]), h = (d.G.yt - d.G.yb) * 0.2, w = h * 1.9;
+      if (d.zone === 'derive') { // drapeau, l'étoile toujours vers l'avant
+        for (let i = 0; i < 13; i++) { d.x.fillStyle = i % 2 ? '#fff' : '#b22234'; d.x.fillRect(s - w / 2, y + h / 2 - ((i + 1) * h) / 13, w, h / 13); }
+        d.x.fillStyle = '#2b3a74'; d.x.fillRect(s - w / 2, y + h / 2 - (7 * h) / 13, w * 0.4, (7 * h) / 13);
+        for (let i = 0; i < 20; i++) d.rond('#fff', [s - w / 2 + w * 0.4 * ((i % 5) + 0.6) / 5.2, y + h / 2 - (7 * h) / 13 * ((i / 5 | 0) + 0.6) / 4.2], h * 0.018);
+      }
+    },
+  };
+
+  // -------------------------------------------------------------------
+  // Détails communs à tous les avions
+  // -------------------------------------------------------------------
+  const arrondi = (x, s0, y0, s1, y1, r) => { x.beginPath(); if (x.roundRect) x.roundRect(s0, y0, s1 - s0, y1 - y0, r); else x.rect(s0, y0, s1 - s0, y1 - y0); };
+  function details(d, o, immat) {
+    const { x, G, cote } = d, { L, H, B, R, hub, por, yh, dh } = G;
+    // Dessous un peu sali, dessus un peu plus clair
+    const om = x.createLinearGradient(0, B, 0, B * 0.35);
+    om.addColorStop(0, 'rgba(70,60,50,.16)'); om.addColorStop(1, 'rgba(70,60,50,0)');
+    x.fillStyle = om; x.fillRect(0, B - 3, L, 3 + B * -0.65);
+    // Joints des tôles et bord du radôme
+    x.strokeStyle = 'rgba(40,50,62,.13)'; x.lineWidth = 0.022; x.beginPath();
+    for (let s = G.cock + R; s < L * 0.95; s += R * 1.9) { x.moveTo(s, B - 2); x.lineTo(s, H + 2); }
+    for (const y of [H * 0.66, B * 0.42]) { x.moveTo(G.cock + R * 0.6, y); x.lineTo(L * 0.83, y); }
+    x.stroke();
+    x.strokeStyle = 'rgba(40,50,62,.3)'; x.beginPath(); x.moveTo(R * 0.52, B - 2); x.quadraticCurveTo(R * 0.6, 0, R * 0.52, H); x.stroke();
+    // Hublots
+    if (!o.cargo && !o.sobre) {
+      const clair = 'rgba(214,219,225,.9)';
+      for (const [de, a, y, l, h, pas, sauf] of hub) {
+        let i = 0;
+        for (let s = de; s <= a; s += pas, i++) {
+          if (sauf.some(([p, q]) => s > p && s < q) || por.some(([p, q, y0, y1, t]) => t !== 1 && s > p - l && s < q + l && y > y0 && y < y1)) continue;
+          x.fillStyle = clair; arrondi(x, s - l / 2 - 0.035, y - h / 2 - 0.035, s + l / 2 + 0.035, y + h / 2 + 0.035, l / 2); x.fill();
+          const store = ((i * 7919 + (cote === 'g' ? 3 : 8)) % 13) < 2; // quelques stores baissés
+          x.fillStyle = store ? '#8b929b' : '#141b26'; arrondi(x, s - l / 2, y - h / 2, s + l / 2, y + h / 2, l * 0.46); x.fill();
+          if (!store) { x.fillStyle = 'rgba(120,150,185,.32)'; arrondi(x, s - l * 0.36, y + h * 0.06, s + l * 0.36, y + h * 0.42, l * 0.3); x.fill(); }
+        }
+      }
+    }
+    // Portes, issues de secours et soutes
+    const bord = 'rgba(38,46,60,.62)';
+    for (const [s0, s1, y0, y1, t] of por) {
+      if (o.cargo && t !== 1 && s0 > L * 0.2) continue;
+      if (o.cargo && t === 1) continue;
+      x.strokeStyle = bord; x.lineWidth = t === 1 ? 0.025 : 0.035; arrondi(x, s0, y0, s1, y1, 0.14); x.stroke();
+      if (t !== 1) {
+        x.fillStyle = '#1a212c'; arrondi(x, (s0 + s1) / 2 - 0.1, y0 + (y1 - y0) * 0.68, (s0 + s1) / 2 + 0.1, y0 + (y1 - y0) * 0.68 + 0.26, 0.09); x.fill();
+        x.fillStyle = 'rgba(38,46,60,.5)'; x.fillRect(s0 + 0.1, y0 + (y1 - y0) * 0.5, 0.2, 0.05);
+      }
+    }
+    x.strokeStyle = 'rgba(38,46,60,.42)'; x.lineWidth = 0.028;
+    if (cote === 'd' && R > 1.5 && hub.length) for (const f of [G.avant + R * 1.5, L * 0.69]) { arrondi(x, f, B * 0.82, f + R * 0.95, B * 0.22, 0.1); x.stroke(); }
+    if (o.cargo && cote === 'g' && R > 1.2) { const s = G.avant + R * 1.1; x.lineWidth = 0.04; arrondi(x, s, yh - dh - R * 0.42, s + R * 1.8, Math.min(H * 0.84, G.y2 || 99), 0.12); x.stroke(); }
+    // Immatriculation, à l'arrière sous les hublots
+    if (immat) {
+      const h = 0.36 * Math.sqrt(Math.max(0.6, R / 2)) * (R < 1.2 ? 0.8 : 1), m = mot(immat, '#000', { gras: 600, esp: 0.02 }), w = (h * m.width) / m.height;
+      const derniere = por.filter((p) => p[4] !== 1 && p[0] > L * 0.6).map((p) => p[0]);
+      const s = Math.min(L * 0.78, ...derniere, G.arr || 99) - 0.5 - w / 2, y = yh - dh - 0.42 - h / 2;
+      const p = x.getTransform().transformPoint(new DOMPoint(s, y)), loupe = toile(1, 1).getContext('2d', { willReadFrequently: true }); // couleur du fuselage à cet endroit
+      loupe.drawImage(x.canvas, p.x, p.y, 1, 1, 0, 0, 1, 1);
+      const q = loupe.getImageData(0, 0, 1, 1).data, f = (0.3 * q[0] + 0.59 * q[1] + 0.11 * q[2]) / 255;
+      const c = o.imm && Math.abs(clarte(o.imm) - f) > 0.3 ? o.imm : f > 0.5 ? '#1d2531' : '#f4f6f8';
+      d.pose(mot(immat, c, { gras: 600, esp: 0.02 }), s, y, w, h, 'lu');
+    }
+  }
+  function detailsDerive(d) { // gouverne : ses bords se voient toujours un peu
+    const { x, G } = d, P = (u, v) => G.F([u, v]);
+    x.strokeStyle = 'rgba(30,38,50,.34)'; x.lineWidth = 0.035; x.beginPath();
+    x.moveTo(...P(0.69, 0.03)); x.lineTo(...P(0.66, 0.95)); x.moveTo(...P(0.69, 0.03)); x.lineTo(...P(1.05, 0.03)); x.moveTo(...P(0.66, 0.95)); x.lineTo(...P(1.05, 0.95)); x.stroke();
+    x.strokeStyle = 'rgba(30,38,50,.14)'; x.lineWidth = 0.025; x.beginPath(); x.moveTo(...P(0.11, -0.02)); x.lineTo(...P(0.13, 1)); x.stroke();
+  }
+
+  // Aile : becs, volets, ailerons et aérofreins
+  function peinsAile(x, plan, dessus, o) {
+    const { ail } = plan, X = ail[ail.length - 1][0], x0 = ail[0][0];
+    const P = (e, c) => { const q = x0 + (X - x0) * e, a = lis(ail, q); return [q, a + (lis(ail, q, 2) - a) * c]; };
+    const zone = (c, e0, e1, c0, c1, n = 6) => {
+      x.beginPath();
+      for (let i = 0; i <= n; i++) { const p = P(e0 + ((e1 - e0) * i) / n, c0); i ? x.lineTo(...p) : x.moveTo(...p); }
+      for (let i = n; i >= 0; i--) x.lineTo(...P(e0 + ((e1 - e0) * i) / n, c1));
+      x.closePath(); if (c) { x.fillStyle = c; x.fill(); }
+    };
+    const base = o.sobre ? '#929aa2' : dessus ? '#a9afb7' : '#b3b9c0';
+    x.fillStyle = base; x.fillRect(-2, -99, X + 60, 300);
+    x.lineWidth = 0.03; x.strokeStyle = 'rgba(38,44,54,.42)';
+    if (!o.sobre) zone(dessus ? '#b9bfc6' : '#bfc5cb', 0.02, 0.97, 0.13, 0.62);
+    zone('#cdd2d7', 0.1, 0.98, -0.05, 0.1); x.stroke(); // becs en métal clair
+    for (const e of [0.26, 0.42, 0.58, 0.74, 0.88]) { x.beginPath(); x.moveTo(...P(e, -0.05)); x.lineTo(...P(e, 0.1)); x.stroke(); }
+    for (const [a, b] of [[0.03, 0.31], [0.315, 0.72]]) { zone(dessus ? '#a1a8b0' : '#abb1b9', a, b, 0.74, 1.05); x.stroke(); } // volets
+    zone(dessus ? '#b4bac1' : '#b9bfc6', 0.76, 0.94, 0.74, 1.05); x.stroke(); // aileron
+    if (dessus) for (const [a, b] of [[0.1, 0.27], [0.33, 0.42], [0.42, 0.51], [0.51, 0.6], [0.6, 0.69]]) { zone('#adb3bb', a, b, 0.6, 0.735); x.stroke(); }
+    else for (let e = 0.08; e < 0.93; e += 0.055) { const [a, b] = P(e, 0.38); x.beginPath(); x.ellipse(a, b, 0.2, 0.34, 0, 0, 7); x.stroke(); } // trappes des réservoirs
+    x.strokeStyle = 'rgba(38,44,54,.2)'; x.lineWidth = 0.022;
+    for (const c of [0.3, 0.46]) { x.beginPath(); x.moveTo(...P(0.02, c)); x.lineTo(...P(0.97, c)); x.stroke(); }
+    for (const e of [0.18, 0.36, 0.54, 0.7, 0.85]) { x.beginPath(); x.moveTo(...P(e, 0.1)); x.lineTo(...P(e, 0.6)); x.stroke(); }
+  }
+  // Réacteur : capots et inverseur de poussée
+  function peinsMoteur(x, [l, dia], o, cote) {
+    const c = o.moteur || W;
+    x.fillStyle = c; x.fillRect(-1, -dia, l + 2, 2 * dia);
+    const g = x.createLinearGradient(0, -dia * 0.5, 0, -dia * 0.1);
+    g.addColorStop(0, 'rgba(60,52,45,.2)'); g.addColorStop(1, 'rgba(60,52,45,0)'); x.fillStyle = g; x.fillRect(-1, -dia, l + 2, dia);
+    x.strokeStyle = clarte(c) > 0.35 ? 'rgba(38,46,60,.45)' : 'rgba(225,230,238,.4)'; x.lineWidth = 0.03;
+    for (const u of [0.3, 0.62]) { x.beginPath(); x.moveTo(u * l, -dia); x.lineTo(u * l, dia); x.stroke(); }
+    x.lineWidth = 0.02; arrondi(x, l * 0.4, -dia * 0.1, l * 0.52, dia * 0.08, 0.05); x.stroke();
+    x.fillStyle = '#c8102e'; x.fillRect(l * 0.305, -dia * 0.28, 0.05, dia * 0.22); // repère rouge « danger »
+    if (o.surMoteur) { const im = mot(o.surMoteur[0], o.surMoteur[1], o.surMoteur[2] || {}), h = Math.min(dia * 0.26, (l * 0.5 * im.height) / im.width), w = (h * im.width) / im.height; x.save(); x.translate(l * 0.46, dia * 0.22); x.scale(cote === 'd' ? -1 : 1, -1); x.drawImage(im, -w / 2, -h / 2, w, h); x.restore(); }
+  }
+
+  // -------------------------------------------------------------------
+  // Choix de la livrée et fabrication des images
+  // -------------------------------------------------------------------
+  // q = { code : trois lettres de la compagnie, immat, militaire, cargo, type }
+  function choix(q) {
+    const immat = String(q.immat || '').toUpperCase();
+    if (/^(82-8000|92-9000|9[89]-000\d|09-001[5-7])$/.test(immat)) return { o: ETATS_UNIS };
+    if (q.militaire) return { o: MILITAIRE };
+    const code = PAREIL[q.code] || (/^(RPA|SKW)$/.test(q.code) && REGIONALES.find(([r]) => r.test(immat))?.[1]) || q.code, l = LIV[code];
+    if (l) return { o: q.cargo && !l.cargo ? { ...l, cargo: true } : l, iata: l.logo ?? window.AIRLINE_IATA?.[code], code };
+    const iata = window.AIRLINE_IATA?.[q.code];
+    if (iata) return { iata, auto: true };
+    const o = prive(immat);
+    return { o: q.nom ? { ...o, cargo: q.cargo, t: { mot: q.nom, c: o.imm, gras: 700, pos: 'plein', k: 0.4, dy: 0.36, a: 0.42 } } : o }; // compagnie connue seulement de nom
+  }
+  // Renvoie tout de suite les images (nom écrit simplement), puis les repeint quand le logo est arrivé
+  function peins(THREE, plan, q, { maxi = 4096, net = 1, change } = {}) {
+    const G = mesures(plan), sel = choix(q), { boites } = plan;
+    const K = Math.min(105 * net, (maxi - 4) / G.L); // points par mètre
+    const C = {};
+    const zone = (nom, w, h) => { C[nom] = toile(Math.min(maxi, w), Math.min(maxi, h)); };
+    if (boites.fuselage) { const [s0, y0, s1, y1] = boites.fuselage; zone('fuselage', (s1 - s0) * K, ((y1 - y0) * K * 2) / (1 - 2 * MARGE)); }
+    if (boites.derive) { const [s0, y0, s1, y1] = boites.derive, k = Math.min(150 * net, 1400 / (s1 - s0)); zone('derive', (s1 - s0) * k, ((y1 - y0) * k * 2) / (1 - 2 * MARGE)); }
+    if (boites.aile && plan.ail) { const [, s0, X, s1] = boites.aile, k = Math.min(75 * net, 1600 / Math.max(X, s1 - s0)); zone('aile', X * k, ((s1 - s0) * k * 2) / (1 - 2 * MARGE)); }
+    if (plan.mot) { const k = Math.min(150 * net, 768 / plan.mot[0]); zone('moteur', plan.mot[0] * k, (plan.mot[1] * 1.06 * k * 2) / (1 - 2 * MARGE)); }
+    // Dessine les deux moitiés d'une image dans un repère en mètres : [gauche, haut, droite, bas]
+    const moities = (c, [g, h, dr, b], f) => {
+      const x = c.getContext('2d');
+      for (const i of [0, 1]) {
+        x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
+        x.beginPath(); x.rect(0, (i * c.height) / 2, c.width, c.height / 2); x.clip();
+        const ky = ((c.height / 2) * (1 - 2 * MARGE)) / (b - h);
+        x.setTransform(c.width / (dr - g), 0, 0, ky, (-g * c.width) / (dr - g), (c.height / 2) * (i + MARGE) - h * ky);
+        f(x, i ? 'd' : 'g');
+        x.restore();
+      }
+    };
+    const dessine = (img) => {
+      const o = sel.auto ? automatique(img, q.cargo) : sel.o;
+      for (const nom of ['fuselage', 'derive']) {
+        if (!C[nom]) continue;
+        const [s0, y0, s1, y1] = boites[nom];
+        moities(C[nom], [s0, y1, s1, y0], (x, cote) => {
+          const d = pinceau(x, G, nom, cote, img);
+          o.p(d);
+          if (nom === 'derive') return detailsDerive(d);
+          if (o.t) {
+            const t = Array.isArray(o.t) ? { l: o.t } : o.t;
+            const nomCie = t.mot || (window.AIRLINES?.[sel.code || q.code] || '').replace(/ \(.*/, '');
+            const im = t.l && img ? d.logo(t.l[0], t.l[1], t.c) : nomCie ? mot(nomCie, t.c || '#1d2531', t) : null;
+            titre(d, im, t);
+          }
+          details(d, o, q.immat);
+        });
+      }
+      if (C.aile) { const [, s0, X, s1] = boites.aile; moities(C.aile, [0, s0, X, s1], (x, cote) => peinsAile(x, plan, cote === 'g', o)); }
+      if (C.moteur) { const [l, dia] = plan.mot; moities(C.moteur, [0, dia * 0.53, l, -dia * 0.53], (x, cote) => peinsMoteur(x, plan.mot, o, cote)); }
+      return { ailette: o.ailette || o.base || W, stab: o.stab || (o.sobre ? '#929aa2' : '#c6cbd1'), carene: o.sobre ? '#929aa2' : '#b3b9c0', blanc: o.base || W };
+    };
+    const couleurs = dessine(null), images = {};
+    for (const nom in C) {
+      const t = new THREE.CanvasTexture(C[nom]);
+      t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      images[nom] = t;
+    }
+    let fini = false;
+    const pret = logo(sel.iata).then((img) => { if (img && !fini) { dessine(img); for (const n in images) images[n].needsUpdate = true; change?.(); } });
+    return { images, couleurs, pret, jette() { fini = true; for (const n in images) images[n].dispose(); } };
+  }
+
+  return { peins, logo, connues: () => Object.keys(LIV) };
+})();
