@@ -805,6 +805,7 @@ async function refresh() {
     try { data = await res.json(); } catch { throw { kind: 'server' }; }
     if (!data.ok) throw { kind: 'sources', data };
     failures = 0;
+    if (errorShown) { errorShown = false; hideToast(); }
     if (zone) applyZoneData(zone, data, b);
     else applyData(data);
   } catch (err) {
@@ -812,7 +813,7 @@ async function refresh() {
     handleError(err);
   } finally {
     inFlight = false;
-    scheduleRefresh(failures ? Math.min(30000, REFRESH_MS * (1 + failures)) : zone ? ZONE_GAP_MS : REFRESH_MS);
+    scheduleRefresh(failures ? retryDelay(failures) : zone ? ZONE_GAP_MS : REFRESH_MS);
   }
 }
 
@@ -940,20 +941,37 @@ function applyZoneData(zone, data, b) {
   if (!els.results.hidden) renderSearchResults();
 }
 
+const retryDelay = (n) => Math.min(30000, 4000 * n); // 4 s, 8 s, 12 s… 30 s au plus
+const IS_LOCAL = /^(localhost|127\.0\.0\.1|.*\.localhost)$/.test(location.hostname);
+let errorShown = false; // un message de panne est affiché : à retirer dès que les données reviennent
+const QUIET_FAIL_MS = 60000; // coupure courte : pas de message d'erreur, les avions restent affichés
+
 function handleError(err) {
+  const retry = Math.round(retryDelay(failures) / 1000);
+  const sources = err && err.kind === 'sources';
+  const detail = sources ? (err.data.attempts || []).map((a) => `${esc(a.source)} : ${esc(a.error || 'ok')}`).join(' · ') : '';
+  // Coupure de quelques secondes : on garde la carte telle quelle et on réessaie sans alarmer
+  if (navigator.onLine && lastData && Date.now() - lastData.fetchedAt < QUIET_FAIL_MS) {
+    setStatus('fallback', 'nouvel essai…', sources ? err.data.attempts : null);
+    return;
+  }
   els.map.classList.add('stale');
-  const retry = Math.round(Math.min(30000, REFRESH_MS * (1 + failures)) / 1000);
+  errorShown = true;
   const old = lastData ? `Positions affichées : ${new Date(lastData.fetchedAt).toLocaleTimeString('fr-FR')}. ` : '';
   if (!navigator.onLine) {
     setStatus('error', 'hors ligne');
     showToast('error', '<b>Pas de connexion Internet.</b>', `${old}Reprise automatique au retour du réseau.`);
-  } else if (err && err.kind === 'sources') {
-    const detail = (err.data.attempts || []).map((a) => `${esc(a.source)} : ${esc(a.error || 'ok')}`).join(' · ');
-    setStatus('error', 'sources en panne');
-    showToast('error', '<b>Aucune source de données ne répond.</b>', `${detail}<br>${old}Nouvel essai dans ${retry} s.`);
-  } else {
+  } else if (sources) {
+    const busy = (err.data.attempts || []).some((a) => /429/.test(a.error || ''));
+    setStatus('error', busy ? 'sources saturées' : 'sources en panne');
+    showToast('error', busy ? '<b>Les sources de données gratuites sont saturées.</b>' : '<b>Aucune source de données ne répond.</b>',
+      `${busy ? 'Elles reçoivent trop de demandes en ce moment.<br>' : ''}${detail}<br>${old}Nouvel essai dans ${retry} s.`);
+  } else if (IS_LOCAL) {
     setStatus('error', 'serveur arrêté');
-    showToast('error', '<b>Le serveur local ne répond pas.</b>', `Vérifie que la fenêtre « node server.js » est ouverte. ${old}Nouvel essai dans ${retry} s.`);
+    showToast('error', '<b>Le serveur du Mac ne répond pas.</b>', `${old}Nouvel essai dans ${retry} s.`);
+  } else {
+    setStatus('error', 'site en réveil');
+    showToast('error', '<b>Le site se réveille ou ne répond pas.</b>', `Après 15 minutes sans visite, il peut mettre environ une minute à repartir. ${old}Nouvel essai dans ${retry} s.`);
   }
 }
 
@@ -1110,7 +1128,7 @@ async function pollAlerts() {
     try {
       const res = await fetch(`${API}/api/alerts`, { cache: 'no-store' });
       const d = await res.json();
-      if (d && Array.isArray(d.aircraft)) handleAlerts(d);
+      if (d && d.ok && Array.isArray(d.aircraft)) handleAlerts(d); // panne : on garde les urgences affichées
     } catch { /* on réessaiera au prochain tour */ }
   }
   setTimeout(pollAlerts, ALERT_POLL_MS);
@@ -1170,10 +1188,50 @@ const NOTABLE_DESC = [
   [/EA-37B/i, 75, 'Avion de guerre électronique EA-37B, très récent'],
   [/ATHENA/i, 70, 'Avion espion ATHENA de l\'armée américaine'],
   [/WC-130J/i, 72, 'Chasseur d\'ouragans de l\'US Air Force (WC-130J)'],
-  [/C-32A/i, 68, 'Boeing C-32A, l\'avion du vice-président et des ministres américains'],
   [/KC-46/i, 55, 'Avion ravitailleur en vol KC-46'],
 ];
 const BIG_SHAPES = new Set(['narrow', 'wide', 'b777', 'a350', 'b747', 'jumbo4', 'quad4', 'tri', 'turboprop4', 'b52', 'b1', 'b2']);
+
+// Avions officiels (chefs d'État, gouvernements) : code hex -> pays. Vérifiés sur adsbdb.com le 13/12/2026.
+const STATE_HEX = {
+  '4bd24b': 'TR', '4b8c2e': 'TR', '4bd2b2': 'TR', '010230': 'EG', '87c002': 'JP', '87c003': 'JP', '800585': 'IN', '800c3d': 'IN', '3ea12c': 'DE',
+  '3e854f': 'DE', '33fff9': 'IT', '33ffc1': 'IT', '33ffaf': 'IT', '43c6f9': 'GB', '407a3f': 'GB', 'e400d9': 'BR', '7cf9c9': 'AU', '7cf85c': 'AU',
+  '7cf85d': 'AU', '00aec9': 'ZA', '485920': 'NL', '710333': 'SA', '89636e': 'AE', '70604b': 'KW', '894082': 'BH', '064051': 'NG', '8a0002': 'ID',
+  '48d980': 'PL', '48d982': 'PL', '601861': 'TM', '600bc4': 'AZ', '600be8': 'AZ', '018047': 'LY', '7386c0': 'IL', '6830a5': 'KZ', '020130': 'MA',
+  '0ac3a8': 'CO', '06a0a2': 'QA', '06a2c3': 'QA', '06a001': 'QA',
+};
+const STATE_REGS = { '10+01': 'DE', '10+02': 'DE', '10+03': 'DE', 330002: 'CA', 22001: 'KR', 'ARG-01': 'AR', 'F-RARF': 'FR', '5N-FGA': 'NG', 'A6-PFA': 'AE' };
+const STATE_SHAPES = new Set(['wide', 'b777', 'a350', 'b747', 'jumbo4', 'quad4', 'tri', 'narrow', 'rearjet', 'bizjet']);
+// Nom de pays anglais (champ « propriétaire ») -> français
+let enCountries = null;
+function countryFromEnglish(name) {
+  if (!enCountries) {
+    enCountries = new Map();
+    try {
+      const en = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+      for (let i = 65; i < 91; i++) for (let j = 65; j < 91; j++) {
+        const code = String.fromCharCode(i, j), n = en.of(code);
+        if (n && !enCountries.has(n.toLowerCase())) enCountries.set(n.toLowerCase(), code);
+      }
+    } catch { /* navigateur ancien : on garde le nom anglais */ }
+  }
+  const code = enCountries.get(name.toLowerCase());
+  return code ? countryName(code) : name;
+}
+// Pays d'un avion officiel (texte français), ou null
+function stateOf(ac) {
+  const cs = callsignOf(ac), reg = String(ac.r || '').toUpperCase(), hex = String(ac.hex || '').toLowerCase();
+  if (cs === 'AF1' || cs === 'AF2' || PRESIDENTIAL[reg]) return countryName('US');
+  const code = STATE_HEX[hex] || (Object.hasOwn(STATE_REGS, reg) && STATE_REGS[reg]);
+  if (code) return countryName(code);
+  if (/^A7-H/.test(reg) || /^QAF/.test(cs)) return countryName('QA');
+  if (/^IRL\d/.test(cs) && STATE_SHAPES.has(SHAPES.shapeOf(ac))) return countryName('IE');
+  if (/^RSD\d/.test(cs)) return countryName('RU');
+  const own = /^(?:Government|Republic|State|Kingdom) of (?:the )?([\w' -]+)/i.exec(ac.ownOp || '');
+  return own && STATE_SHAPES.has(SHAPES.shapeOf(ac)) ? countryFromEnglish(own[1].trim()) : null;
+}
+// Transport de hauts responsables américains (ministres, généraux…)
+const isUsVip = (ac) => (isNum(ac.dbFlags) && ac.dbFlags & 1) && (/^(SAM|SPAR|EXEC)\d/.test(callsignOf(ac)) || /\bC-(32[AB]|37[AB]|40[BC])\b/i.test(ac.desc || ''));
 
 // Vols spéciaux reconnus par leur immatriculation ou leur indicatif : [points, raison]
 const SPECIAL_REGS = {
@@ -1187,7 +1245,6 @@ const SPECIAL_REGS = {
   N43RF: [75, 'Chasseur d\'ouragans de la NOAA (WP-3D Orion)'],
   N49RF: [70, 'Chasseur d\'ouragans de la NOAA (Gulfstream IV)'],
   'F-WNOV': [75, 'Airbus A310 Zéro-G : vol en apesanteur'],
-  'F-RARF': [75, 'Avion du président de la République française'],
   N529B: [85, 'Bombardier historique B-29 « FIFI »'],
   'G-BEDF': [85, 'Bombardier historique B-17 « Sally B »'],
   PA474: [85, 'Bombardier historique Lancaster de la Royal Air Force'],
@@ -1204,16 +1261,15 @@ function specialFlight(ac) {
   if (/^NASA\d/.test(cs)) return [65, 'Vol de la NASA'];
   if (/^REDARR[O0]W/.test(cs)) return [75, 'Red Arrows, la patrouille acrobatique britannique'];
   if (/^JANET\d/.test(cs)) return [65, 'Vol « Janet », la mystérieuse navette des bases secrètes américaines'];
-  if ((isNum(ac.dbFlags) && ac.dbFlags & 1) && /^(SAM|SPAR)\d/.test(cs)) return [58, 'Mission spéciale : transport de hauts responsables américains'];
+  if (isUsVip(ac)) return [58, 'Transport de hauts responsables américains (ministres, généraux…)'];
   return null;
 }
 
 // 747 « ordinaire » (toutes versions, civiles et militaires) : jamais dans « À la une ».
-// Seuls restent les avions présidentiels des États-Unis et du Qatar.
+// Seuls restent les avions officiels des pays (États-Unis, Qatar, Turquie, Égypte…).
 function isPlain747(ac) {
   if (!/^(B74|BLCF|BSCA|E4$)/i.test(String(ac.t || '')) && !/\b747|E-4B/i.test(ac.desc || '')) return false;
-  const cs = callsignOf(ac), reg = String(ac.r || '').toUpperCase();
-  return !(cs === 'AF1' || cs === 'AF2' || PRESIDENTIAL[reg] || /^QAF/.test(cs) || /^A7-H/.test(reg) || /VC-25/i.test(ac.desc || ''));
+  return !(stateOf(ac) || /VC-25/i.test(ac.desc || ''));
 }
 
 function notability(ac) {
@@ -1230,15 +1286,14 @@ function notability(ac) {
   }
   const cs0 = callsignOf(ac);
   const reg = String(ac.r || '').toUpperCase();
-  // 747 de l'émir du Qatar (Qatar Amiri Flight) : les seuls 747 civils gardés dans « À la une »
-  const qatarVip = /^B74/i.test(String(ac.t || '')) && (/^QAF/.test(cs0 || '') || /^A7-H/.test(reg));
+  const state = stateOf(ac);
   const sf = specialFlight(ac);
-  const special = cs0 === 'AF1' || cs0 === 'AF2' || Boolean(PRESIDENTIAL[reg]) || qatarVip || Boolean(sf) || /E-4B/i.test(ac.desc || '');
+  const special = cs0 === 'AF1' || cs0 === 'AF2' || Boolean(state) || Boolean(sf) || /E-4B/i.test(ac.desc || '');
   if (cs0 === 'AF1' || cs0 === 'AF2') {
     score += 98; reasons.push(cs0 === 'AF1' ? 'Air Force One : le président des États-Unis est à bord' : 'Air Force Two : le vice-président des États-Unis est à bord');
   } else if (PRESIDENTIAL[reg]) { score += 70; reasons.push(PRESIDENTIAL[reg]); }
+  else if (state) { score += shape === 'bizjet' || shape === 'rearjet' ? 72 : 82; reasons.push(`Avion officiel : ${state}`); }
   else if (sf) { score += sf[0]; reasons.push(sf[1]); }
-  else if (qatarVip) { score += 65; reasons.push('Boeing 747 présidentiel de l\'émir du Qatar (Qatar Amiri Flight)'); }
   else if (/E-4B/i.test(ac.desc || '')) { score += 80; reasons.push('Boeing E-4B « Nightwatch », poste de commandement volant américain'); }
   const t = SHAPES.typeTrusted(ac) ? String(ac.t || '').toUpperCase() : ''; // type périmé : on l'ignore
   if (special) { /* déjà décrit plus haut */ }
@@ -1292,6 +1347,10 @@ function featuredFlights() {
   // Liste variée : au plus 2 avions du même type (sauf les urgences, toujours gardées)
   // et un mélange : 6 places pour les avions civils, 6 pour les militaires
   // (si un groupe en a moins, l'autre complète). Les urgences passent toujours.
+  const all = [...byHex.values()].sort((a, b) => b.score - a.score);
+  // Avions officiels : leur propre partie, jusqu'à 14 (un sommet peut en réunir beaucoup)
+  const officials = all.filter((f) => !hasAlert(f.ac) && (stateOf(f.ac) || isUsVip(f.ac))).slice(0, 14).map((f) => ({ ...f, official: true }));
+  const taken = new Set(officials.map((f) => f.hex));
   const perType = {};
   const varied = [...byHex.values()].sort((a, b) => b.score - a.score).filter((f) => {
     if (hasAlert(f.ac) || specialFlight(f.ac)) return true;
@@ -1300,13 +1359,13 @@ function featuredFlights() {
     return perType[t] <= 2;
   });
   const alerts = varied.filter((f) => hasAlert(f.ac));
-  const rest = varied.filter((f) => !hasAlert(f.ac));
+  const rest = varied.filter((f) => !hasAlert(f.ac) && !taken.has(f.hex));
   const mil = rest.filter((f) => categoryOf(f.ac) === 'military');
   const civ = rest.filter((f) => categoryOf(f.ac) !== 'military');
   const room = Math.max(0, 12 - alerts.length);
   const nCiv = Math.min(civ.length, Math.max(Math.ceil(room / 2), room - mil.length));
   const picked = civ.slice(0, nCiv).concat(mil.slice(0, room - nCiv));
-  return alerts.concat(picked.sort((a, b) => b.score - a.score)).slice(0, 12);
+  return alerts.concat(officials, picked.sort((a, b) => b.score - a.score));
 }
 
 const featuredBtn = document.getElementById('btn-featured');
@@ -1320,17 +1379,20 @@ function renderFeatured() {
     const ac = f.ac;
     const name = callsignOf(ac) || ac.r || f.hex.toUpperCase();
     const type = !SHAPES.typeTrusted(ac) ? 'type incertain' : ac.desc || (TYPES[ac.t] && TYPES[ac.t].name) || ac.t || 'type inconnu';
-    return `<button type="button" class="feat${hasAlert(ac) ? ' alert' : ''}" data-hex="${esc(f.hex)}">
+    const prev = featuredCache[i - 1];
+    const head = f.official && !(prev && prev.official) ? '<h5 class="feat-h">Avions officiels</h5>'
+      : !f.official && !hasAlert(ac) && prev && prev.official ? '<h5 class="feat-h">Autres vols remarquables</h5>' : '';
+    return `${head}<button type="button" class="feat${hasAlert(ac) ? ' alert' : ''}" data-hex="${esc(f.hex)}">
       <span class="feat-rank">${i + 1}</span>
       <span class="feat-main">
         <span class="feat-top"><b>${esc(name)}</b><small>${esc(type)}</small></span>
         <span class="feat-why">${esc(f.reasons[0])}${f.reasons.length > 1 ? ` · ${esc(f.reasons.slice(1).join(' · '))}` : ''}</span>
-        <span class="feat-where">${esc(whereFrom(ac))} · ${isGround(ac) ? 'au sol' : altShort(altFt(ac), false)}</span>
+        <span class="feat-where">${esc([whereFrom(ac), isGround(ac) ? 'au sol' : altShort(altFt(ac), false)].filter(Boolean).join(' · '))}</span>
       </span>
     </button>`;
   }).join('') : '<div class="feat-empty">Aucun vol remarquable repéré pour le moment.</div>';
   featuredBox.innerHTML = `<h4>À la une</h4>${list}
-    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, vols spéciaux (Noël, NASA, avions historiques…), avions militaires et avions civils rares (An-124, 777X, DC-3…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
+    <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, avions officiels des pays, vols spéciaux (Noël, NASA, avions historiques…), avions militaires et avions civils rares (An-124, 777X, DC-3…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Un avion officiel ne transporte pas forcément un chef d'État. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
 }
 
 function toggleFeatured(open) {
@@ -1681,6 +1743,7 @@ function updateCounter() {
   let n = 0;
   for (const p of planes.values()) if (p.shown && b.contains([p.dispLat, p.dispLon])) n++;
   els.counter.querySelector('b').textContent = nf0.format(n);
+  els.counter.querySelector('span').textContent = n > 1 ? ' avions' : ' avion';
   updateAlerts();
   updateStats(b);
   // Étiquettes (logos) seulement quand la carte n'est pas trop chargée
@@ -3006,7 +3069,7 @@ function airportActivity(a) {
   return out;
 }
 
-// ---------- Actualités des aéroports (cherchées par Claude toutes les 3 heures) ----------
+// ---------- Actualités des aéroports (cherchées par Claude toutes les 5 heures) ----------
 let newsData = null;
 let newsAt = 0;
 async function loadNews() {
@@ -3042,7 +3105,7 @@ function airportNewsHtml(a) {
   return `<h3 class="ap-h">Actualités</h3><div class="ap-box ap-news"><ul>${items.slice(0, 5).map((n) => {
     try { host = new URL(n.url).hostname.replace(/^www\./, ''); } catch { host = ''; }
     return `<li class="sev-${n.severity === 2 ? 2 : 1}">${period(n)}<b>${esc(n.title)}</b>${n.summary ? `<br>${esc(n.summary)}` : ''}<br><small>${when(n.date)} · <a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.source || host)}</a></small></li>`;
-  }).join('')}</ul><div class="ap-src">Actualités trouvées sur le web par une recherche automatique de Claude, toutes les 3 heures environ${newsData.updated ? ` (dernière : ${when(newsData.updated)})` : ''}. Elles peuvent être incomplètes ou déjà dépassées : vérifiez auprès de l'aéroport ou de la compagnie.</div></div>`;
+  }).join('')}</ul><div class="ap-src">Actualités trouvées sur le web par une recherche automatique de Claude, toutes les 5 heures environ${newsData.updated ? ` (dernière : ${when(newsData.updated)})` : ''}. Elles peuvent être incomplètes ou déjà dépassées : vérifiez auprès de l'aéroport ou de la compagnie.</div></div>`;
 }
 
 // ---------- Perturbations ----------

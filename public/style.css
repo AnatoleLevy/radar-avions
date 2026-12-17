@@ -637,6 +637,13 @@ body { -webkit-tap-highlight-color: transparent; }
 #bl-stack { bottom: calc(24px + var(--safe-b)); }
 .replay-bar { bottom: calc(26px + var(--safe-b)); }
 #toast { bottom: calc(28px + var(--safe-b)); }
+@media (min-width: 761px) { /* centré à droite de la fiche, sinon elle le cache */
+  body.panel-open #toast { left: calc(50% + (var(--panel-w) + 10px) / 2); max-width: min(560px, calc(100vw - var(--panel-w) - 42px)); }
+}
+@media (max-width: 760px) {
+  #toast { left: 12px; right: 12px; max-width: none; transform: none; }
+  body.panel-open #toast { top: calc(var(--bar) + 10px); bottom: auto; } /* la fiche couvre le bas de l'écran */
+}
 .leaflet-bottom { margin-bottom: var(--safe-b); }
 #panel { bottom: calc(10px + var(--safe-b)); }
 /* Doigt plutôt que souris : boutons plus grands, faciles à toucher */
@@ -771,3 +778,4 @@ body.atc-on .leaflet-bar .atc-btn { color: var(--accent) !important; }
 .fa-search { display: flex; gap: 8px; margin-top: 10px; }
 .fp-alert .fa-search a { color: var(--on-accent); }
 .fp-alert .fa-search a.plain { width: auto; margin: 0; color: var(--text); }
+.feat-h { margin: 12px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }

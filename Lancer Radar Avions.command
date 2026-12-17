@@ -2,6 +2,9 @@
 # Double-clique sur ce fichier pour lancer Radar Avions (Mac).
 cd "$(dirname "$0")"
 
+# Node.js installé dans le dossier personnel (sans mot de passe administrateur)
+export PATH="$PATH:$HOME/.local/node/bin"
+
 if ! command -v node >/dev/null 2>&1; then
   echo ""
   echo "❌ Node.js n'est pas installé sur cet ordinateur."

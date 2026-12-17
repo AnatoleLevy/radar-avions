@@ -130,7 +130,9 @@ Autres commandes possibles dans le dossier de l'application :
   Elle couvre les urgences et les avions militaires **du monde entier** (une demande par minute),
   les **avions civils rares du monde entier** (An-124, 777X en
   essais, C919 hors de Chine, DC-3). Aucun Boeing 747 de ligne (trop courant) : seuls les 747
-  présidentiels sont gardés (Air Force One des États-Unis, 747-8 de l'émir du Qatar), et les avions rares de la zone affichée.
+  officiels sont gardés (États-Unis, Qatar, Turquie, Égypte…), et les avions rares de la zone affichée.
+  Les **avions officiels** des pays (présidents, gouvernements : 45 avions vérifiés, listes `STATE_HEX` dans
+  `public/app.js` et `server.js`) ont leur propre partie, avec le transport des hauts responsables américains.
   Elle surveille aussi les **vols spéciaux** : vols de Noël SANTA, NASA, chasseurs d'ouragans, avion
   Zéro-G, avions historiques, Red Arrows… (via adsb.fi, toutes les 3 minutes quand elle est ouverte).
   La liste garde **6 places pour les civils et 6 pour les militaires**. Les avions civils rares
@@ -252,7 +254,7 @@ Autres commandes possibles dans le dossier de l'application :
 - Si l'onglet est caché, les mises à jour s'arrêtent pour économiser les requêtes.
 
 - **Actualités des grands aéroports** : une tâche planifiée de l'application Claude cherche
-  sur le web, toutes les 3 heures, les perturbations de 66 grands aéroports (grèves,
+  sur le web, toutes les 5 heures, les perturbations de 66 grands aéroports (grèves,
   fermetures, annulations en masse, tempêtes…). Elle les publie dans la branche
   `infos-aeroports` du dépôt GitHub (fichier `airport-news.json`, dossier local
   « Radar Avions - infos »). La fiche de l'aéroport les affiche dans « Actualités », avec la
@@ -432,6 +434,7 @@ Sur render.com, ouvrez le service **radar-avions**, puis **Environment**, et mod
 | Message / symptôme | Que faire |
 |---|---|
 | 🔌 « Impossible de joindre le serveur local » | La fenêtre du serveur a été fermée : relance-le (étape 2). |
+| ⚠️ « Les sources de données gratuites sont saturées » | Surtout sur la version Render : son adresse Internet est partagée avec d'autres sites, et adsb.fi la refuse par moments. Le site réessaie seul au bout de quelques secondes. Sur le Mac, c'est beaucoup plus rare. |
 | ⚠️ « Aucune source de données ne répond » | adsb.fi et adsb.lol sont en panne ou ta connexion est coupée. La page réessaie seule. |
 | 📡 « Pas de connexion Internet » | Vérifie ton Wi-Fi. La page repart toute seule au retour du réseau. |
 | « Radar Avions tourne déjà » | Le site est déjà lancé : la page s'ouvre simplement sur http://radar-avions.localhost. |

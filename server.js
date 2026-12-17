@@ -222,8 +222,35 @@ setInterval(() => {
 }, 10 * 60 * 1000).unref();
 
 const sourceState = Object.fromEntries(
-  SOURCES.map((s) => [s.id, { downUntil: 0, lastError: null, lastOk: null }])
+  SOURCES.map((s) => [s.id, { downUntil: 0, fails: 0, lastError: null, lastOk: null }])
 );
+
+// Erreur HTTP, avec le délai d'attente demandé par la source (s'il y en a un)
+function httpError(res) {
+  const err = new Error(`HTTP ${res.status}`);
+  err.status = res.status;
+  const after = Number(res.headers.get('retry-after'));
+  const reset = Number(String(res.headers.get('x-ratelimit-remaining') || '').split(',')[0]) === 0 && res.headers.get('x-ratelimit-remaining')
+    ? Number(res.headers.get('x-ratelimit-reset')) : 0;
+  err.waitMs = Math.max(after > 0 ? after : 0, reset > 0 ? reset : 0) * 1000;
+  return err;
+}
+
+// Combien de temps laisser une source tranquille après un échec :
+//  - 429 « trop de demandes » : quelques secondes, puis de plus en plus (30 s au plus).
+//    Chez Render, l'adresse Internet est partagée avec d'autres sites : ce refus
+//    arrive même quand nous respectons la limite, et il ne dure pas ;
+//  - 401 / 403 « accès refusé » : une heure, cela ne changera pas tout seul ;
+//  - panne ou lenteur : 1 minute, puis de plus en plus (10 min au plus).
+function pauseSource(st, err) {
+  st.fails++;
+  const grow = 2 ** Math.min(st.fails - 1, 6);
+  const ms = err.status === 429 ? Math.min(30000, 3000 * grow)
+    : err.status === 401 || err.status === 403 ? 3600000
+    : Math.min(600000, SOURCE_COOLDOWN_MS * grow);
+  st.lastError = err.message;
+  st.downUntil = Date.now() + Math.max(ms, Math.min(err.waitMs || 0, 3600000));
+}
 
 // ---------------------------------------------------------------------
 // File d'attente : garantit au plus 1 requête par seconde vers l'extérieur
@@ -251,7 +278,7 @@ async function fetchSource(source, lat, lon, dist, hex, sqk, mil) {
       signal: ctrl.signal,
       headers: { 'User-Agent': 'radar-avions-perso/1.0', Accept: 'application/json' },
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw httpError(res);
     const data = await res.json();
     const list = Array.isArray(data.ac) ? data.ac : Array.isArray(data.aircraft) ? data.aircraft : null;
     if (!list) throw new Error('réponse inattendue (pas de liste "ac")');
@@ -260,7 +287,8 @@ async function fetchSource(source, lat, lon, dist, hex, sqk, mil) {
     if (now < 1e12) now *= 1000;
     return { aircraft: list, now };
   } catch (err) {
-    throw new Error(err.name === 'AbortError' ? 'délai dépassé' : err.message);
+    if (err.name === 'AbortError') throw new Error('délai dépassé');
+    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -287,9 +315,10 @@ function getAircraft(lat, lon, dist) {
 // (3 demandes toutes les 30 s au plus, réponse partagée entre tous les onglets)
 // ---------------------------------------------------------------------
 const ALERT_CODES = ['7700', '7600', '7500'];
-const ALERTS_TTL_MS = 30000;
+const ALERTS_TTL_MS = ONLINE ? 60000 : 30000; // en ligne : moitié moins de demandes
 let alertsCache = null;
 let alertsPending = null;
+const alertParts = new Map(); // dernière bonne réponse pour chaque code
 
 async function getAlerts() {
   if (alertsCache && Date.now() - alertsCache.at < ALERTS_TTL_MS) return alertsCache.value;
@@ -300,8 +329,15 @@ async function getAlerts() {
     let source = null;
     for (const code of ALERT_CODES) {
       const r = await fetchWithFallback(`sqk:${code}`, null, null, null, null, code);
-      if (r.ok) { aircraft.push(...r.aircraft); source = source || r.source; }
+      if (r.ok) { alertParts.set(code, { at: Date.now(), list: r.aircraft }); source = source || r.source; }
       else errors.push(`${code} : ${r.error}`);
+      // Source saturée : on garde la dernière liste connue (3 min au plus), pour
+      // qu'une urgence en cours ne disparaisse pas de la carte
+      const part = alertParts.get(code);
+      if (part && Date.now() - part.at < 3 * 60000) {
+        const age = (Date.now() - part.at) / 1000;
+        aircraft.push(...(r.ok ? part.list : part.list.map((ac) => ({ ...ac, seen_pos: (Number(ac.seen_pos) || 0) + age }))));
+      }
     }
     const value = { ok: errors.length < ALERT_CODES.length, source, fetchedAt: Date.now(), aircraft, errors };
     alertsCache = { at: Date.now(), value };
@@ -321,7 +357,11 @@ async function getMilitary() {
   if (milCache && Date.now() - milCache.at < MIL_TTL_MS) return milCache.value;
   if (milPending) return milPending;
   milPending = fetchWithFallback('mil', null, null, null, null, null, true)
-    .then((value) => { if (value.ok) milCache = { at: Date.now(), value }; return value; })
+    .then((value) => {
+      if (value.ok) { milCache = { at: Date.now(), value }; return value; }
+      // Source saturée : on garde la dernière liste connue (5 min au plus)
+      return milCache && Date.now() - milCache.at < 5 * 60000 ? milCache.value : value;
+    })
     .finally(() => { milPending = null; });
   return milPending;
 }
@@ -329,29 +369,40 @@ async function getMilitary() {
 // ---------------------------------------------------------------------
 // Vols spéciaux (pour « À la une ») : vols de Noël SANTA, NASA, chasseurs d'ouragans,
 // avion Zéro-G, avions historiques… adsb.fi permet de chercher plusieurs indicatifs ou
-// immatriculations d'un coup : 2 demandes toutes les 3 minutes au plus.
+// immatriculations d'un coup : 3 demandes toutes les 3 minutes au plus.
 // ---------------------------------------------------------------------
 const SPECIAL_CALLSIGNS = ['SANTA', 'SANTA1', 'SANTA01', ...[1, 2, 3, 4, 5].flatMap((d) => [1, 2, 3, 4].map((u) => `SANTA${d}${u}`))];
 const SPECIAL_REGS = ['N941NA', 'N806NA', 'N809NA', 'N926NA', 'N927NA', 'N928NA', 'N42RF', 'N43RF', 'N49RF',
   'F-WNOV', 'F-RARF', 'N529B', 'G-BEDF', 'PA474', 'N1A', 'N2A', 'N3A'];
+// Avions officiels des pays (codes hex, vérifiés sur adsbdb.com) : même liste que STATE_HEX dans app.js
+const STATE_HEX = '4bd24b,4b8c2e,4bd2b2,010230,87c002,87c003,800585,800c3d,3ea12c,3e854f,33fff9,33ffc1,33ffaf,43c6f9,407a3f,e400d9,7cf9c9,7cf85c,7cf85d,00aec9,485920,710333,89636e,70604b,894082,064051,8a0002,48d980,48d982,601861,600bc4,600be8,018047,7386c0,6830a5,020130,0ac3a8,06a0a2,06a2c3,06a001';
 const SPECIAL_TTL_MS = 3 * 60000;
 let specialCache = null;
 let specialPending = null;
+const specialParts = new Map(); // dernière bonne réponse de chaque recherche
 function getSpecial() {
   if (specialCache && Date.now() - specialCache.at < SPECIAL_TTL_MS) return specialCache.value;
   if (specialPending) return specialPending;
   specialPending = (async () => {
     const aircraft = [], errors = [];
-    for (const q of [`callsign/${SPECIAL_CALLSIGNS.join(',')}`, `registration/${SPECIAL_REGS.join(',')}`]) {
+    for (const q of [`callsign/${SPECIAL_CALLSIGNS.join(',')}`, `registration/${SPECIAL_REGS.join(',')}`, `hex/${STATE_HEX}`]) {
       try {
-        const res = await throttled(() => politeFetch(`https://opendata.adsb.fi/api/v2/${q}`));
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const st = sourceState.adsbfi;
+        const res = await throttled(() => {
+          if (st.downUntil > Date.now()) throw new Error(`${st.lastError} (en pause)`);
+          return politeFetch(`https://opendata.adsb.fi/api/v2/${q}`);
+        });
+        if (!res.ok) { const err = httpError(res); if (res.status === 429) pauseSource(st, err); throw err; }
         const d = await res.json();
-        aircraft.push(...(d.ac || d.aircraft || []));
+        specialParts.set(q, { at: Date.now(), list: d.ac || d.aircraft || [] });
       } catch (e) { errors.push(e.name === 'AbortError' ? 'délai dépassé' : e.message); }
+      // En cas d'échec, on garde la dernière réponse connue (10 min au plus)
+      const part = specialParts.get(q);
+      if (part && Date.now() - part.at < 10 * 60000) aircraft.push(...part.list);
     }
-    const value = { ok: errors.length < 2, source: 'adsb.fi', fetchedAt: Date.now(), aircraft, errors };
-    specialCache = { at: Date.now(), value };
+    const value = { ok: errors.length < 3, source: 'adsb.fi', fetchedAt: Date.now(), aircraft, errors };
+    // Un échec : on réessaie au bout de 30 s au lieu de 3 minutes
+    specialCache = { at: Date.now() - (errors.length ? SPECIAL_TTL_MS - 30000 : 0), value };
     return value;
   })().finally(() => { specialPending = null; });
   return specialPending;
@@ -455,7 +506,7 @@ async function getFaa() {
 
 // ---------------------------------------------------------------------
 // Actualités des grands aéroports (grèves, fermetures, annulations en masse…)
-// Une tâche planifiée de Claude cherche ces actualités sur le web toutes les 3 heures
+// Une tâche planifiée de Claude cherche ces actualités sur le web toutes les 5 heures
 // et les publie dans le fichier airport-news.json de la branche « infos-aeroports »
 // du dépôt GitHub. Le serveur relit ce fichier au plus toutes les 10 minutes.
 // ---------------------------------------------------------------------
@@ -494,48 +545,63 @@ function getOneAircraft(hex) {
   return p;
 }
 
-async function fetchWithFallback(key, lat, lon, dist, hex, sqk, mil) {
-  // On n'essaie que les sources qui ne sont pas "en pause" après une panne.
-  // Si toutes sont en pause, on les réessaie toutes (dans l'ordre).
-  const now = Date.now();
-  const healthy = SOURCES.filter((s) => sourceState[s.id].downUntil <= now);
-  const ordered = healthy.length ? healthy : SOURCES;
+const RETRY_WAIT_MAX_MS = 7000; // on attend au plus 7 s qu'une source en pause revienne
 
-  const attempts = SOURCES.filter((s) => !ordered.includes(s)).map((s) => ({
-    source: s.name,
-    ok: false,
-    error: `${sourceState[s.id].lastError} (en pause)`,
-  }));
-  for (const source of ordered) {
-    const st = sourceState[source.id];
-    try {
-      const r = await throttled(() => fetchSource(source, lat, lon, dist, hex, sqk, mil));
-      recordPositions(r.aircraft, Date.now());
-      st.downUntil = 0;
-      st.lastError = null;
-      st.lastOk = Date.now();
-      attempts.push({ source: source.name, ok: true });
-      const value = {
-        ok: true,
-        source: source.name,
-        sourceId: source.id,
-        fallback: source.id !== SOURCES[0].id,
-        now: r.now,
-        fetchedAt: Date.now(),
-        aircraft: r.aircraft,
-        attempts,
-      };
-      cache.set(key, { at: Date.now(), value });
-      if (cache.size > 50) cache.delete(cache.keys().next().value);
-      return value;
-    } catch (err) {
-      st.lastError = err.message;
-      st.downUntil = Date.now() + SOURCE_COOLDOWN_MS;
-      attempts.push({ source: source.name, ok: false, error: err.message });
-      console.warn(`[${new Date().toLocaleTimeString('fr-FR')}] ${source.name} en échec : ${err.message}`);
+async function fetchWithFallback(key, lat, lon, dist, hex, sqk, mil) {
+  const attempts = [];
+  const tryHealthy = async () => {
+    for (const source of SOURCES) {
+      const st = sourceState[source.id];
+      if (st.downUntil > Date.now()) continue;
+      try {
+        const r = await throttled(() => {
+          // La source a pu être mise en pause pendant l'attente dans la file
+          if (st.downUntil > Date.now()) throw Object.assign(new Error(st.lastError), { paused: true });
+          return fetchSource(source, lat, lon, dist, hex, sqk, mil);
+        });
+        recordPositions(r.aircraft, Date.now());
+        Object.assign(st, { downUntil: 0, fails: 0, lastError: null, lastOk: Date.now() });
+        attempts.push({ source: source.name, ok: true });
+        const value = {
+          ok: true,
+          source: source.name,
+          sourceId: source.id,
+          fallback: source.id !== SOURCES[0].id,
+          now: r.now,
+          fetchedAt: Date.now(),
+          aircraft: r.aircraft,
+          attempts,
+        };
+        cache.set(key, { at: Date.now(), value });
+        if (cache.size > 50) cache.delete(cache.keys().next().value);
+        return value;
+      } catch (err) {
+        if (err.paused) continue;
+        pauseSource(st, err);
+        attempts.push({ source: source.name, ok: false, error: err.message });
+        console.warn(`[${new Date().toLocaleTimeString('fr-FR')}] ${source.name} en échec : ${err.message}`);
+      }
     }
+    return null;
+  };
+
+  let value = await tryHealthy();
+  if (value) return value;
+  // Tout est en pause. Si une source revient dans quelques secondes, on l'attend
+  // et on réessaie une seule fois, au lieu d'annoncer une panne.
+  const soonest = () => Math.min(...SOURCES.map((s) => sourceState[s.id].downUntil)) - Date.now();
+  const wait = soonest();
+  if (wait <= RETRY_WAIT_MAX_MS) {
+    await new Promise((r) => setTimeout(r, Math.max(0, wait) + 50));
+    value = await tryHealthy();
+    if (value) return value;
   }
-  return { ok: false, error: 'Aucune source de données ne répond.', attempts };
+  return {
+    ok: false,
+    error: 'Aucune source de données ne répond.',
+    retryInMs: Math.max(1000, soonest()),
+    attempts: SOURCES.map((s) => ({ source: s.name, ok: false, error: sourceState[s.id].lastError || 'en attente' })),
+  };
 }
 
 // ---------------------------------------------------------------------
