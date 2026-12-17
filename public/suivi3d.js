@@ -13,7 +13,8 @@
 //      ainsi toujours un point d'arrivée connu : l'avion glisse de l'un à l'autre
 //      au lieu de sauter.
 //   3. Caméra : elle est placée par rapport à l'avion, puis la carte est réglée pour
-//      être vue exactement du même endroit.
+//      être vue exactement du même endroit. Elle peut aussi être placée dans l'avion : au poste
+//      de pilotage ou à un hublot (intérieurs dessinés par cabine.js).
 //  Si la 3D est impossible (vieux navigateur, bibliothèques injoignables), le suivi
 //  continue sur la carte normale.
 // =====================================================================
@@ -70,10 +71,9 @@ window.Suivi3D = (function () {
   // =====================================================================
   let libs = null;
   // Peinture des avions (livrees.js), chargée seulement pour la 3D ; sans elle, l'avion reste blanc
-  const loadPaint = () => window.LIVREES || new Promise((ok) => {
-    const script = Object.assign(document.createElement('script'), { src: 'livrees.js', onload: ok, onerror: ok });
-    document.head.append(script);
-  });
+  const loadScript = (src) => new Promise((ok) => { document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: ok })); });
+  const loadPaint = () => window.LIVREES || loadScript('livrees.js');
+  const loadCabin = () => window.CABINE || loadScript('cabine.js'); // intérieur des avions ; sans lui, seules les vues extérieures sont proposées
   function loadLibs() {
     if (!libs) {
       libs = (async () => {
@@ -83,7 +83,7 @@ window.Suivi3D = (function () {
           document.head.append(link);
         }
         const [maplibre, THREE, gltf] = await Promise.all([
-          import(`${MAPLIBRE}maplibre-gl.mjs`), import('three'), import('three/addons/loaders/GLTFLoader.js'), loadPaint(),
+          import(`${MAPLIBRE}maplibre-gl.mjs`), import('three'), import('three/addons/loaders/GLTFLoader.js'), loadPaint(), loadCabin(),
         ]);
         return { maplibre, THREE, GLTFLoader: gltf.GLTFLoader };
       })();
@@ -460,15 +460,9 @@ window.Suivi3D = (function () {
     syncControls();
   }
 
-  function moveCamera(dt) {
-    cam.az += turn(cam.az, cam.azTo) * part(dt, 0.35);
-    cam.angle += (cam.angleTo - cam.angle) * part(dt, 0.25);
-    cam.dist *= Math.pow(cam.distTo / cam.dist, part(dt, 0.25));
-    cam.hdg += turn(cam.hdg, pose.hdg) * part(dt, 1.1); // la caméra suit les virages avec un peu de souplesse
-    const { m } = view;
-
-    // Hauteur de l'avion à l'écran (mètres au-dessus du niveau de la mer, exagération comprise)
-    const k = opts.k;
+  // Hauteur de l'avion à l'écran (mètres au-dessus du niveau de la mer, exagération comprise)
+  function placeHeight(dt) {
+    const { m } = view, k = opts.k;
     const dem = groundAt(pose.x, pose.y);
     const real = (pose.alt + pose.off) * FT_TO_M;
     pose.height = dem == null ? null : Math.max(0, real - dem) * pose.air; // hauteur au-dessus du sol (m)
@@ -479,6 +473,15 @@ window.Suivi3D = (function () {
     }
     pose.floor = pose.floor == null ? here : pose.floor + (here - pose.floor) * part(dt, 0.4);
     pose.z = Math.max(lerp(pose.floor + view.legs, drawnHeight(real, dem) * k, pose.air), pose.floor + view.legs);
+  }
+
+  function moveCamera(dt) {
+    cam.az += turn(cam.az, cam.azTo) * part(dt, 0.35);
+    cam.angle += (cam.angleTo - cam.angle) * part(dt, 0.25);
+    cam.dist *= Math.pow(cam.distTo / cam.dist, part(dt, 0.25));
+    cam.hdg += turn(cam.hdg, pose.hdg) * part(dt, 1.1); // la caméra suit les virages avec un peu de souplesse
+    const { m } = view;
+    placeHeight(dt);
 
     // Point regardé : le centre de l'avion, ou un moteur
     focus.k += ((focus.on ? 1 : 0) - focus.k) * part(dt, 0.3);
@@ -516,7 +519,180 @@ window.Suivi3D = (function () {
     const zoom = Math.log2(eye / ((h / Math.cos(tilt)) * s * 512));
     Object.assign(view, { tilt, bearing: b, s, eye });
     for (const k of ['left', 'top', 'bottom']) pad[k] += (box[k] - pad[k]) * part(dt, 0.2);
-    m.jumpTo({ center: [lonOf(x), lat], zoom, bearing, pitch: tilt / RAD, elevation: 0, padding: { ...pad, right: 0 } });
+    m.jumpTo({ center: [lonOf(x), lat], zoom, bearing, pitch: tilt / RAD, roll: 0, elevation: 0, padding: { ...pad, right: 0 } });
+  }
+
+  // =====================================================================
+  // Vues depuis l'avion : poste de pilotage et siège près d'un hublot (intérieurs dans cabine.js)
+  // =====================================================================
+  const FOV_OUT = 36.87; // champ de vision de la vue extérieure, en degrés
+  // yaw : regard vers la gauche (+) ou la droite (−) par rapport au nez ; pitch : vers le haut ; fov : champ de vision
+  const look = { mode: 'dehors', side: 1, yaw: 0, yawTo: 0, pitch: 0, pitchTo: 0, fov: 60, fovTo: 60, base: 60 };
+  const inside = () => look.mode !== 'dehors';
+
+  // Quel intérieur pour quel modèle ? Tous les autres ont un poste d'avion de ligne
+  const GENRES = new Map(Object.entries({
+    chasse: 'fighter fighter2 delta f15 f35 typhoon a10 t38 jetecole trainer glider u2 h64',
+    leger: 'light pa28 legerbas be36 da40 da42 bipiston pa44 tbm pc12 c208', helico: 'heli ecureuil r44 a139 h60 h47', aucun: 'drone vehicle',
+  }).flatMap(([g, noms]) => noms.split(' ').map((n) => [n, g])));
+
+  // Place de l'œil : mesurée sur le modèle 3D (vitres du cockpit, largeur du fuselage, rangée de hublots)
+  function seatsOf(THREE, root, base, name, cat, kl, kh) {
+    const genre = GENRES.get(name) || 'ligne';
+    if (!window.CABINE || genre === 'aucun' || !base.centre) return null;
+    root.updateMatrixWorld(true);
+    const glass = [], hull = [], v = new THREE.Vector3();
+    root.traverse((o) => {
+      if (!o.isMesh || !/^(verre|fuselage)$/.test(o.material.name)) return;
+      const A = o.geometry.attributes.position, to = o.material.name === 'verre' ? glass : hull;
+      for (let i = 0; i < A.count; i++) { v.fromBufferAttribute(A, i).applyMatrix4(o.matrixWorld); to.push([v.x, v.y, v.z]); }
+    });
+    if (!glass.length) return null;
+    const [cy, cs] = base.centre, { plan } = base, zOf = (s) => (cs - s) * kl, yOf = (y) => (y - cy) * kh;
+    const ys = glass.map((q) => q[1]), zs = glass.map((q) => q[2]);
+    const y0 = ys.reduce((a, b) => Math.min(a, b)), y1 = ys.reduce((a, b) => Math.max(a, b)), z0 = zs.reduce((a, b) => Math.min(a, b)), z1 = zs.reduce((a, b) => Math.max(a, b));
+    const top = glass.find((q) => q[1] === y1)[2], cock = plan?.cock ? zOf(plan.cock) : z0;
+    const eye = { ligne: [lerp(y0, y1, 0.62), lerp(z1, z0, 0.8)], leger: [y1 - 0.24, cock - 0.3], helico: [y1 - 0.3, cock + 0.05], chasse: [y1 - 0.2, top - 0.2] }[genre];
+    const seats = { genre, name, cockpit: [0, ...eye], hublot: null, why: '' };
+    // Demi-largeur de la cabine à une hauteur et une distance données
+    const halfAt = (y, z) => { const w = hull.filter((q) => q[0] > 0.2 && Math.abs(q[1] - y) < 0.3 && Math.abs(q[2] - z) < 3).map((q) => q[0]).sort((a, b) => a - b); return w.length ? w[w.length >> 1] : null; };
+    const hub = plan?.hub?.[0];
+    if (cat === 'cargo') seats.why = 'Cet avion transporte des marchandises : il n\'a pas de hublots';
+    else if (hub) {
+      // Siège choisi un peu derrière le bout de l'aile, pour la voir en entier par le hublot
+      const [de, a, y, l, h, pas, sauf = []] = hub, tip = plan.ail[plan.ail.length - 1], tipS = (tip[1] + tip[2]) / 2;
+      const good = [];
+      for (let s = de, i = 0; s <= a; s = de + ++i * pas) if (s > de + pas && s < a - pas && !sauf.some(([p, q]) => s > p && s < q)) good.push(s);
+      const want = tipS + tip[0] * 0.24, s = good.reduce((b, c) => (Math.abs(c - want) < Math.abs(b - want) ? c : b), good[0] ?? (de + a) / 2);
+      const at = (x) => { const i = Math.max(1, plan.ail.findIndex((q) => q[0] >= x)), [p, q] = [plan.ail[i - 1], plan.ail[i]], u = (x - p[0]) / (q[0] - p[0] || 1); return lerp(p[1] + p[2], q[1] + q[2], u) / 2; };
+      const half = halfAt(yOf(y), zOf(s)) || 0;
+      const aim = clamp(Math.atan2((s - at(tip[0] * 0.78)) * kl, tip[0] * 0.78 - half), -10 * RAD, 24 * RAD); // vers la moitié extérieure de l'aile
+      if (half) seats.hublot = { pos: [half - 0.1, yOf(y), zOf(s)], opts: { a: l / 2, b: h / 2, pas: Math.min(pas, 1.7), avance: 0.42 * Math.tan(aim) } };
+    } else if (genre === 'leger' || genre === 'helico') {
+      const y = y1 - 0.36, z = Math.max(cock - 1.0, z0 + 0.35), half = halfAt(y, z) || 0.6;
+      seats.hublot = { pos: [half - 0.06, y, z], opts: { a: 0.29, b: 0.19, pas: 0.72, petit: true, avance: 0.06 } };
+    }
+    if (!seats.hublot && !seats.why) seats.why = 'Cet avion n\'a pas de hublots pour des passagers';
+    return seats;
+  }
+  function roomFor(mode) {
+    const { seats } = view;
+    view.rooms ||= {};
+    if (!view.rooms[mode]) {
+      const boeing = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|phenom|learjet|gulf|glob|crj|rearjet)/.test(seats.name); // manche en forme de volant ; minimanche sur le côté pour les Airbus
+      const room = mode === 'hublot' ? CABINE.construit(view.THREE, 'hublot', seats.hublot.opts)
+        : CABINE.construit(view.THREE, seats.genre, { manche: boeing, viseur: /^(fighter2?|delta|f15|f35|typhoon|a10)$/.test(seats.name), cadransRonds: /^(glider|trainer|u2)$/.test(seats.name) });
+      room.pos = mode === 'hublot' ? seats.hublot.pos : seats.cockpit;
+      view.plane.add(room.groupe);
+      view.rooms[mode] = room;
+    }
+    return view.rooms[mode];
+  }
+  // Écran étroit : champ plus large en hauteur, pour garder assez de vue sur les côtés
+  const baseFov = (room) => { const r = (box.total - box.left) / box.full; return r >= 1.1 ? room.champ : Math.min(84, room.champ * lerp(1.32, 1, clamp((r - 0.45) / 0.65, 0, 1))); };
+  function lookHome() {
+    const { regard } = roomFor(look.mode);
+    look.yawTo = regard[0] * (look.mode === 'hublot' ? look.side : 1); look.pitchTo = regard[1]; look.fovTo = look.base;
+  }
+  function lookBy(dyaw, dpitch) {
+    const { bornes } = roomFor(look.mode), mid = look.mode === 'hublot' ? 90 * look.side : 0;
+    look.yawTo = clamp(look.yawTo + dyaw, mid - bornes[0], mid + bornes[0]);
+    look.pitchTo = clamp(look.pitchTo + dpitch, bornes[1], bornes[2]);
+  }
+  const fovRange = () => [look.base * 1.25, look.base * 0.3]; // du plus large au plus serré
+  const fovBy = (f) => { const [a, b] = fovRange(); look.fovTo = clamp(look.fovTo * f, b, a); };
+
+  // Changement de vue, caché par un bref fondu : la caméra ne traverse pas l'avion
+  let cutTimer = null;
+  function setMode(mode, side = 1) {
+    if (mode === look.mode && side === look.side) return;
+    if (mode !== 'dehors' && (!view.seats || (mode === 'hublot' && !view.seats.hublot))) return;
+    const my = session;
+    clearTimeout(cutTimer);
+    ui.cut.classList.add('on');
+    cutTimer = setTimeout(() => {
+      if (my !== session || phase !== 'on') return;
+      enterMode(mode, side);
+      cutTimer = setTimeout(() => ui.cut.classList.remove('on'), 140);
+    }, 190);
+  }
+  function enterMode(mode, side) {
+    if (mode !== 'dehors') {
+      try { roomFor(mode); } catch (e) { console.warn('Intérieur impossible :', e); view.seats = null; syncControls(); return; }
+    }
+    Object.assign(look, { mode, side });
+    if (focus.on) { lookAtEngine(false); Object.assign(cam, { az: cam.azTo, angle: cam.angleTo, dist: cam.distTo }); } // on quitte le gros plan du moteur
+    focus.k = 0;
+    for (const [k, r] of Object.entries(view.rooms || {})) { r.groupe.visible = k === mode; r.groupe.scale.x = k === 'hublot' ? side : 1; r.groupe.position.set(r.pos[0] * r.groupe.scale.x, r.pos[1], r.pos[2]); }
+    view.trail.visible = view.marks.visible = !inside();
+    ui.root.classList.toggle('v3d-in', inside());
+    if (inside()) {
+      look.base = baseFov(roomFor(mode));
+      lookHome();
+      Object.assign(look, { yaw: look.yawTo, pitch: look.pitchTo, fov: look.fovTo });
+    } else {
+      view.m.setVerticalFieldOfView(FOV_OUT);
+      cam.hdg = pose.hdg; cam.lift = 0;
+    }
+    syncControls();
+    measure();
+  }
+
+  // Ce que les écrans du cockpit affichent : seulement des valeurs transmises ou calculées à partir d'elles
+  let dataAt = 0, dataSlow = {};
+  function cockpitData(ts) {
+    if (ts - dataAt > 900) {
+      dataAt = ts;
+      const M = perMetre(pose.lat), rel = (x, y) => [(x - pose.x) / M, (pose.y - y) / M], far = 42 * 1852;
+      const path = [...view.past, ...view.live].map((q) => rel(q.mx, q.my)).filter(([e, n]) => Math.hypot(e, n) < far * 1.3);
+      const step = Math.ceil(path.length / 160) || 1, dLat = far / 111000, dLon = dLat / Math.max(0.1, Math.cos(pose.lat * RAD)), ports = [];
+      for (const a of airportList) {
+        if (Math.abs(a[5] - pose.lat) > dLat || Math.abs(a[6] - pose.lon) > dLon) continue;
+        const [e, n] = rel(mercX(a[6]), mercY(a[5]));
+        if (Math.hypot(e, n) < far) ports.push([a[0], e, n]);
+      }
+      const p = planes.get(hex);
+      dataSlow = { trace: path.filter((_, i) => i % step === 0), aeroports: ports.sort((a, b) => Math.hypot(a[1], a[2]) - Math.hypot(b[1], b[2])).slice(0, 14),
+        nom: ui.name.textContent, type: p && SHAPES.typeTrusted(p.ac) ? p.ac.t : '', immat: p && callsignOf(p.ac) ? p.ac.r : '' };
+    }
+    const level = pose.ground || Math.abs(pose.vs) < 100;
+    const slope = Math.atan2(pose.vs * FT_TO_M / 60, Math.max(25, (pose.gs || 0) * KT_MS)) / RAD * pose.air;
+    return { ...dataSlow, roulis: pose.roll, assiette: clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: pose.gs || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0,
+      altTxt: pose.ground ? 'Au sol' : vAlt(Math.round(pose.alt))[0], vitTxt: vSpeed(pose.gs)[0], vsTxt: pose.ground ? '—' : vVRate(level ? 0 : Math.round(pose.vs / 10) * 10)[0] };
+  }
+
+  function moveInside(dt) {
+    look.yaw += (look.yawTo - look.yaw) * part(dt, 0.12);
+    look.pitch += (look.pitchTo - look.pitch) * part(dt, 0.12);
+    look.fov += (look.fovTo - look.fov) * part(dt, 0.14);
+    const { m, THREE } = view, room = roomFor(look.mode);
+    placeHeight(dt);
+    for (const k of ['left', 'top', 'bottom']) pad[k] += (box[k] - pad[k]) * part(dt, 0.2);
+    m.setVerticalFieldOfView(look.fov);
+
+    // Œil et direction du regard : fixés à l'avion, ils s'inclinent avec lui
+    const [l, u, f] = planeAxes(THREE), side = look.mode === 'hublot' ? look.side : 1;
+    const at = (x, y, z) => new THREE.Vector3().addScaledVector(l, x).addScaledVector(u, y).addScaledVector(f, z);
+    const eyeAt = at((room.pos[0] + room.oeil[0]) * side, room.pos[1] + room.oeil[1], room.pos[2] + room.oeil[2]);
+    // Barre du haut ou réglages ouverts en bas : on vise plus haut ou plus bas pour rester au milieu de la place libre
+    // (décaler l'image de la carte ferait disparaître le sol au loin)
+    const eye = (0.5 * ui.map.clientHeight) / Math.tan((look.fov * RAD) / 2);
+    const ya = look.yaw * RAD, pi = look.pitch * RAD + Math.atan((pad.top - pad.bottom) / 2 / eye);
+    const fwd = at(Math.sin(ya) * Math.cos(pi), Math.sin(pi), Math.cos(ya) * Math.cos(pi)).normalize();
+    const up = at(-Math.sin(ya) * Math.sin(pi), Math.cos(pi), -Math.cos(ya) * Math.sin(pi)).normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, up);
+
+    // Même regard pour la carte : direction, angle et penché (roulis)
+    const b = Math.atan2(fwd.x, fwd.y), pitch = Math.acos(clamp(-fwd.z, -1, 1));
+    const flat = new THREE.Vector3(Math.cos(b), -Math.sin(b), 0), flatUp = new THREE.Vector3().crossVectors(flat, fwd);
+    const roll = Math.atan2(-right.dot(flatUp), right.dot(flat));
+    // La carte se règle par un point visé : on en prend un sur la ligne du regard
+    const s0 = perMetre(pose.lat), ex = pose.x + eyeAt.x * s0, ey = pose.y - eyeAt.y * s0, ez = pose.z + eyeAt.z;
+    const d = clamp((ez - pose.floor) * 1.2, 30, 15000);
+    let s = s0, x = ex, y = ey;
+    for (let i = 0; i < 3; i++) { x = ex + fwd.x * d * s; y = clamp(ey - fwd.y * d * s, 0.0005, 0.9995); s = perMetre(latOf(y)); }
+    Object.assign(view, { tilt: pitch, bearing: b, s, eye, in: { pos: eyeAt, right, up, fwd } });
+    m.jumpTo({ center: [lonOf(x), latOf(y)], zoom: Math.log2(eye / (d * s * 512)), bearing: b / RAD, pitch: pitch / RAD, roll: roll / RAD, elevation: ez + fwd.z * d, padding: { left: pad.left, right: 0, top: 0, bottom: 0 } });
   }
 
   // =====================================================================
@@ -545,7 +721,7 @@ window.Suivi3D = (function () {
     wide: 'A306 A30B A310 A333', a332: 'A332', a339: 'A338 A339', quad4: 'A342 A343', a346: 'A345 A346', a350: 'A359', a35k: 'A35K',
     e170: 'E170 E75S E75L', e190: 'E190 E195 E290 SU95 AJ27', e295: 'E295', rearjet: 'CRJ7 CRJ9 CRJX F70 F100', crj2: 'CRJ1 CRJ2', e145: 'E135 E145 E45X',
     kc135: 'K35R K35E K35T R135 C135', e3: 'E3TF E3CF', b707: 'E6 B703 B707 E8', a400: 'A400', p3: 'P3 L188', cargo4: 'C17 C5M', b146: 'B461 B462 B463 RJ70 RJ85 RJ1H', turboprop4: 'C130 C30J',
-    h60: 'H60 S70 NH90 AS32 PUMA SA33 EH10 H53 H53S MI8 MI17', h47: 'H47 CH47', h64: 'H64 TIGR', v22: 'V22', drone: 'Q4 Q9 HRON',
+    h60: 'H60 S70 NH90 AS32 PUMA SA33 EH10 H53 H53S MI8 MI17', h47: 'H47 CH47', h64: 'H64 TIGR', v22: 'V22', drone: 'Q4 Q9 HRON BTB2',
     typhoon: 'EUFI', f35: 'F35 F22', delta: 'RFAL M2000 MIR2 MIR4 GRIF J39 SB39', fighter: 'F16', a10: 'A10', f15: 'F15 F14 SU27 SU30 SU35 MG29', fighter2: 'F18 F18H F18S FA18', t38: 'T38 F5', jetecole: 'HAWK T45 ALPH AJET M346 M345 L39 L159 K8 MB339 TOR TORN',
     light: 'C150 C152 C162 C170 C172 C72R C175 C177 C77R C180 C182 C82R C82S C82T C185 C205 C206 T206 C207 C210 T210 P210 GLST PA18 PA22 J3',
     pa28: 'P28A P28B P28R P28T P28U P28S PA28 PA32 P32R P32T AA1 AA5 DR40 DR30 R200 R300 BE23 BE24 BE19 TOBA TB20 TB10 TB9 TAMP TRIN G115 PA38 PIAT', legerbas: 'SR20 SR22 S22T COL3 COL4 LNC4 EVOT', be36: 'BE33 BE35 BE36 BT36 M20P M20T M20J PA24 PA46 P46T G36 T34P',
@@ -563,7 +739,7 @@ window.Suivi3D = (function () {
     const v = t && VARIANTS.find(([shape, , re]) => shape === p.shape && re.test(t));
     return v ? v[1] : SHAPES.all.includes(p.shape) ? p.shape : 'narrow';
   }
-  const MODELES = 7; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 9; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
   function loadModel(L3, name) {
     if (!models.has(name)) {
@@ -842,7 +1018,9 @@ window.Suivi3D = (function () {
     const size = Math.max(clamp(sizeM * 0.035, 0.35, 2.2), D * view.pxm * lerp(8, 3, clamp((grow - 1) / 3, 0, 1))) / (grow * view.root.scale.x);
     const t = ts / 1000;
     const flash = (t % 1.1) < 0.05 || ((t % 1.1) > 0.16 && (t % 1.1) < 0.21);
+    const eye = inside() && view.in?.pos;
     for (const l of view.lights) {
+      if (eye && l.sp.getWorldPosition(l.at ||= eye.clone()).distanceTo(eye) < 4) { l.sp.visible = false; continue; } // un feu collé à la vitre éblouirait toute la vue
       const on = l.kind === 'eclat' ? (flash ? 2 : 0) : l.kind === 'anticol' ? ((t % 1.3) < 0.12 ? 1.5 : 0) : 1;
       l.sp.visible = on > 0;
       l.sp.scale.setScalar(size * on);
@@ -897,7 +1075,7 @@ window.Suivi3D = (function () {
   }
 
   // Couleurs et taille réelle de l'avion suivi
-  function dressModel(THREE, gltf, p) {
+  function dressModel(THREE, gltf, p, name) {
     const root = gltf.scene.clone(true);
     const cat = categoryOf(p.ac);
     const colors = { derive: CATS[cat].color, ...(cat === 'military' ? {} : { gris: '#f2f4f7' }) }; // les avions gris sont militaires
@@ -924,6 +1102,7 @@ window.Suivi3D = (function () {
     const kw = spec && base.envergure ? spec.span / base.envergure : 1;
     root.scale.set(kw, (kl + kw) / 2, kl);
     sizeM = Math.max((base.longueur || 38) * kl, (base.envergure || 36) * kw);
+    const seats = seatsOf(THREE, root, base, name, cat, kl, (kl + kw) / 2);
     const spinning = [], fans = [], gear = [];
     root.traverse((o) => {
       if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true;
@@ -944,7 +1123,7 @@ window.Suivi3D = (function () {
     const left = spinning.filter((o) => o.userData.r && o.position.x > -0.01).sort((a, b) => a.position.x - b.position.x);
     const e = left.find((o) => o.position.x > 0.1) || left[0];
     const engine = e ? { x: e.position.x * kw, y: e.position.y * ((kl + kw) / 2), z: e.position.z * kl, r: e.userData.r * (kl + kw) / 2, flat: e.userData.axe === 'y', kind: e.name.split('_')[0] } : null;
-    return { root, livery, blades, blur, engine, power: null, mats: [...mats.values()], legs: -(base.sol || -3) * ((kl + kw) / 2), spinning, gear, gearOut: 0 };
+    return { root, livery, blades, blur, engine, seats, power: null, mats: [...mats.values()], legs: -(base.sol || -3) * ((kl + kw) / 2), spinning, gear, gearOut: 0 };
   }
 
   function drawScene(gl, args) {
@@ -952,17 +1131,18 @@ window.Suivi3D = (function () {
     if (!pose || !pose.z || !renderer) return;
     const { tilt, bearing: b, eye } = view;
     const sf = Math.sin(tilt), cf = Math.cos(tilt), sb = Math.sin(b), cb = Math.cos(b);
-    const D = cam.dist;
+    const IN = inside() && view.in, D = IN ? sizeM : cam.dist;
 
     // Caméra : même œil et même objectif que la carte
-    camera.matrix.makeBasis(new THREE.Vector3(cb, -sb, 0), new THREE.Vector3(cf * sb, cf * cb, sf), new THREE.Vector3(-sf * sb, -sf * cb, cf))
+    if (IN) camera.matrix.makeBasis(IN.right, IN.up, IN.fwd.clone().negate()).setPosition(IN.pos);
+    else camera.matrix.makeBasis(new THREE.Vector3(cb, -sb, 0), new THREE.Vector3(cf * sb, cf * cb, sf), new THREE.Vector3(-sf * sb, -sf * cb, cf))
       .setPosition(focus.x - D * sf * sb, focus.y - D * sf * cb, focus.z + D * cf);
     camera.matrixWorldNeedsUpdate = true;
     const w = gl.drawingBufferWidth, hgt = gl.drawingBufferHeight;
-    const f = 1 / Math.tan(args.fov / 2), near = Math.max(0.4, (D - sizeM) * 0.15), far = 4e6;
+    const f = 1 / Math.tan(args.fov / 2), near = IN ? 0.04 : Math.max(0.4, (D - sizeM) * 0.15), far = 4e6;
     camera.projectionMatrix.set(
       (f * hgt) / w, 0, -pad.left / box.total, 0,
-      0, f, (pad.top - pad.bottom) / box.full, 0,
+      0, f, IN ? 0 : (pad.top - pad.bottom) / box.full, 0,
       0, 0, (far + near) / (near - far), (2 * far * near) / (near - far),
       0, 0, -1, 0);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
@@ -970,7 +1150,7 @@ window.Suivi3D = (function () {
     const [left, up, fwd] = planeAxes(THREE);
     // Vu de très loin, l'avion garde une taille minimale à l'écran
     const px = (sizeM * eye) / D;
-    const grow = Math.max(1, 34 / px);
+    const grow = IN ? 1 : Math.max(1, 34 / px);
     plane.matrix.makeBasis(left, up, fwd).scale(new THREE.Vector3(grow, grow, grow));
     plane.matrixWorldNeedsUpdate = true;
     view.sun.castShadow = grow === 1; // de très loin, l'avion est agrandi : l'ombre ne tomberait plus au bon endroit
@@ -981,7 +1161,7 @@ window.Suivi3D = (function () {
     view.trail.scale.set(ratio, ratio, opts.k);
     view.pxm = (2 * Math.tan(args.fov / 2)) / box.full; // taille d'un pixel, en mètres, à 1 mètre de distance
     for (const r of [view.pastRibbon, view.oldRibbon, view.liveRibbon]) r.material.uniforms.px.value = view.pxm;
-    placeMarks(THREE, D, new THREE.Vector3(sf * sb, sf * cb, -cf));
+    if (!IN) placeMarks(THREE, D, new THREE.Vector3(sf * sb, sf * cb, -cf));
     blink(performance.now(), D, grow);
 
     gl.depthRange(0, 1);
@@ -991,6 +1171,43 @@ window.Suivi3D = (function () {
     renderer.resetState();
     renderer.setViewport(0, 0, w, hgt);
     renderer.render(scene, camera);
+  }
+
+  // Ciel : celui de MapLibre ignore le décalage de l'image (panneaux ouverts), son horizon tombe à côté en virage.
+  // Celui-ci part de la vraie direction de chaque pixel. Il est dessiné tout au fond, avant la carte.
+  function skyLayer() {
+    let prog, at, vao;
+    const compile = (gl, type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
+    return {
+      id: 'ciel', type: 'custom', renderingMode: '2d',
+      onAdd(_, gl) {
+        prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, `#version 300 es
+          uniform vec3 R, U, F; uniform vec4 k; out vec3 v;
+          void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); v = F + R * (p.x - k.x) * k.z + U * (p.y - k.y) * k.w; gl_Position = vec4(p, 0., 1.); }`));
+        gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, `#version 300 es
+          precision highp float; uniform vec3 brume, bas, haut; in vec3 v; out vec4 c;
+          void main() { float e = asin(normalize(v).z), t = 1. - clamp(e / .42, 0., 1.); vec3 q = mix(haut, bas, t * t);
+            c = vec4(mix(brume, q, smoothstep(0., .05, e)), 1.); }`));
+        gl.linkProgram(prog);
+        at = Object.fromEntries(['R', 'U', 'F', 'k', 'brume', 'bas', 'haut'].map((n) => [n, gl.getUniformLocation(prog, n)]));
+        vao = gl.createVertexArray();
+      },
+      render(gl, args) {
+        if (!view?.sky || !gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+        const { tilt, bearing: b } = view, IN = inside() && view.in, sf = Math.sin(tilt), cf = Math.cos(tilt), sb = Math.sin(b), cb = Math.cos(b);
+        const [R, U, F] = IN ? [IN.right, IN.up, IN.fwd].map((q) => q.toArray()) : [[cb, -sb, 0], [cf * sb, cf * cb, sf], [sf * sb, sf * cb, -cf]];
+        const ty = Math.tan(args.fov / 2);
+        gl.useProgram(prog);
+        gl.uniform3fv(at.R, R); gl.uniform3fv(at.U, U); gl.uniform3fv(at.F, F);
+        gl.uniform4f(at.k, pad.left / box.total, IN ? 0 : (pad.bottom - pad.top) / box.full, (ty * gl.drawingBufferWidth) / gl.drawingBufferHeight, ty);
+        for (const n of ['brume', 'bas', 'haut']) gl.uniform3fv(at[n], view.sky[n]);
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+        gl.bindVertexArray(vao);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindVertexArray(null);
+      },
+    };
   }
 
   // =====================================================================
@@ -1029,6 +1246,8 @@ window.Suivi3D = (function () {
     // Sur un plan clair, un avion blanc se verrait mal : il est assombri
     const pale = opts.ground !== 'satellite' && !dark && parseInt((def.bg || '#000000').slice(1, 3), 16) > 128;
     for (const mat of view.mats) if (/^(fuselage|aile|moteur|gris|derive|stab|ailette|carene)$/.test(mat.name)) mat.color.copy(mat.userData.color).multiplyScalar(!pale ? 1 : view.livery ? 0.72 : 0.35);
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+    view.sky = { brume: rgb(night ? '#33415a' : haze), bas: rgb(night ? '#33415a' : '#dcebf7'), haut: rgb(night ? '#0d1422' : '#4a8fd4') };
     m.setSky(night
       ? { 'sky-color': '#0d1422', 'horizon-color': '#33415a', 'fog-color': haze, 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 }
       : { 'sky-color': '#4a8fd4', 'horizon-color': '#dcebf7', 'fog-color': haze, 'sky-horizon-blend': 0.75, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 });
@@ -1054,6 +1273,7 @@ window.Suivi3D = (function () {
     root.setAttribute('aria-label', 'Vue 3D de l\'avion suivi');
     root.innerHTML = `
       <div class="v3d-map"></div>
+      <div class="v3d-cut"></div>
       <div class="v3d-free">
         <div class="v3d-hud">
           <div class="v3d-id"><b></b><span></span></div>
@@ -1071,6 +1291,10 @@ window.Suivi3D = (function () {
         </div>
       </div>
       <div class="v3d-ctl" id="v3d-ctl">
+        <div class="v3d-seg v3d-mode" data-set="mode" role="group" aria-label="Où se placer">
+          <button type="button" data-v="dehors">Extérieur</button><button type="button" data-v="cockpit">Cockpit</button><button type="button" data-v="hublot">Hublot</button></div>
+        <div class="v3d-seg" data-set="seat" role="group" aria-label="Côté de l'avion">
+          <button type="button" data-v="1">Côté gauche</button><button type="button" data-v="-1">Côté droit</button></div>
         <div class="v3d-seg" data-set="side" role="group" aria-label="Point de vue">
           <button type="button" data-v="arriere">Arrière</button><button type="button" data-v="gauche">Gauche</button><button type="button" data-v="droite">Droite</button><button type="button" data-v="avant">Avant</button></div>
         <button class="v3d-engine" type="button" aria-pressed="false"></button>
@@ -1081,13 +1305,13 @@ window.Suivi3D = (function () {
           <div class="v3d-seg" data-set="ground" role="group" aria-label="Fond de carte">
             <button type="button" data-v="satellite">Satellite</button><button type="button" data-v="plan">Plan</button></div>
           <label class="switch"><input type="checkbox" data-c="relief"><i></i>Relief</label></div>
-        <p class="v3d-tip">Glisse sur l'image pour tourner autour de l'avion, ${matchMedia('(pointer: coarse)').matches ? 'pince' : 'molette'} pour zoomer.</p>
+        <p class="v3d-tip"></p>
       </div>
       <div class="v3d-attrib"></div>`;
     document.body.append(root);
     const q = (sel) => root.querySelector(sel);
     ui = {
-      root, map: q('.v3d-map'), hud: q('.v3d-hud'), name: q('.v3d-id b'), type: q('.v3d-id span'), msg: q('.v3d-msg'), ctl: q('.v3d-ctl'), foot: q('.v3d-foot'), attrib: q('.v3d-attrib'), vsLabel: q('[data-l="vs"]'),
+      root, map: q('.v3d-map'), hud: q('.v3d-hud'), name: q('.v3d-id b'), type: q('.v3d-id span'), msg: q('.v3d-msg'), ctl: q('.v3d-ctl'), foot: q('.v3d-foot'), attrib: q('.v3d-attrib'), cut: q('.v3d-cut'), tip: q('.v3d-tip'), seg: (k) => q(`[data-set="${k}"]`), vsLabel: q('[data-l="vs"]'),
       val: (k) => q(`[data-v="${k}"]`), sub: (k) => q(`[data-s="${k}"]`), range: (k) => q(`[data-r="${k}"]`),
     };
     q('.v3d-stop').addEventListener('click', () => setFollow(false));
@@ -1098,13 +1322,16 @@ window.Suivi3D = (function () {
     ui.ctl.addEventListener('click', (e) => {
       const b = e.target.closest('.v3d-seg button');
       if (!b) return;
-      if (b.parentElement.dataset.set === 'side') { if (focus.on) lookAtEngine(false); cam.azTo = SIDES[b.dataset.v]; }
+      const { set } = b.parentElement.dataset;
+      if (set === 'mode') setMode(b.dataset.v, b.dataset.v === 'hublot' ? look.side : 1);
+      else if (set === 'seat') setMode('hublot', Number(b.dataset.v));
+      else if (set === 'side') { if (focus.on) lookAtEngine(false); cam.azTo = SIDES[b.dataset.v]; }
       else if (opts.ground !== b.dataset.v) { opts.ground = b.dataset.v; saveOpts(); applyGround(); }
       syncControls();
     });
     ui.ctl.addEventListener('input', (e) => {
       const v = Number(e.target.value);
-      if (e.target.dataset.r === 'zoom') cam.distTo = zoomToDist(v);
+      if (e.target.dataset.r === 'zoom' && inside()) { const [a, z] = fovRange(); look.fovTo = a * Math.pow(z / a, v); } else if (e.target.dataset.r === 'zoom') cam.distTo = zoomToDist(v);
       else if (e.target.dataset.r === 'angle') cam.angleTo = v;
       else if (e.target.dataset.r === 'k') { opts.k = v; saveOpts(); if (opts.relief) applyRelief(); }
       else if (e.target.dataset.c === 'relief') { opts.relief = e.target.checked; saveOpts(); applyRelief(); applyGround(); drawPast(); }
@@ -1125,15 +1352,25 @@ window.Suivi3D = (function () {
   const lengthTxt = (m) => (metric() ? (m < 1000 ? `${nf0.format(m)} m` : `${nf1.format(m / 1000)} km`) : (m < 1852 ? `${nf0.format(m / FT_TO_M)} ft` : `${nf1.format(m / 1852)} NM`));
   function syncControls() {
     for (const b of ui.ctl.querySelectorAll('.v3d-seg button')) {
-      const on = b.parentElement.dataset.set === 'side' ? !focus.on && Math.abs(turn(cam.azTo, SIDES[b.dataset.v])) < 2 : opts.ground === b.dataset.v;
+      const { v } = b.dataset;
+      const on = { mode: () => look.mode === v, seat: () => look.side === Number(v), side: () => !focus.on && Math.abs(turn(cam.azTo, SIDES[v])) < 2, ground: () => opts.ground === v }[b.parentElement.dataset.set]();
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     }
-    ui.engine.hidden = !view.engine;
+    const IN = inside(), noWindow = view.seats && !view.seats.hublot;
+    ui.seg('mode').hidden = !view.seats;
+    ui.seg('seat').hidden = look.mode !== 'hublot';
+    ui.seg('side').hidden = ui.range('angle').parentElement.hidden = IN;
+    const hublot = ui.seg('mode').querySelector('[data-v="hublot"]');
+    hublot.disabled = Boolean(noWindow); hublot.title = noWindow ? view.seats.why : '';
+    const zoomBy = matchMedia('(pointer: coarse)').matches ? 'pince' : 'molette';
+    ui.tip.textContent = IN ? `Glisse sur l'image pour regarder autour de toi, ${zoomBy} pour zoomer. Intérieur type : ce n'est pas la copie exacte de cet avion.`
+      : `Glisse sur l'image pour tourner autour de l'avion, ${zoomBy} pour zoomer.`;
+    ui.engine.hidden = !view.engine || IN;
     if (view.engine) ui.engine.textContent = focus.on ? 'Revenir à l\'avion entier' : `Voir ${{ helice: 'l\'hélice', rotor: 'le rotor' }[view.engine.kind] || 'le moteur'} de près`;
     ui.engine.setAttribute('aria-pressed', String(focus.on));
     const set = (k, v, text) => { const r = ui.range(k); if (document.activeElement !== r || Math.abs(r.value - v) > 0.02) r.value = v; r.parentElement.querySelector('output').textContent = text; };
-    set('zoom', distToZoom(cam.distTo), lengthTxt(cam.distTo));
+    if (IN) { const [a, z] = fovRange(); set('zoom', Math.log(look.fovTo / a) / Math.log(z / a), `× ${nf1.format(Math.tan(look.base * RAD / 2) / Math.tan(look.fovTo * RAD / 2))}`); } else set('zoom', distToZoom(cam.distTo), lengthTxt(cam.distTo));
     set('angle', cam.angleTo, `${Math.round(cam.angleTo)}°`);
     set('k', opts.k, opts.k === 1 ? 'réelle' : `× ${nf1.format(opts.k)}`);
     ui.ctl.querySelector('[data-c="relief"]').checked = opts.relief;
@@ -1143,13 +1380,16 @@ window.Suivi3D = (function () {
   function bindGestures(el) {
     const fingers = new Map();
     let pinch = 0;
-    const zoomBy = (f) => { const [a, b] = distRange(); cam.distTo = clamp(cam.distTo * f, a, b); syncControls(); };
+    const zoomBy = (f) => { const [a, b] = distRange(); if (inside()) fovBy(f); else cam.distTo = clamp(cam.distTo * f, a, b); syncControls(); };
     el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
     el.addEventListener('pointermove', (e) => {
       const old = fingers.get(e.pointerId);
       if (!old) return;
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
-      if (fingers.size === 1) {
+      if (fingers.size === 1 && inside()) { // l'image suit le doigt
+        const k = look.fov / ui.map.clientHeight;
+        lookBy((e.clientX - old[0]) * k, (e.clientY - old[1]) * k);
+      } else if (fingers.size === 1) {
         cam.azTo = turn(0, cam.azTo + (e.clientX - old[0]) * 0.3);
         cam.angleTo = clamp(cam.angleTo + (e.clientY - old[1]) * 0.22, 4, 85);
         syncControls();
@@ -1164,7 +1404,7 @@ window.Suivi3D = (function () {
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY * (e.deltaMode ? 16 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0022))); }, { passive: false });
-    el.addEventListener('dblclick', () => { focus.on = false; cam.azTo = OPENING; cam.angleTo = 14; cam.distTo = startDist(); syncControls(); });
+    el.addEventListener('dblclick', () => { if (inside()) { lookHome(); syncControls(); return; } focus.on = false; cam.azTo = OPENING; cam.angleTo = 14; cam.distTo = startDist(); syncControls(); });
   }
 
   let hudAt = 0;
@@ -1221,7 +1461,7 @@ window.Suivi3D = (function () {
     lastTs = ts;
     if (!S.length) return;
     advance(dt, real);
-    moveCamera(dt);
+    if (inside()) { moveInside(dt); roomFor(look.mode).maj(cockpitData(ts), ts); } else moveCamera(dt);
     growTrail(ts);
     turnEngines(dt);
     // Train sorti au sol et en finale. C'est une déduction : les données ne le disent pas.
@@ -1269,7 +1509,8 @@ window.Suivi3D = (function () {
     const giveUp = new Promise((_, no) => { setTimeout(() => no(new Error('trop long')), LOAD_TIMEOUT_MS); });
     const L3 = await Promise.race([loadLibs(), giveUp]);
     if (my !== session) return true;
-    const gltf = await Promise.race([loadModel(L3, modelFor(p)).catch(() => loadModel(L3, 'narrow')), giveUp]);
+    let name = modelFor(p);
+    const gltf = await Promise.race([loadModel(L3, name).catch(() => { name = 'narrow'; return loadModel(L3, name); }), giveUp]);
     if (my !== session) return true;
 
     // Compagnies régionales américaines : la photo dit pour qui vole l'avion, on l'attend un court instant
@@ -1286,12 +1527,12 @@ window.Suivi3D = (function () {
     const m = new maplibre.Map({
       container: ui.map, interactive: false, attributionControl: false,
       style: { version: 8, sources: {}, layers: [{ id: 'vide', type: 'background', paint: { 'background-color': '#0b0d10' } }] },
-      center: [p.ac.lon, p.ac.lat], zoom: 10, maxPitch: 88, maxZoom: 24, centerClampedToGround: false,
+      center: [p.ac.lon, p.ac.lat], zoom: 10, maxPitch: 180, maxZoom: 24, centerClampedToGround: false,
       canvasContextAttributes: { antialias: true }, pixelRatio: Math.min(devicePixelRatio || 1, 2), fadeDuration: 200,
     });
     const o = { x: S[0].x, y: S[0].y, s: perMetre(S[0].lat) };
     view = { m, THREE, ...buildScene(THREE), groundIds: [], tilt: 1, bearing: 0, s: o.s, eye: 1000, pxm: 0.001, origin: o, startT: T, past: [], live: [] };
-    Object.assign(view, dressModel(THREE, gltf, p));
+    Object.assign(view, dressModel(THREE, gltf, p, name));
     // Ombres de l'avion sur lui-même (aile et dérive sur le fuselage)
     const { shadow } = view.sun, half = sizeM * 0.62;
     view.sun.castShadow = true;
@@ -1308,6 +1549,7 @@ window.Suivi3D = (function () {
     buildMarks(THREE, p.shape);
     await new Promise((ok) => { m.once('style.load', ok); });
     if (my !== session) return true;
+    m.addLayer(skyLayer(), 'vide');
     m.addLayer({
       id: 'avion', type: 'custom', renderingMode: '3d',
       onAdd(_, gl) {
@@ -1333,6 +1575,8 @@ window.Suivi3D = (function () {
     measure();
     Object.assign(pad, { left: box.left, top: box.top, bottom: box.bottom });
     Object.assign(focus, { on: false, k: 0, x: 0, y: 0, z: 0 });
+    Object.assign(look, { mode: 'dehors', side: 1 });
+    ui.root.classList.remove('v3d-in'); ui.cut.classList.remove('on');
     Object.assign(cam, { az: 0, azTo: OPENING, angle: 30, angleTo: 14, hdg: headingOf(p.ac), lift: 0 });
     cam.distTo = startDist();
     cam.dist = cam.distTo * 4; // petite entrée en scène : la caméra s'approche
@@ -1350,6 +1594,7 @@ window.Suivi3D = (function () {
     session++;
     phase = 'off';
     clearTimeout(pollTimer);
+    clearTimeout(cutTimer);
     cancelAnimationFrame(raf);
     document.body.classList.remove('v3d-on');
     if (ui) ui.root.hidden = true;
@@ -1357,6 +1602,7 @@ window.Suivi3D = (function () {
       for (const mat of view.mats) mat.dispose();
       view.blur?.map.dispose();
       view.livery?.jette();
+      for (const r of Object.values(view.rooms || {})) r.jette();
       view.sun.shadow.map?.dispose();
       if (view.renderer) view.renderer.dispose();
       view.m.remove();
@@ -1368,7 +1614,9 @@ window.Suivi3D = (function () {
   document.addEventListener('keydown', (e) => {
     if (phase !== 'on' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, [contenteditable]')) return;
     const [a, b] = distRange();
-    const moves = {
+    const moves = inside() ? {
+      ArrowLeft: () => lookBy(6, 0), ArrowRight: () => lookBy(-6, 0), ArrowUp: () => lookBy(0, 4), ArrowDown: () => lookBy(0, -4), '+': () => fovBy(1 / 1.2), '-': () => fovBy(1.2),
+    } : {
       ArrowLeft: () => { cam.azTo = turn(0, cam.azTo + 6); }, ArrowRight: () => { cam.azTo = turn(0, cam.azTo - 6); },
       ArrowUp: () => { cam.angleTo = clamp(cam.angleTo + 3, 4, 85); }, ArrowDown: () => { cam.angleTo = clamp(cam.angleTo - 3, 4, 85); },
       '+': () => { cam.distTo = clamp(cam.distTo / 1.25, a, b); }, '-': () => { cam.distTo = clamp(cam.distTo * 1.25, a, b); },
@@ -1379,7 +1627,7 @@ window.Suivi3D = (function () {
     move();
     syncControls();
   });
-  window.addEventListener('resize', () => { if (phase === 'on') measure(); });
+  window.addEventListener('resize', () => { if (phase !== 'on') return; measure(); if (inside()) { const r = look.fovTo / look.base; look.base = baseFov(roomFor(look.mode)); look.fovTo = look.base * r; } });
   // Thème, unités ou fond de carte changés dans les réglages du site
   function refreshLook() {
     if (phase !== 'on') return;

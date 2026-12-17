@@ -32,6 +32,7 @@ const MATIERES = {
   derive: { c: [0.90, 0.55, 0.03], m: 0.05, r: 0.42 },
   moteur: { c: [0.82, 0.84, 0.88], m: 0.1, r: 0.4 },
   metal: { c: [0.55, 0.57, 0.60], m: 0.75, r: 0.35 },
+  cadre: { c: [0.55, 0.57, 0.60], m: 0.75, r: 0.35 }, // comme « metal », mais invisible de l'intérieur (vue du cockpit)
   sombre: { c: [0.03, 0.035, 0.045], m: 0.1, r: 0.7 },
   conduit: { c: [0.42, 0.44, 0.47], m: 0.3, r: 0.45 }, // intérieur des entrées d'air
   aube: { c: [0.24, 0.25, 0.27], m: 0.8, r: 0.35 },
@@ -149,6 +150,7 @@ function tube(mat, anneaux, { debut = true, fin = true, ferme = true, double = f
 // ce qui permet d'y poser aussi les vitres et les hublots.
 // angle 0 = dessus, 90° = côté gauche (+X), 180° = dessous
 // ---------------------------------------------------------------------
+const lisser = (v) => { const u = borne(v, 0, 1); return u * u * (3 - 2 * u); };
 function fuselage(o) {
   const T = o.coupes; // fuselage mesuré : [[s, haut, bas, demi-largeur], …]
   const L = T ? T[T.length - 1][0] : o.long;
@@ -192,6 +194,11 @@ function fuselage(o) {
         const g = Math.max(0, k - Math.abs(t - t0)) / k, tt = Math.max(t, t0) + g * g * k * 0.25 * borne((s - bosse.de) / 2, 0, 1) * borne((bosse.a - s) / 3, 0, 1);
         x = tt * sa; y = p.y + tt * ca;
       }
+      if (o.plat && s > o.plat.de && s < o.plat.a) { // pare-brise plat : la surface est rabotée jusqu'au plan de la vitre
+        const [A, B, C] = o.plat.coins; let n = norme(cross(sub(B, A), sub(C, A))); if (n[1] < 0) n = n.map((v) => -v);
+        const gx = Math.abs(x), d = n[0] * (gx - A[0]) + n[1] * (y - A[1]) + n[2] * (-s - A[2]), k = n[0] * Math.abs(sa) + n[1] * ca;
+        if (d > 0 && k > 0.2) { const r = (d / k) * lisser((y - o.plat.bas) / 0.46); x -= r * sa; y -= r * ca; }
+      }
     }
     return [x, y, -s];
   };
@@ -220,6 +227,7 @@ function fuselage(o) {
     }
     pas.push(L);
     for (let v = o.bosse ? 6 : 99; v < (o.bosse ? o.bosse.haut[o.bosse.haut.length - 1][0] : 0); v += 1.2) pas.push(v);
+    for (let v = 3.6; o.bosse && v < 7; v += 0.12) pas.push(v); // cockpit du 747 : surface plus fine sous les vitres
   } else {
   for (const u of [0.0015, 0.012, 0.04, 0.09, 0.16, 0.25, 0.36, 0.48, 0.62, 0.8]) pas.push(nez * u);
   const milieu = o.pasMilieu || Math.max(2, Math.round((L - nez - queue) / (R * 2.5)));
@@ -257,10 +265,14 @@ function fuselage(o) {
 }
 
 // Vitres mesurées sur la vue de profil : coins [s, hauteur], ou [s, null] sur l'axe de l'avion (dessus du nez)
-function vitres(m, f, liste, matiere = 'verre', dec = 0.016) {
+function vitres(m, f, liste, matiere = 'verre', dec = 0.016, cadre = 0) {
   for (const coins of liste) {
     const q = coins.map(([s, y]) => [s, y === null ? (matiere === 'verre' ? 2 : 0) : f.angleDe(s, y) / RAD]);
     if (matiere !== 'verre') { m.symetrique(f.colle(matiere, q, { n: 6, dec })); continue; }
+    if (cadre) { // encadrement de métal clair bien visible (747)
+      m.symetrique(f.vitre('cadre', q, { dec: 0.008, marge: cadre, rond: 0.06 })).symetrique(f.vitre('sombre', q, { dec: 0.015, marge: 0.012, rond: 0.06 })).symetrique(f.vitre('verre', q, { dec: 0.021, rond: 0.05 }));
+      continue;
+    }
     m.symetrique(f.vitre('sombre', q, { dec: 0.009, marge: 0.028, rond: 0.1 })); // joint
     m.symetrique(f.vitre('verre', q, { dec }));
   }
@@ -662,7 +674,7 @@ function avion(o) {
   const f = fuselage(o.fuselage);
   m.ajoute(f.maille);
   if (o.masque) vitres(m, f, o.masque, 'masque', 0.008);
-  if (o.vitres && o.fuselage.coupes) vitres(m, f, o.vitres);
+  if (o.vitres && o.fuselage.coupes) vitres(m, f, o.vitres, 'verre', 0.016, o.cadre);
   else if (o.vitres !== false) parebrise(m, f, o.fuselage.nez, o.vitres || VITRES);
 
   // Aile : sections jusqu'au bout, puis le bout d'aile
@@ -915,7 +927,7 @@ function ecris(nom, a) {
     nodes[0].children.push(nodes.length - 1);
   });
   // Mesures utiles à la page : taille réelle du modèle et hauteur du sol sous le centre
-  nodes[0].extras = { longueur: a.ref.long, envergure: a.ref.env, sol: +(a.sol - (c0.y || 0)).toFixed(3), plan: { ...a.plan, boites } };
+  nodes[0].extras = { longueur: a.ref.long, envergure: a.ref.env, sol: +(a.sol - (c0.y || 0)).toFixed(3), centre: [c0.y || 0, c0.s], plan: { ...a.plan, boites } };
   const json = {
     asset: { version: '2.0', generator: 'Radar Avions, outils/modeles3d.mjs', copyright: 'Domaine public (CC0)' },
     extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'],
@@ -1145,11 +1157,11 @@ const B78X = allonge(B788, { sa: 13.5, av: 6.1, sb: 33.5, ar: 5.5 });
 // --- Boeing 747 : le pont supérieur forme une bosse ---
 const B744 = {
   ref: { long: 70.66, env: 64.4 }, centre: { s: 31.5, y: -0.4 },
-  fuselage: { cotes: 48, coupes: [[0, -0.35, -0.59, 0.15], [0.25, 0.04, -0.98, 0.47], [0.5, 0.27, -1.21, 0.7], [1, 0.62, -1.6, 1.04], [1.5, 0.88, -1.88, 1.32], [2, 1.12, -2.15, 1.56], [3, 1.5, -2.54, 1.98], [4, 1.82, -2.86, 2.3], [5, 2.08, -3.09, 2.55], [6, 2.28, -3.3, 2.75], [8, 2.55, -3.62, 3.03], [10, 2.68, -3.76, 3.2], [12, 2.74, -3.8, 3.25], [45.5, 2.74, -3.8, 3.25], [48, 2.74, -3.58, 3.2], [50.9, 2.74, -3.17, 3.04], [53.7, 2.74, -2.56, 2.76], [56.5, 2.72, -1.92, 2.38], [59.4, 2.68, -1.24, 1.95], [62.2, 2.58, -0.6, 1.5], [65, 2.42, 0.02, 1.02], [67.4, 2.15, 0.56, 0.52], [68.6, 1.85, 0.95, 0.25]],
-    bosse: { haut: [[0.9, 0.2], [1.5, 0.75], [2, 1.05], [3, 1.55], [4, 2.07], [4.5, 2.42], [5, 2.86], [5.5, 3.22], [6, 3.48], [7, 3.72], [8, 3.8], [19, 3.8], [22, 3.62], [26, 3.15], [30, 2.5]], r: [[0.9, 0.5], [2, 1.1], [4, 1.7], [6, 2.05], [8, 2.2], [30, 2.3]] } },
-  vitres: [[[4.78, null], [5.15, 2.1], [5.5, 2.66], [5.22, null]], [[5.23, 2.1], [5.76, 2.1], [5.86, 2.68], [5.6, 2.67]], [[5.85, 2.1], [6.32, 2.14], [6.26, 2.6], [5.96, 2.68]]],
-  hublots: [{ de: 2.5, a: 54.8, y: -0.4 }, { de: 8.4, a: 20.5, y: 2.05 }],
-  portes: [[8.8, 9.85, -1.45, 0.5], [18.5, 19.55, -1.45, 0.5], [30.2, 31.25, -1.4, 0.5], [40.6, 41.65, -1.4, 0.5], [55.3, 56.35, -1.35, 0.5], [12.6, 13.5, 1.1, 2.85]],
+  fuselage: { cotes: 112, plat: { de: 3.2, a: 6.4, bas: 1.96, coins: [[0.06, 2.43, -4.21], [1.4, 2.45, -5.165], [1.26, 2.82, -5.41]] }, coupes: [[0, -0.46, -0.7, 0.15], [0.25, -0.02, -1.0, 0.47], [0.5, 0.23, -1.21, 0.7], [1, 0.6, -1.6, 1.04], [1.5, 0.87, -1.88, 1.32], [2, 1.12, -2.15, 1.56], [3, 1.52, -2.54, 1.98], [4, 1.84, -2.86, 2.3], [5, 2.08, -3.09, 2.55], [6, 2.28, -3.3, 2.75], [8, 2.55, -3.62, 3.03], [10, 2.68, -3.76, 3.2], [12, 2.74, -3.8, 3.25], [45.5, 2.74, -3.8, 3.25], [48, 2.74, -3.58, 3.2], [50.9, 2.74, -3.17, 3.04], [53.7, 2.74, -2.56, 2.76], [56.5, 2.72, -1.92, 2.38], [59.4, 2.68, -1.24, 1.95], [62.2, 2.58, -0.6, 1.5], [65, 2.42, 0.02, 1.02], [67.4, 2.15, 0.56, 0.52], [68.6, 1.85, 0.95, 0.25]],
+    bosse: { haut: [[0.9, 0.2], [1.5, 0.78], [2, 1.12], [2.5, 1.41], [3, 1.69], [3.5, 1.98], [4, 2.28], [4.4, 2.6], [4.75, 2.92], [5, 3.12], [5.25, 3.28], [5.5, 3.4], [6, 3.55], [7, 3.7], [8, 3.77], [9, 3.8], [19, 3.8], [22, 3.62], [26, 3.15], [30, 2.5]], r: [[0.9, 0.5], [2, 1.0], [4, 1.5], [5.2, 1.68], [6, 1.86], [8, 2.15], [30, 2.3]] } },
+  vitres: [[[4.21, null], [5.165, 2.45], [5.41, 2.82], [4.73, null]], [[5.31, 2.45], [5.845, 2.38], [5.72, 2.83], [5.56, 2.83]], [[5.95, 2.35], [6.39, 2.3], [6.27, 2.83], [5.84, 2.83]]], cadre: 0.06, // mesurées sur une photo de profil
+  hublots: [{ de: 2.5, a: 54.8, y: -0.4 }, { de: 9.2, a: 20.5, y: 2.2 }],
+  portes: [[9.4, 10.45, -1.45, 0.5], [18.5, 19.55, -1.45, 0.5], [30.2, 31.25, -1.4, 0.5], [40.6, 41.65, -1.4, 0.5], [55.3, 56.35, -1.35, 0.5], [13.95, 14.9, 1.3, 3.1]],
   aile: { y: -2.35, diedre: 6, flexion: 1.5, emp: 0.6,
     plan: [[3.15, 21.2, 36.0, 0.14, 2.5], [6.85, 24.2, 36.15, 0.12, 1.2], [11, 27.5, 37.5, 0.1, 0.6], [18.85, 34.31, 41.75, 0.09, 0], [31.0, 45.5, 49.1, 0.085, -1.4]],
     ailette: { haut: 1.85, angle: 62, rayon: 0.45, bout: 0.42, fleche: 1.0 }, rails: [[6.2, 5], [12.6, 4.6], [16.4, 4.2], [24.0, 3.4]],

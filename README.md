@@ -269,6 +269,10 @@ quelques secondes (environ 1 Mo). Ensuite :
 - **Les réglages** (bouton avec les curseurs) : vue arrière, gauche, droite ou avant, zoom, angle,
   altitude réelle ou exagérée (jusqu'à × 5, relief compris), photos satellite ou plan, relief.
   Le site retient l'altitude, le fond et le relief choisis.
+- **Cockpit** et **Hublot** (en haut des réglages) : monte dans l'avion ! Le cockpit te place dans le siège du
+  pilote, le hublot dans un siège de passager, côté gauche ou côté droit, avec l'aile dehors. Glisse sur l'image
+  pour tourner la tête, molette ou pincement pour zoomer, double-clic pour regarder à nouveau tout droit.
+  **Extérieur** te ramène à la vue de départ.
 - **Voir le moteur de près** (dans les réglages) : la caméra se place devant un réacteur, une hélice ou le
   rotor. Le même bouton ramène à l'avion entier.
 - **À la souris ou au doigt** : glisse pour tourner autour de l'avion, molette ou pincement pour
@@ -283,6 +287,11 @@ Bon à savoir :
 - **Ce qui est vrai, ce qui est déduit** : la position, l'altitude, la vitesse, le cap et le taux de
   montée sont transmis par l'avion. L'inclinaison en virage est transmise par certains avions, sinon
   calculée. Le train d'atterrissage sorti ou rentré est une déduction : aucune donnée ne le dit.
+- **L'intérieur des avions est un modèle type**, pas la copie exacte de chaque avion : il y a un poste d'avion de
+  ligne, de petit avion, d'hélicoptère et de chasseur. Les écrans et les cadrans, eux, marchent vraiment : vitesse par rapport
+  au sol, altitude, cap, montée et inclinaison de l'avion, trajet suivi et aéroports autour. L'assiette (nez vers le haut ou vers
+  le bas) est déduite de la montée. Les avions-cargos, les chasseurs et la plupart des avions militaires n'ont pas
+  de vue par le hublot, et les drones n'ont ni cockpit ni hublot : personne n'est à bord.
 - **Les moteurs tournent** : réacteurs, hélices et rotors. C'est une animation, pas une donnée : le régime est
   déduit du vol (plus vite en montée, plus lentement en descente et au roulage, arrêt quand l'avion est
   immobile au sol). La rotation est ralentie exprès : à la vraie vitesse, on ne la verrait pas.
@@ -523,6 +532,7 @@ public/atc-antennes.json   les antennes radio publiques qui captent les avions
 public/atc.js        l'écoute du contrôle aérien : calque, lecteur, choix de l'aéroport
 public/suivi3d.js    la vue 3D du bouton « Suivre cet avion »
 public/livrees.js    la peinture des avions en 3D : une livrée par compagnie
+public/cabine.js     l'intérieur des avions en 3D : cockpits et cabine vue du hublot
 public/modeles/      les avions en 3D (glTF, libres de droits)
 outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D
 public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
