@@ -288,6 +288,8 @@ Bon à savoir :
   immobile au sol). La rotation est ralentie exprès : à la vraie vitesse, on ne la verrait pas.
 - **Les avions ressemblent aux vrais** : 60 formes (A320, A350, 737, 777, 787, ATR, jets d'affaires,
   hélicoptère, militaires…), à leur taille réelle si elle est connue. Un type rare reçoit la forme la plus proche.
+  Les nez, les vitres du cockpit, les trains d'atterrissage et les attaches de moteur ont été refaits en comparant
+  les principaux modèles à des photos.
 - **La peinture est celle de la compagnie** : environ 180 livrées, la plupart dessinées d'après des photos, avec le nom
   ou le logo, les couleurs, les hublots et l'immatriculation. Les autres compagnies connues ont un avion
   blanc avec leur logo et leur couleur. Les avions privés ont deux filets de couleur choisis au hasard
