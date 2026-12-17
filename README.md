@@ -269,6 +269,8 @@ quelques secondes (environ 1 Mo). Ensuite :
 - **Les réglages** (bouton avec les curseurs) : vue arrière, gauche, droite ou avant, zoom, angle,
   altitude réelle ou exagérée (jusqu'à × 5, relief compris), photos satellite ou plan, relief.
   Le site retient l'altitude, le fond et le relief choisis.
+- **Voir le moteur de près** (dans les réglages) : la caméra se place devant un réacteur, une hélice ou le
+  rotor. Le même bouton ramène à l'avion entier.
 - **À la souris ou au doigt** : glisse pour tourner autour de l'avion, molette ou pincement pour
   zoomer, double-clic pour revenir à la vue de départ. **Au clavier** : flèches, `+`, `-`, et `Échap` pour arrêter.
 
@@ -281,6 +283,9 @@ Bon à savoir :
 - **Ce qui est vrai, ce qui est déduit** : la position, l'altitude, la vitesse, le cap et le taux de
   montée sont transmis par l'avion. L'inclinaison en virage est transmise par certains avions, sinon
   calculée. Le train d'atterrissage sorti ou rentré est une déduction : aucune donnée ne le dit.
+- **Les moteurs tournent** : réacteurs, hélices et rotors. C'est une animation, pas une donnée : le régime est
+  déduit du vol (plus vite en montée, plus lentement en descente et au roulage, arrêt quand l'avion est
+  immobile au sol). La rotation est ralentie exprès : à la vraie vitesse, on ne la verrait pas.
 - **Les avions ressemblent aux vrais** : 60 formes (A320, A350, 737, 777, 787, ATR, jets d'affaires,
   hélicoptère, militaires…), à leur taille réelle si elle est connue. Un type rare reçoit la forme la plus proche.
 - **La peinture est celle de la compagnie** : environ 150 livrées, la plupart dessinées d'après des photos, avec le nom

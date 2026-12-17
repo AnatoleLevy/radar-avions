@@ -410,9 +410,11 @@ window.Suivi3D = (function () {
   const OPENING = 60; // vue de départ : de trois quarts arrière, pour lire le nom de la compagnie (0 = derrière, 90 = côté gauche)
   const cam = { az: 0, azTo: 0, angle: 14, angleTo: 14, dist: 0, distTo: 0, hdg: 0, lift: 0 };
   let sizeM = 38; // plus grande dimension de l'avion suivi
+  // Vue de près d'un moteur : k passe de 0 (on regarde l'avion) à 1 (on regarde le moteur) ; x, y, z : écart en mètres
+  const focus = { on: false, k: 0, x: 0, y: 0, z: 0 };
 
   // Le zoom va de 0 (loin) à 1 (tout près), de façon régulière pour l'œil
-  const distRange = () => [sizeM * 1.1, 250000];
+  const distRange = () => [focus.on ? view.engine.r * 3 : sizeM * 1.1, 250000];
   const zoomToDist = (z) => { const [a, b] = distRange(); return b * Math.pow(a / b, z); };
   const distToZoom = (d) => { const [a, b] = distRange(); return Math.log(d / b) / Math.log(a / b); };
   // Distance de départ : l'avion occupe environ 40 % de la place libre (plus sur un écran étroit)
@@ -432,6 +434,30 @@ window.Suivi3D = (function () {
     const foot = ui.foot.getBoundingClientRect(), ctl = ui.ctl.getBoundingClientRect();
     const low = !ui.ctl.hidden && ctl.bottom <= foot.top + 1 ? ctl : foot; // écran étroit : les réglages sont au-dessus des boutons
     box = { left, top: Math.round(top), bottom: Math.round(r.bottom - low.top), full: r.height || innerHeight, total: r.width || innerWidth };
+  }
+
+  // Avion : tourné selon son cap, incliné selon sa montée et ses virages. Axes : gauche, haut, avant.
+  function planeAxes(THREE) {
+    const ch = Math.cos(pose.hdg * RAD), sh = Math.sin(pose.hdg * RAD);
+    const slope = Math.atan2((pose.vs * FT_TO_M / 60) * opts.k, Math.max(25, (pose.gs || 0) * KT_MS)) * pose.air;
+    const th = clamp(slope, -28 * RAD, 28 * RAD), ro = pose.roll * RAD;
+    const fwd = new THREE.Vector3(sh * Math.cos(th), ch * Math.cos(th), Math.sin(th));
+    const up1 = new THREE.Vector3(-sh * Math.sin(th), -ch * Math.sin(th), Math.cos(th));
+    const left0 = new THREE.Vector3(-ch, sh, 0);
+    const left = left0.clone().multiplyScalar(Math.cos(ro)).addScaledVector(up1, Math.sin(ro));
+    const up = up1.multiplyScalar(Math.cos(ro)).addScaledVector(left0, -Math.sin(ro));
+    return [left, up, fwd];
+  }
+  // Vue de près : de trois quarts avant, le moteur occupe environ un tiers de la hauteur libre
+  function lookAtEngine(on) {
+    if (!view?.engine) return;
+    focus.on = on;
+    const deep = view.engine.kind === 'soufflante' && view.engine.z < 0; // réacteur à l'arrière : entrée d'air profonde, on regarde plus en face
+    cam.azTo = on ? (view.engine.flat ? 130 : deep ? 167 : 152) : OPENING;
+    cam.angleTo = on && view.engine.flat ? 24 : on ? 6 : 14;
+    const narrow = clamp(600 / (box.total - box.left), 1, 1.7); // écran étroit : un peu plus de recul
+    cam.distTo = on ? Math.max(view.engine.r * (view.engine.flat ? 4.5 : 9), 3.5) * narrow : startDist();
+    syncControls();
   }
 
   function moveCamera(dt) {
@@ -454,14 +480,23 @@ window.Suivi3D = (function () {
     pose.floor = pose.floor == null ? here : pose.floor + (here - pose.floor) * part(dt, 0.4);
     pose.z = Math.max(lerp(pose.floor + view.legs, drawnHeight(real, dem) * k, pose.air), pose.floor + view.legs);
 
+    // Point regardé : le centre de l'avion, ou un moteur
+    focus.k += ((focus.on ? 1 : 0) - focus.k) * part(dt, 0.3);
+    if (focus.k < 0.001) focus.k = 0;
+    if (view.engine) {
+      const [l, u, f] = planeAxes(view.THREE), e = view.engine;
+      for (const d of ['x', 'y', 'z']) focus[d] = focus.k * (l[d] * e.x + u[d] * e.y + f[d] * e.z);
+    }
+
     // Angle du regard : jamais de caméra sous une montagne
     const bearing = cam.hdg + cam.az;
     let tilt = (90 - cam.angle) * RAD;
     const s0 = perMetre(pose.lat);
+    const px = pose.x + focus.x * s0, py = pose.y - focus.y * s0, pz = pose.z + focus.z;
     const back = cam.dist * Math.sin(tilt);
-    const camLon = lonOf(pose.x - back * Math.sin(bearing * RAD) * s0), camLat = latOf(pose.y + back * Math.cos(bearing * RAD) * s0);
+    const camLon = lonOf(px - back * Math.sin(bearing * RAD) * s0), camLat = latOf(py + back * Math.cos(bearing * RAD) * s0);
     const under = m.getTerrain() ? m.queryTerrainElevation([camLon, camLat]) || 0 : 0;
-    const need = clamp((under + Math.max(3, cam.dist * 0.04) - pose.z) / cam.dist, -1, 0.98); // sinus de l'angle minimal
+    const need = clamp((under + Math.max(focus.on ? 0.6 : 3, cam.dist * 0.04) - pz) / cam.dist, -1, 0.98); // sinus de l'angle minimal
     const lift = Math.max(0, Math.asin(need) - cam.angle * RAD);
     cam.lift += (lift - cam.lift) * part(dt, lift > cam.lift ? 0.15 : 0.8);
     tilt = clamp(tilt - cam.lift, 4 * RAD, 86.5 * RAD);
@@ -469,11 +504,11 @@ window.Suivi3D = (function () {
     // La carte MapLibre se règle par le point visé au niveau de la mer : on le calcule pour que
     // son œil tombe exactement sur notre caméra
     const b = bearing * RAD;
-    const h = pose.z + cam.dist * Math.cos(tilt);
-    let s = s0, lat = pose.lat, x = pose.x, y = pose.y;
+    const h = pz + cam.dist * Math.cos(tilt);
+    let s = s0, lat = pose.lat, x = px, y = py;
     for (let i = 0; i < 3; i++) {
-      x = pose.x + pose.z * Math.tan(tilt) * Math.sin(b) * s;
-      y = clamp(pose.y - pose.z * Math.tan(tilt) * Math.cos(b) * s, 0.0005, 0.9995);
+      x = px + pz * Math.tan(tilt) * Math.sin(b) * s;
+      y = clamp(py - pz * Math.tan(tilt) * Math.cos(b) * s, 0.0005, 0.9995);
       lat = latOf(y);
       s = perMetre(lat);
     }
@@ -517,7 +552,7 @@ window.Suivi3D = (function () {
     const v = t && VARIANTS.find(([shape, , re]) => shape === p.shape && re.test(t));
     return v ? v[1] : SHAPES.all.includes(p.shape) ? p.shape : 'narrow';
   }
-  const MODELES = 2; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 4; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
   function loadModel(L3, name) {
     if (!models.has(name)) {
@@ -817,6 +852,39 @@ window.Suivi3D = (function () {
     }
   }
 
+  // Image du disque flou : des traînées irrégulières, pour qu'on le voie tourner
+  function blurImage(THREE) {
+    const c = document.createElement('canvas'), N = 256, x = c.getContext('2d');
+    c.width = c.height = N;
+    for (let i = 0; i < 180; i++) {
+      const a = (i / 180) * 2 * Math.PI, v = 0.5 + 0.2 * Math.sin(3 * a) + 0.16 * Math.sin(5 * a + 1) + 0.12 * Math.sin(11 * a + 2);
+      const g = Math.round(70 + 150 * v);
+      x.fillStyle = `rgba(${g},${g},${g + 6},${0.35 + 0.45 * v})`;
+      x.beginPath(); x.moveTo(N / 2, N / 2); x.arc(N / 2, N / 2, N / 2, a, a + 0.045); x.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  // Régime des moteurs (0 à 1). C'est une déduction : les données ne le disent pas.
+  function powerNow() {
+    const v = pose.gs || 0;
+    if (pose.ground) return v > 50 ? 1 : v > 1 ? 0.3 : 0; // décollage ou atterrissage, roulage, arrêt
+    return pose.vs > 300 ? 1 : pose.vs < -300 ? 0.6 : 0.85; // montée, descente, palier
+  }
+  function turnEngines(dt) {
+    const goal = powerNow();
+    view.power = view.power == null ? goal : view.power + (goal - view.power) * part(dt, 1.8); // ils accélèrent et ralentissent en douceur
+    const speed = view.power < 0.01 ? 0 : 20 * view.power; // tours ralentis exprès : à la vraie vitesse, on ne verrait rien tourner
+    for (const o of view.spinning) o.rotation[o.userData.axe || 'z'] += dt * speed * (o.userData.sens || 1);
+    if (!view.blur) return;
+    const k = clamp((view.power - 0.25) / 0.3, 0, 1);
+    view.blades.opacity = lerp(1, 0.16, k);
+    view.blur.opacity = k;
+    view.blur.visible = k > 0.01;
+  }
+
   // Couleurs et taille réelle de l'avion suivi
   function dressModel(THREE, gltf, p) {
     const root = gltf.scene.clone(true);
@@ -845,13 +913,27 @@ window.Suivi3D = (function () {
     const kw = spec && base.envergure ? spec.span / base.envergure : 1;
     root.scale.set(kw, (kl + kw) / 2, kl);
     sizeM = Math.max((base.longueur || 38) * kl, (base.envergure || 36) * kw);
-    const spinning = [], gear = [];
+    const spinning = [], fans = [], gear = [];
     root.traverse((o) => {
       if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true;
-      if (/^(helice|rotor)/.test(o.name)) spinning.push(o);
+      if (/^(helice|rotor|soufflante)/.test(o.name)) spinning.push(o);
+      if (/^soufflante/.test(o.name)) fans.push(o);
       else if (/^train_/.test(o.name)) gear.push(o); // les trains fixes (« trainFixe ») restent toujours visibles
     });
-    return { root, livery, mats: [...mats.values()], legs: -(base.sol || -3) * ((kl + kw) / 2), spinning, gear, gearOut: 0 };
+    // Soufflantes : à pleine vitesse, l'œil ne distingue plus les aubes. Un disque flou les remplace peu à peu.
+    let blur = null;
+    const blades = [...mats.values()].find((m) => m.name === 'aube');
+    if (fans.length) {
+      blades.transparent = true;
+      blur = new THREE.MeshStandardMaterial({ name: 'flou', map: blurImage(THREE), color: '#a9afb8', metalness: 0.2, roughness: 0.6, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      mats.set(blur, blur);
+      for (const o of fans) o.add(new THREE.Mesh(new THREE.CircleGeometry(o.userData.r, 48), blur));
+    }
+    // Moteur montré de près : celui de gauche le plus proche du fuselage, ou le rotor
+    const left = spinning.filter((o) => o.userData.r && o.position.x > -0.01).sort((a, b) => a.position.x - b.position.x);
+    const e = left.find((o) => o.position.x > 0.1) || left[0];
+    const engine = e ? { x: e.position.x * kw, y: e.position.y * ((kl + kw) / 2), z: e.position.z * kl, r: e.userData.r * (kl + kw) / 2, flat: e.userData.axe === 'y', kind: e.name.split('_')[0] } : null;
+    return { root, livery, blades, blur, engine, power: null, mats: [...mats.values()], legs: -(base.sol || -3) * ((kl + kw) / 2), spinning, gear, gearOut: 0 };
   }
 
   function drawScene(gl, args) {
@@ -863,7 +945,7 @@ window.Suivi3D = (function () {
 
     // Caméra : même œil et même objectif que la carte
     camera.matrix.makeBasis(new THREE.Vector3(cb, -sb, 0), new THREE.Vector3(cf * sb, cf * cb, sf), new THREE.Vector3(-sf * sb, -sf * cb, cf))
-      .setPosition(-D * sf * sb, -D * sf * cb, D * cf);
+      .setPosition(focus.x - D * sf * sb, focus.y - D * sf * cb, focus.z + D * cf);
     camera.matrixWorldNeedsUpdate = true;
     const w = gl.drawingBufferWidth, hgt = gl.drawingBufferHeight;
     const f = 1 / Math.tan(args.fov / 2), near = Math.max(0.4, (D - sizeM) * 0.15), far = 4e6;
@@ -874,15 +956,7 @@ window.Suivi3D = (function () {
       0, 0, -1, 0);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-    // Avion : tourné selon son cap, incliné selon sa montée et ses virages
-    const ch = Math.cos(pose.hdg * RAD), sh = Math.sin(pose.hdg * RAD);
-    const slope = Math.atan2((pose.vs * FT_TO_M / 60) * opts.k, Math.max(25, (pose.gs || 0) * KT_MS)) * pose.air;
-    const th = clamp(slope, -28 * RAD, 28 * RAD), ro = pose.roll * RAD;
-    const fwd = new THREE.Vector3(sh * Math.cos(th), ch * Math.cos(th), Math.sin(th));
-    const up1 = new THREE.Vector3(-sh * Math.sin(th), -ch * Math.sin(th), Math.cos(th));
-    const left0 = new THREE.Vector3(-ch, sh, 0);
-    const left = left0.clone().multiplyScalar(Math.cos(ro)).addScaledVector(up1, Math.sin(ro));
-    const up = up1.multiplyScalar(Math.cos(ro)).addScaledVector(left0, -Math.sin(ro));
+    const [left, up, fwd] = planeAxes(THREE);
     // Vu de très loin, l'avion garde une taille minimale à l'écran
     const px = (sizeM * eye) / D;
     const grow = Math.max(1, 34 / px);
@@ -988,6 +1062,7 @@ window.Suivi3D = (function () {
       <div class="v3d-ctl" id="v3d-ctl">
         <div class="v3d-seg" data-set="side" role="group" aria-label="Point de vue">
           <button type="button" data-v="arriere">Arrière</button><button type="button" data-v="gauche">Gauche</button><button type="button" data-v="droite">Droite</button><button type="button" data-v="avant">Avant</button></div>
+        <button class="v3d-engine" type="button" aria-pressed="false"></button>
         <label class="v3d-range"><span>Zoom</span><input type="range" min="0" max="1" step="0.001" data-r="zoom"><output></output></label>
         <label class="v3d-range"><span>Angle</span><input type="range" min="4" max="85" step="0.5" data-r="angle"><output></output></label>
         <label class="v3d-range" title="Multiplie la hauteur de l'avion et celle du relief"><span>Altitude</span><input type="range" min="1" max="5" step="0.5" data-r="k"><output></output></label>
@@ -1006,11 +1081,13 @@ window.Suivi3D = (function () {
     };
     q('.v3d-stop').addEventListener('click', () => setFollow(false));
     ui.more = q('.v3d-more');
+    ui.engine = q('.v3d-engine');
+    ui.engine.addEventListener('click', () => lookAtEngine(!focus.on));
     ui.more.addEventListener('click', () => showControls(ui.ctl.hidden));
     ui.ctl.addEventListener('click', (e) => {
       const b = e.target.closest('.v3d-seg button');
       if (!b) return;
-      if (b.parentElement.dataset.set === 'side') cam.azTo = SIDES[b.dataset.v];
+      if (b.parentElement.dataset.set === 'side') { if (focus.on) lookAtEngine(false); cam.azTo = SIDES[b.dataset.v]; }
       else if (opts.ground !== b.dataset.v) { opts.ground = b.dataset.v; saveOpts(); applyGround(); }
       syncControls();
     });
@@ -1037,10 +1114,13 @@ window.Suivi3D = (function () {
   const lengthTxt = (m) => (metric() ? (m < 1000 ? `${nf0.format(m)} m` : `${nf1.format(m / 1000)} km`) : (m < 1852 ? `${nf0.format(m / FT_TO_M)} ft` : `${nf1.format(m / 1852)} NM`));
   function syncControls() {
     for (const b of ui.ctl.querySelectorAll('.v3d-seg button')) {
-      const on = b.parentElement.dataset.set === 'side' ? Math.abs(turn(cam.azTo, SIDES[b.dataset.v])) < 2 : opts.ground === b.dataset.v;
+      const on = b.parentElement.dataset.set === 'side' ? !focus.on && Math.abs(turn(cam.azTo, SIDES[b.dataset.v])) < 2 : opts.ground === b.dataset.v;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     }
+    ui.engine.hidden = !view.engine;
+    if (view.engine) ui.engine.textContent = focus.on ? 'Revenir à l\'avion entier' : `Voir ${{ helice: 'l\'hélice', rotor: 'le rotor' }[view.engine.kind] || 'le moteur'} de près`;
+    ui.engine.setAttribute('aria-pressed', String(focus.on));
     const set = (k, v, text) => { const r = ui.range(k); if (document.activeElement !== r || Math.abs(r.value - v) > 0.02) r.value = v; r.parentElement.querySelector('output').textContent = text; };
     set('zoom', distToZoom(cam.distTo), lengthTxt(cam.distTo));
     set('angle', cam.angleTo, `${Math.round(cam.angleTo)}°`);
@@ -1073,7 +1153,7 @@ window.Suivi3D = (function () {
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY * (e.deltaMode ? 16 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0022))); }, { passive: false });
-    el.addEventListener('dblclick', () => { cam.azTo = OPENING; cam.angleTo = 14; cam.distTo = startDist(); syncControls(); });
+    el.addEventListener('dblclick', () => { focus.on = false; cam.azTo = OPENING; cam.angleTo = 14; cam.distTo = startDist(); syncControls(); });
   }
 
   let hudAt = 0;
@@ -1132,8 +1212,7 @@ window.Suivi3D = (function () {
     advance(dt, real);
     moveCamera(dt);
     growTrail(ts);
-    const speed = pose.ground && !(pose.gs > 1) ? 0 : 18; // hélices
-    for (const o of view.spinning) o.rotation[o.userData.axe || 'z'] += dt * speed * (o.userData.sens || 1);
+    turnEngines(dt);
     // Train sorti au sol et en finale. C'est une déduction : les données ne le disent pas.
     const out = pose.air < 0.99 || (pose.height != null && (pose.height < 60 || (pose.height < 500 && pose.vs < 200))) ? 1 : 0;
     view.gearOut += (out - view.gearOut) * part(dt, 0.8);
@@ -1236,6 +1315,7 @@ window.Suivi3D = (function () {
     hudAt = 0; updateHud(performance.now()); // valeurs affichées avant de mesurer la place libre
     measure();
     Object.assign(pad, { left: box.left, top: box.top, bottom: box.bottom });
+    Object.assign(focus, { on: false, k: 0, x: 0, y: 0, z: 0 });
     Object.assign(cam, { az: 0, azTo: OPENING, angle: 30, angleTo: 14, hdg: headingOf(p.ac), lift: 0 });
     cam.distTo = startDist();
     cam.dist = cam.distTo * 4; // petite entrée en scène : la caméra s'approche
@@ -1258,6 +1338,7 @@ window.Suivi3D = (function () {
     if (ui) ui.root.hidden = true;
     if (view) {
       for (const mat of view.mats) mat.dispose();
+      view.blur?.map.dispose();
       view.livery?.jette();
       view.sun.shadow.map?.dispose();
       if (view.renderer) view.renderer.dispose();
