@@ -941,11 +941,24 @@ window.LIVREES = (() => {
     };
   }
   // Avions privés et compagnies inconnues : deux filets de couleur, choisis d'après l'immatriculation
-  function prive(immat) {
+  const VOILURE_TOURNANTE = /^(EC|AS|A1[0-9]9|B06|B4\d\d|B505|B212|B222|R22|R44|R66|H\d{3}|S76|S92|MD|G2CA|GAZL|LYNX|UH1|EXPL|ALO|EN\d8|H60|H47)/;
+  function prive(immat, type) {
     const T = [['#1b3a6b', '#b48a3c'], ['#7c1230', '#8a9099'], ['#2b2f36', '#c8102e'], ['#0a5f73', '#c9ced4'], ['#234a35', '#b48a3c'], ['#1b3a6b', '#c8102e']];
     let n = 0;
     for (const l of String(immat || '')) n = (n * 31 + l.charCodeAt(0)) % 997;
-    const [a, b] = T[n % T.length];
+    const [a, b] = T[n % T.length], style = (n >> 3) % 3;
+    if (VOILURE_TOURNANTE.test(type) && style) { // hélicoptères : souvent peints en entier
+      const [c, e] = [['#b3202a', W], ['#16233f', '#c9ced4'], ['#1f2328', '#b48a3c'], ['#e0b02a', '#1b3a6b'], ['#14506b', W], ['#f4f6f8', '#c8102e']][n % 6];
+      return { t: null, imm: clarte(c) > 0.5 ? '#1d2531' : W, base: c, stab: c, p(d) { d.fond(c); d.fus(e, [[-0.1, -0.3], [0.2, -0.28], [0.42, -0.08], [0.6, 0.22], [0.45, -0.25], [0.2, -0.44], [-0.1, -0.46]], 0.08); d.haut(e, [[-0.5, 0.35], [1.5, 0.55], [1.5, 0.72], [-0.5, 0.52]]); } };
+    }
+    if (style === 1) return { // ventre de couleur, séparé par un filet
+      t: null, imm: a,
+      p(d) {
+        const l = [[-0.1, 0.05], [0.12, -0.1], [0.5, -0.32], [0.82, -0.28], [0.93, 0.35], [1.1, 1.1]];
+        d.fond(W); d.fus(a, [...l, [LOIN, -2], [-0.1, -2]], 0.1); d.fus(b, [...l.map(([f, h]) => [f, h + 0.13]), ...[...l].reverse().map(([f, h]) => [f, h + 0.05])], 0.1);
+        d.haut(a, [[0.25, -0.3], [0.5, 0.4], [0.9, 1.3], [LOIN, 1.3], [LOIN, -0.3]]); d.haut(b, [[0.14, -0.3], [0.39, 0.4], [0.79, 1.3], [0.86, 1.3], [0.46, 0.4], [0.2, -0.3]]);
+      },
+    };
     return {
       t: null, imm: a,
       p(d) {
@@ -1143,7 +1156,7 @@ window.LIVREES = (() => {
   const BLANCS = /^(GL|CL|F2TH|F900|FA|LJ|C[25][0-9]|C6[58]|C7|H25|BE40|ASTR|E35L|E5|PC24|PC12|B73|B75|A31|A32|A19|A20|A21|E1|D328|AT[47]|TBM|DHC6|SW|SR2|C1\d\d|P180|B190|D228|B748)/;
   // Teintes relevées sur des photos
   const TEINTES = { P8: '#c9ced1', E6: '#e6e9ea', E3TF: '#d3d7d8', E3CF: '#d3d7d8', C17: '#7d858b', C5M: '#7d858b', K35R: '#8b9298', R135: '#8b9298', C30J: '#737b80', C130: '#737b80', A400: '#8a9297', B762: '#858c92', V22: '#848c91', BE20: '#b3b9bd', B350: '#b3b9bd', Q4: '#c3c8cb', Q9: '#a4abb0',
-    F35: '#70777d', F22: '#7b838a', F16: '#7f888e', F15: '#6d757c', F18: '#969ea4', FA18: '#969ea4', F18S: '#969ea4', EUFI: '#969ea3', RFAL: '#757e85', T38: '#7d858b', F5: '#8f979d', B52: '#4a4f54', P3: '#a9b0b5', H53S: '#7a8287', H53: '#7a8287' };
+    F35: '#70777d', F22: '#7b838a', F16: '#7f888e', F15: '#6d757c', F18: '#969ea4', FA18: '#969ea4', F18S: '#969ea4', EUFI: '#969ea3', RFAL: '#757e85', T38: '#7d858b', F5: '#8f979d', B52: '#4a4f54', B1: '#565d63', U2: '#1c1e21', A10: '#858d92', P3: '#a9b0b5', H53S: '#7a8287', H53: '#7a8287' };
   function militaire(q, immat) {
     const t = String(q.type || ''), pays = paysDe(q.hex) || null, heli = HELICO.test(t), chasse = CHASSE.test(t), ecole = ECOLE.test(t);
     const us = pays === 'US', armee = us && /^\d\d-\d{5}$/.test(immat) && (heli || /^(BE|B350|C12|DH8|C56|GLF|GL|CL|C27J|SW4|Q|DHC)/.test(t)), marine = us && /^\d{6}$/.test(immat), gardes = us && /^\d{4}$/.test(immat), air = us && !armee && /^\d\d-\d{4,5}$/.test(immat);
@@ -1246,9 +1259,13 @@ window.LIVREES = (() => {
     if (o.cargo && cote === 'g' && R > 1.2) { const s = G.avant + R * 1.1; x.lineWidth = 0.04; arrondi(x, s, yh - dh - R * 0.42, s + R * 1.8, Math.min(H * 0.84, G.y2 || 99), 0.12); x.stroke(); }
     // Immatriculation, à l'arrière sous les hublots
     if (immat) {
-      const h = 0.36 * Math.sqrt(Math.max(0.6, R / 2)) * (R < 1.2 ? 0.8 : 1), m = mot(immat, '#000', { gras: 600, esp: 0.02 }), w = (h * m.width) / m.height;
+      const m = mot(immat, '#000', { gras: 600, esp: 0.02 });
+      let h = 0.36 * Math.sqrt(Math.max(0.6, R / 2)) * (R < 1.2 ? 0.8 : 1), w = (h * m.width) / m.height;
       const derniere = por.filter((p) => p[4] !== 1 && p[0] > L * 0.6).map((p) => p[0]);
-      const s = Math.min(L * 0.78, ...derniere, G.arr || 99) - 0.5 - w / 2, y = yh - dh - 0.42 - h / 2;
+      let s = Math.min(L * 0.78, ...derniere, G.arr || 99) - 0.5 - w / 2, y = yh - dh - 0.42 - h / 2;
+      if (R < 1.25 && !G.mot && !o.gris && !o.cocarde) { // petits avions et hélicoptères : grandes lettres sur l'arrière du fuselage
+        s = L * 0.755; const e = G.haut(s) - G.bas(s); h = Math.min(0.32, e * 0.62); w = (h * m.width) / m.height; y = (G.haut(s) + G.bas(s)) / 2;
+      }
       const p = x.getTransform().transformPoint(new DOMPoint(s, y)), loupe = toile(1, 1).getContext('2d', { willReadFrequently: true }); // couleur du fuselage à cet endroit
       loupe.drawImage(x.canvas, p.x, p.y, 1, 1, 0, 0, 1, 1);
       const q = loupe.getImageData(0, 0, 1, 1).data, f = (0.3 * q[0] + 0.59 * q[1] + 0.11 * q[2]) / 255;
@@ -1321,7 +1338,7 @@ window.LIVREES = (() => {
     if (l) return { o: q.cargo && !l.cargo ? { ...l, cargo: true } : l, iata: l.logo ?? window.AIRLINE_IATA?.[code], code };
     const iata = window.AIRLINE_IATA?.[q.code];
     if (iata) return { iata, auto: true };
-    const o = prive(immat);
+    const o = prive(immat, q.type);
     return { o: q.nom ? { ...o, cargo: q.cargo, t: { mot: q.nom, c: o.imm, gras: 700, pos: 'plein', k: 0.4, dy: 0.36, a: 0.42 } } : o }; // compagnie connue seulement de nom
   }
   // Renvoie tout de suite les images (nom écrit simplement), puis les repeint quand le logo est arrivé
