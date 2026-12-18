@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T15:44:23+01:00",
+  "updated": "2026-12-18T20:04:03+01:00",
   "airports": {
     "EBBR": [
       {
@@ -117,23 +117,13 @@
         "end": "2027-03-27T23:59:00+04:00"
       }
     ],
-    "VIDP": [
-      {
-        "date": "2026-12-17T12:00:00+05:30",
-        "title": "Delhi : 33 vols annulés et 119 retardés par le brouillard",
-        "summary": "Ce bilan date de jeudi 17 décembre à 8 h, heure locale. C'est le premier brouillard dense de la saison.",
-        "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/17/del-seasons-first-dense-fog-cancels-33-flights-and-delays-119-at-delhi-by-8-a-m/",
-        "severity": 1
-      }
-    ],
     "KMIA": [
       {
-        "date": "2026-12-17T23:05:05-05:00",
-        "title": "Miami : vols suspendus jeudi à cause des orages, reprise depuis",
-        "summary": "Les vols vers Miami ont été arrêtés quelques heures le 17 décembre. La suspension a été levée dans l'après-midi.",
-        "source": "CBS 21",
-        "url": "https://local21news.com/news/nation-world/ground-stop-fort-lauderdale-international-airport-miami-international-airport-thunderstorms-severe-weather-flooding-expect-delays-florida-news",
+        "date": "2026-12-18T12:00:00-05:00",
+        "title": "Miami : plus de 600 vols retardés jeudi à cause des orages",
+        "summary": "Les arrivées ont été suspendues environ quatre heures le 17 décembre, puis ont repris dans l'après-midi. Au moins 35 vols ont été annulés.",
+        "source": "Travel Tourister",
+        "url": "https://www.traveltourister.com/news/fort-lauderdale-airport-flooded-december-17-2026-fll-miami-ground-stops-216-cancellations-905-delays-jetblue-american-guide/",
         "severity": 1
       }
     ],
