@@ -10,6 +10,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 // Adresse du site : http://radar-avions.localhost (le nom en « .localhost »
 // désigne toujours cet ordinateur, sans rien installer). Pour le changer :
@@ -624,6 +625,7 @@ function sendJson(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
+const packed = new Map(); // derniers modèles 3D compressés, gardés en mémoire pour ne pas refaire le travail
 const server = http.createServer(async (req, res) => {
   // Site privé : seules les connexions venant de cet ordinateur sont acceptées
   if (!ONLINE && !ALLOW_LAN && !isLocalAddress(req.socket.remoteAddress)) {
@@ -796,11 +798,16 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Page introuvable');
     }
-    res.writeHead(200, {
-      'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': full.endsWith('.glb') ? 'max-age=86400' : 'no-cache', // modèles 3D : gardés un jour par le navigateur
+    const glb = full.endsWith('.glb'); // modèles 3D : gardés un jour par le navigateur, et envoyés compressés (deux fois plus légers)
+    const head = { 'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream', 'Cache-Control': glb ? 'max-age=86400' : 'no-cache' };
+    if (!glb || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, head); return res.end(data); }
+    const key = crypto.createHash('sha1').update(data).digest('hex');
+    const send = (small) => { res.writeHead(200, { ...head, Vary: 'Accept-Encoding', ...(small ? { 'Content-Encoding': 'gzip' } : {}) }); res.end(small || data); };
+    if (packed.has(key)) return send(packed.get(key));
+    zlib.gzip(data, { level: 6 }, (e, small) => {
+      if (!e) { packed.set(key, small); if (packed.size > 24) packed.delete(packed.keys().next().value); }
+      send(e ? null : small);
     });
-    res.end(data);
   });
 });
 
