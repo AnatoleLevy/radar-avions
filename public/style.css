@@ -787,7 +787,7 @@ body.atc-on .leaflet-bar .atc-btn { color: var(--accent) !important; }
 .v3d-map { position: absolute !important; inset: 0; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
 .v3d-map:active { cursor: grabbing; }
 body.v3d-on #map { visibility: hidden; }
-.v3d-cut { position: absolute; inset: 0; background: #05070a; opacity: 0; pointer-events: none; transition: opacity .18s ease; }
+.v3d-cut { position: absolute; inset: 0; background: #05070a; opacity: 0; pointer-events: none; transition: opacity .18s ease; display: grid; place-items: center; padding: 24px; text-align: center; color: #c9d4e2; font-size: 15px; }
 .v3d-cut.on { opacity: 1; }
 body.v3d-on #bl-stack { display: none; }
 body.v3d-on #toast { top: auto; bottom: calc(82px + var(--safe-b)); }

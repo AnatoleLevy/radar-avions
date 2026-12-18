@@ -272,7 +272,7 @@ quelques secondes (environ 1 Mo). Ensuite :
 - **Cockpit** et **Hublot** (en haut des réglages) : monte dans l'avion ! Le cockpit te place dans le siège du
   pilote, le hublot dans un siège de passager, côté gauche ou côté droit, avec l'aile dehors. Glisse sur l'image
   pour tourner la tête, molette ou pincement pour zoomer, double-clic pour regarder à nouveau tout droit.
-  **Extérieur** te ramène à la vue de départ.
+  **Extérieur** te ramène à la vue de départ. Le cockpit se charge au premier clic (environ 1 à 2 Mo).
 - **Voir le moteur de près** (dans les réglages) : la caméra se place devant un réacteur, une hélice ou le
   rotor. Le même bouton ramène à l'avion entier.
 - **À la souris ou au doigt** : glisse pour tourner autour de l'avion, molette ou pincement pour
@@ -287,10 +287,15 @@ Bon à savoir :
 - **Ce qui est vrai, ce qui est déduit** : la position, l'altitude, la vitesse, le cap et le taux de
   montée sont transmis par l'avion. L'inclinaison en virage est transmise par certains avions, sinon
   calculée. Le train d'atterrissage sorti ou rentré est une déduction : aucune donnée ne le dit.
-- **L'intérieur des avions est un modèle type**, pas la copie exacte de chaque avion : il y a un poste d'avion de
-  ligne, de petit avion, d'hélicoptère et de chasseur. Les écrans et les cadrans, eux, marchent vraiment : vitesse par rapport
-  au sol, altitude, cap, montée et inclinaison de l'avion, trajet suivi et aéroports autour. L'assiette (nez vers le haut ou vers
-  le bas) est déduite de la montée. Les avions-cargos, les chasseurs et la plupart des avions militaires n'ont pas
+- **L'intérieur des avions est un modèle type**, pas la copie exacte de chaque avion. Il y a six cockpits : Airbus
+  (petit manche sur le côté), Boeing (volant), petit avion à hélice, hélicoptère, chasseur et planeur. Un ATR ou un jet
+  privé, par exemple, reçoit celui qui ressemble à Boeing.
+- **Dans le cockpit, les écrans et les cadrans marchent vraiment** : vitesse par rapport au sol, altitude, cap, montée et
+  inclinaison de l'avion, trajet suivi et aéroports autour. L'assiette (nez vers le haut ou vers le bas) est déduite de la
+  montée. Ce que l'avion ne transmet pas reste éteint, à zéro ou marqué « --- » : essence, régime du moteur, radios…
+  Le soleil éclaire la cabine du vrai côté, selon l'heure et le cap. La nuit (thème sombre avec le fond « Plan »),
+  les inscriptions s'allument.
+- **Pas de hublot partout** : les avions-cargos, les chasseurs et la plupart des avions militaires n'ont pas
   de vue par le hublot, et les drones n'ont ni cockpit ni hublot : personne n'est à bord.
 - **Les moteurs tournent** : réacteurs, hélices et rotors. C'est une animation, pas une donnée : le régime est
   déduit du vol (plus vite en montée, plus lentement en descente et au roulage, arrêt quand l'avion est
@@ -324,6 +329,11 @@ Comment c'est fait (tout est gratuit, sans clé ni compte) :
   de droits (CC0). Pour les modifier : change les mesures dans `outils/modeles3d.mjs`, puis lance
   `node outils/modeles3d.mjs`. Augmente ensuite le nombre `MODELES` dans `public/suivi3d.js`, sinon les
   navigateurs gardent les anciens pendant un jour.
+- **Les cockpits** (fichiers `public/modeles/cabine-….glb`) sont aussi créés pour ce projet et libres de droits (CC0).
+  Les formes sont dans `outils/cabines3d.mjs` ; la lumière du ciel y est calculée à l'avance, comme pour un dessin
+  animé. Pour les refaire : `node outils/cabines3d.mjs airbus` (ou `boeing`, `leger`, `helico`, `chasse`, `planeur`),
+  une à trois minutes chacun, ou quelques secondes avec `--brouillon`. Augmente ensuite le nombre `POSTES` dans
+  `public/suivi3d.js`. Les écrans utilisent la police **B612 Mono** (licence libre OFL), créée avec Airbus pour les cockpits.
 - **Les livrées** sont dans `public/livrees.js` : le site peint l'avion au moment où tu le suis. Les logos
   viennent de pics.avs.io ; sans eux, le nom est écrit en lettres simples. Les noms, logos et couleurs des
   compagnies restent leur propriété : ils servent ici seulement à reconnaître les avions.
@@ -532,9 +542,11 @@ public/atc-antennes.json   les antennes radio publiques qui captent les avions
 public/atc.js        l'écoute du contrôle aérien : calque, lecteur, choix de l'aéroport
 public/suivi3d.js    la vue 3D du bouton « Suivre cet avion »
 public/livrees.js    la peinture des avions en 3D : une livrée par compagnie
-public/cabine.js     l'intérieur des avions en 3D : cockpits et cabine vue du hublot
-public/modeles/      les avions en 3D (glTF, libres de droits)
+public/cockpit.js    le cockpit en 3D : écrans, cadrans, soleil, ombres et reflets
+public/cabine.js     la cabine des passagers en 3D, vue du hublot
+public/modeles/      les avions et les cockpits en 3D (glTF, libres de droits)
 outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D
+outils/cabines3d.mjs   le programme qui fabrique les cockpits (avec atelier-cabine.mjs)
 public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
 render.yaml          la recette pour l'hébergeur gratuit Render (version en ligne)
 ```

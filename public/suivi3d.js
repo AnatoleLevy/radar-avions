@@ -73,7 +73,12 @@ window.Suivi3D = (function () {
   // Peinture des avions (livrees.js), chargée seulement pour la 3D ; sans elle, l'avion reste blanc
   const loadScript = (src) => new Promise((ok) => { document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: ok })); });
   const loadPaint = () => window.LIVREES || loadScript('livrees.js');
-  const loadCabin = () => window.CABINE || loadScript('cabine.js'); // intérieur des avions ; sans lui, seules les vues extérieures sont proposées
+  const loadCabin = () => window.CABINE || loadScript('cabine.js'); // cabine des passagers ; sans elle, seules les vues extérieures sont proposées
+  // Cockpits (cockpit.js et sa police d'écran, libre et gratuite) : chargés seulement quand on s'y assoit
+  const loadCockpit = () => Promise.all([
+    window.COCKPIT || loadScript('cockpit.js'),
+    document.getElementById('police-cockpit') ? null : new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { id: 'police-cockpit', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&display=swap', onload: ok, onerror: ok })); setTimeout(ok, 4000); }),
+  ]).then(() => Promise.race([Promise.all(['400', '700'].map((w) => document.fonts.load(`${w} 20px "B612 Mono"`))).catch(() => {}), new Promise((ok) => { setTimeout(ok, 3000); })]));
   function loadLibs() {
     if (!libs) {
       libs = (async () => {
@@ -523,7 +528,7 @@ window.Suivi3D = (function () {
   }
 
   // =====================================================================
-  // Vues depuis l'avion : poste de pilotage et siège près d'un hublot (intérieurs dans cabine.js)
+  // Vues depuis l'avion : poste de pilotage et siège près d'un hublot (cockpit.js et cabine.js)
   // =====================================================================
   const FOV_OUT = 36.87; // champ de vision de la vue extérieure, en degrés
   // yaw : regard vers la gauche (+) ou la droite (−) par rapport au nez ; pitch : vers le haut ; fov : champ de vision
@@ -575,16 +580,33 @@ window.Suivi3D = (function () {
     if (!seats.hublot && !seats.why) seats.why = 'Cet avion n\'a pas de hublots pour des passagers';
     return seats;
   }
+  // Les avions de ligne ont deux postes : manche en forme de volant (Boeing et autres), minimanche sur le côté (Airbus)
+  const VOLANT = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|phenom|learjet|gulf|glob|crj|rearjet)/;
+  const postOf = ({ genre, name }) => (genre === 'ligne' ? (VOLANT.test(name) ? 'boeing' : 'airbus') : name === 'glider' ? 'planeur' : genre);
+  const POSTES = 3; // à augmenter quand les fichiers « cabine-… » changent (voir MODELES)
+  async function buildPost() {
+    const my = session, { THREE, L3, seats } = view, post = postOf(seats);
+    const [gltf] = await Promise.all([new L3.GLTFLoader().loadAsync(`modeles/cabine-${post}.glb?v=${POSTES}`), loadCockpit()]);
+    if (my !== session) return;
+    // Aile, capot et rotor vus de l'intérieur : ceux du fichier quand ils ressemblent, sinon ceux du modèle 3D extérieur
+    const own = /^(helico|planeur)$/.test(post) || seats.name === 'light', scene = new THREE.Scene(), camera = new THREE.Camera();
+    camera.matrixAutoUpdate = false;
+    // Petit avion à aile basse et une hélice : son aile à lui, mais le capot et l'hélice du poste, mieux placés devant l'œil
+    const nose = post === 'leger' && !own ? view.spinning.filter((o) => /^helice/.test(o.name) && Math.abs(o.position.x) < 0.1) : [];
+    const room = COCKPIT.construit(THREE, gltf, { petit: Math.min(innerWidth, innerHeight) < 600, dehors: own || (nose.length ? 'capot' : false) });
+    const hidden = nose.slice();
+    if (nose.length) view.root.traverse((o) => { if (o.isMesh && /^(fuselage|verre|sombre|blanc|metal)$/.test(o.material.name)) hidden.push(o); });
+    Object.assign(room, { pos: seats.cockpit, scene, camera, own, hidden });
+    scene.add(room.groupe);
+    (view.rooms ||= {}).cockpit = room;
+  }
   function roomFor(mode) {
-    const { seats } = view;
     view.rooms ||= {};
-    if (!view.rooms[mode]) {
-      const boeing = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|phenom|learjet|gulf|glob|crj|rearjet)/.test(seats.name); // manche en forme de volant ; minimanche sur le côté pour les Airbus
-      const room = mode === 'hublot' ? CABINE.construit(view.THREE, 'hublot', seats.hublot.opts)
-        : CABINE.construit(view.THREE, seats.genre, { manche: boeing, viseur: /^(fighter2?|delta|f15|f35|typhoon|a10)$/.test(seats.name), cadransRonds: /^(glider|trainer|u2)$/.test(seats.name) });
-      room.pos = mode === 'hublot' ? seats.hublot.pos : seats.cockpit;
+    if (mode === 'hublot' && !view.rooms.hublot) {
+      const { pos, opts: o } = view.seats.hublot, room = CABINE.construit(view.THREE, o);
+      room.pos = pos;
       view.plane.add(room.groupe);
-      view.rooms[mode] = room;
+      view.rooms.hublot = room;
     }
     return view.rooms[mode];
   }
@@ -603,17 +625,27 @@ window.Suivi3D = (function () {
   const fovBy = (f) => { const [a, b] = fovRange(); look.fovTo = clamp(look.fovTo * f, b, a); };
 
   // Changement de vue, caché par un bref fondu : la caméra ne traverse pas l'avion
-  let cutTimer = null;
+  let cutTimer = null, cuts = 0, postJob = null;
   function setMode(mode, side = 1) {
     if (mode === look.mode && side === look.side) return;
     if (mode !== 'dehors' && (!view.seats || (mode === 'hublot' && !view.seats.hublot))) return;
-    const my = session;
+    const my = session, cut = ++cuts, still = () => my === session && phase === 'on' && cut === cuts;
     clearTimeout(cutTimer);
+    ui.cut.textContent = '';
     ui.cut.classList.add('on');
-    cutTimer = setTimeout(() => {
-      if (my !== session || phase !== 'on') return;
+    const ready = mode === 'cockpit' && !view.rooms?.cockpit ? (postJob ||= buildPost().finally(() => { postJob = null; })) : null;
+    if (ready) setTimeout(() => { if (still() && !view.rooms?.cockpit && !ui.cut.textContent) ui.cut.textContent = 'Préparation du cockpit…'; }, 500);
+    cutTimer = setTimeout(async () => {
+      try { await ready; } catch (e) {
+        console.warn('Cockpit impossible :', e);
+        if (!still()) return;
+        ui.cut.textContent = 'Le cockpit n\'a pas pu être chargé. Réessaie dans un instant.';
+        cutTimer = setTimeout(() => ui.cut.classList.remove('on'), 2400);
+        return;
+      }
+      if (!still()) return;
       enterMode(mode, side);
-      cutTimer = setTimeout(() => ui.cut.classList.remove('on'), 140);
+      cutTimer = setTimeout(() => ui.cut.classList.remove('on'), 220);
     }, 190);
   }
   function enterMode(mode, side) {
@@ -623,7 +655,10 @@ window.Suivi3D = (function () {
     Object.assign(look, { mode, side });
     if (focus.on) { lookAtEngine(false); Object.assign(cam, { az: cam.azTo, angle: cam.angleTo, dist: cam.distTo }); } // on quitte le gros plan du moteur
     focus.k = 0;
-    for (const [k, r] of Object.entries(view.rooms || {})) { r.groupe.visible = k === mode; r.groupe.scale.x = k === 'hublot' ? side : 1; r.groupe.position.set(r.pos[0] * r.groupe.scale.x, r.pos[1], r.pos[2]); }
+    const cabin = view.rooms?.hublot;
+    if (cabin) { cabin.groupe.visible = mode === 'hublot'; cabin.groupe.scale.x = side; cabin.groupe.position.set(cabin.pos[0] * side, cabin.pos[1], cabin.pos[2]); }
+    view.root.visible = !(mode === 'cockpit' && view.rooms.cockpit.own);
+    for (const o of view.rooms?.cockpit?.hidden || []) o.visible = mode !== 'cockpit';
     view.trail.visible = view.marks.visible = !inside();
     ui.root.classList.toggle('v3d-in', inside());
     if (inside()) {
@@ -657,7 +692,7 @@ window.Suivi3D = (function () {
     }
     const level = pose.ground || Math.abs(pose.vs) < 100;
     const slope = Math.atan2(pose.vs * FT_TO_M / 60, Math.max(25, (pose.gs || 0) * KT_MS)) / RAD * pose.air;
-    return { ...dataSlow, roulis: pose.roll, assiette: clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: pose.gs || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0,
+    return { ...dataSlow, roulis: pose.roll, assiette: clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: pose.gs || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0, lat: pose.lat, lon: pose.lon, train: view.gearOut, arrete: view.power < 0.01,
       altTxt: pose.ground ? 'Au sol' : vAlt(Math.round(pose.alt))[0], vitTxt: vSpeed(pose.gs)[0], vsTxt: pose.ground ? '—' : vVRate(level ? 0 : Math.round(pose.vs / 10) * 10)[0] };
   }
 
@@ -1067,6 +1102,11 @@ window.Suivi3D = (function () {
     view.power = view.power == null ? goal : view.power + (goal - view.power) * part(dt, 1.8); // ils accélèrent et ralentissent en douceur
     const speed = view.power < 0.01 ? 0 : 20 * view.power; // tours ralentis exprès : à la vraie vitesse, on ne verrait rien tourner
     for (const o of view.spinning) o.rotation[o.userData.axe || 'z'] += dt * speed * (o.userData.sens || 1);
+    if (view.props) { // vu de l'intérieur, l'œil ne suit plus les pales : il reste un disque presque transparent
+      const on = inside() && view.power > 0.25;
+      view.props.cut.value = on ? 0.18 : 9;
+      for (const d of view.props.discs) d.visible = on;
+    }
     if (!view.blur) return;
     const k = clamp((view.power - 0.25) / 0.3, 0, 1);
     view.blades.opacity = lerp(1, 0.16, k);
@@ -1119,11 +1159,30 @@ window.Suivi3D = (function () {
       mats.set(blur, blur);
       for (const o of fans) o.add(new THREE.Mesh(new THREE.CircleGeometry(o.userData.r, 48), blur));
     }
+    // Hélices vues du cockpit ou du hublot : au-delà du cône, les pales laissent la place à un disque flou
+    const turning = spinning.filter((o) => /^helice/.test(o.name) && o.userData.r), pale = [...mats.values()].find((m) => m.name === 'pale');
+    let props = null;
+    if (turning.length && pale && !spinning.some((o) => /^rotor/.test(o.name))) {
+      const cut = { value: 9 }, R = turning[0].userData.r.toFixed(3);
+      pale.onBeforeCompile = (s) => {
+        s.uniforms.uCoupe = cut;
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPale;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPale = position.xy;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPale; uniform float uCoupe;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (length(vPale) > uCoupe * ${R}) discard;`);
+      };
+      pale.customProgramCacheKey = () => 'pale' + R;
+      const flou = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        vertexShader: 'varying vec2 q; void main() { q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: 'varying vec2 q; void main() { float r = length(q), s = pow(.5 + .5 * cos(atan(q.y, q.x) * 3.), 5.), f = smoothstep(.12, .3, r) * smoothstep(1., .8, r); gl_FragColor = vec4(vec3(.1, .105, .11), f * (.025 + .09 * s)); }',
+      });
+      mats.set(flou, flou);
+      props = { cut, discs: turning.map((o) => { const d = new THREE.Mesh(new THREE.CircleGeometry(o.userData.r, 64), flou); d.visible = false; d.renderOrder = 4; o.add(d); return d; }) };
+    }
     // Moteur montré de près : celui de gauche le plus proche du fuselage, ou le rotor
     const left = spinning.filter((o) => o.userData.r && o.position.x > -0.01).sort((a, b) => a.position.x - b.position.x);
     const e = left.find((o) => o.position.x > 0.1) || left[0];
     const engine = e ? { x: e.position.x * kw, y: e.position.y * ((kl + kw) / 2), z: e.position.z * kl, r: e.userData.r * (kl + kw) / 2, flat: e.userData.axe === 'y', kind: e.name.split('_')[0] } : null;
-    return { root, livery, blades, blur, engine, seats, power: null, mats: [...mats.values()], legs: -(base.sol || -3) * ((kl + kw) / 2), spinning, gear, gearOut: 0 };
+    return { root, livery, blades, blur, engine, seats, props, power: null, mats: [...mats.values()], legs: -(base.sol || -3) * ((kl + kw) / 2), spinning, gear, gearOut: 0 };
   }
 
   function drawScene(gl, args) {
@@ -1171,6 +1230,26 @@ window.Suivi3D = (function () {
     renderer.resetState();
     renderer.setViewport(0, 0, w, hgt);
     renderer.render(scene, camera);
+    if (IN && look.mode === 'cockpit') drawPost(gl, w, hgt);
+  }
+
+  // Cockpit : dessiné par-dessus, dans le repère de l'avion (au centimètre près, même loin de tout), avec sa propre lumière
+  function drawPost(gl, w, hgt) {
+    const { THREE, renderer, plane, camera, sun } = view, room = view.rooms.cockpit, cam3 = room.camera, near = 0.03, far = 60;
+    if (!room.vu) { room.prepare(renderer, room.scene); renderer.resetState(); renderer.setViewport(0, 0, w, hgt); room.vu = true; }
+    cam3.matrix.copy(plane.matrix).multiply(new THREE.Matrix4().makeTranslation(...room.pos)).invert().multiply(camera.matrix);
+    cam3.matrixWorldNeedsUpdate = true;
+    cam3.projectionMatrix.copy(camera.projectionMatrix);
+    cam3.projectionMatrix.elements[10] = (far + near) / (near - far);
+    cam3.projectionMatrix.elements[14] = (2 * far * near) / (near - far);
+    cam3.projectionMatrixInverse.copy(cam3.projectionMatrix).invert();
+    const dir = sun.position.clone().normalize(), axes = planeAxes(THREE);
+    room.eclaire(new THREE.Vector3(...axes.map((a) => a.dot(dir))), sun.color, view.night ? 1 : 0);
+    const { toneMapping } = renderer;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.clearDepth();
+    renderer.render(room.scene, cam3);
+    renderer.toneMapping = toneMapping;
   }
 
   // Ciel : celui de MapLibre ignore le décalage de l'image (panneaux ouverts), son horizon tombe à côté en virage.
@@ -1226,7 +1305,7 @@ window.Suivi3D = (function () {
     const def = groundDef(), dark = groundDark(def);
     for (const id of view.groundIds) { m.removeLayer(id); m.removeSource(id); }
     view.groundIds = [];
-    const night = opts.ground !== 'satellite' && dark;
+    const night = view.night = opts.ground !== 'satellite' && dark;
     const haze = night ? '#2a2f3a' : '#d3e2ee'; // brume de l'horizon, visible aussi là où les images ne sont pas encore arrivées
     m.setPaintProperty('vide', 'background-color', haze);
     ui.map.style.backgroundColor = haze; // sinon, fine ligne noire entre la carte et le ciel
@@ -1531,7 +1610,7 @@ window.Suivi3D = (function () {
       canvasContextAttributes: { antialias: true }, pixelRatio: Math.min(devicePixelRatio || 1, 2), fadeDuration: 200,
     });
     const o = { x: S[0].x, y: S[0].y, s: perMetre(S[0].lat) };
-    view = { m, THREE, ...buildScene(THREE), groundIds: [], tilt: 1, bearing: 0, s: o.s, eye: 1000, pxm: 0.001, origin: o, startT: T, past: [], live: [] };
+    view = { m, THREE, L3, ...buildScene(THREE), groundIds: [], tilt: 1, bearing: 0, s: o.s, eye: 1000, pxm: 0.001, origin: o, startT: T, past: [], live: [] };
     Object.assign(view, dressModel(THREE, gltf, p, name));
     // Ombres de l'avion sur lui-même (aile et dérive sur le fuselage)
     const { shadow } = view.sun, half = sizeM * 0.62;
@@ -1576,7 +1655,7 @@ window.Suivi3D = (function () {
     Object.assign(pad, { left: box.left, top: box.top, bottom: box.bottom });
     Object.assign(focus, { on: false, k: 0, x: 0, y: 0, z: 0 });
     Object.assign(look, { mode: 'dehors', side: 1 });
-    ui.root.classList.remove('v3d-in'); ui.cut.classList.remove('on');
+    ui.root.classList.remove('v3d-in'); ui.cut.classList.remove('on'); postJob = null;
     Object.assign(cam, { az: 0, azTo: OPENING, angle: 30, angleTo: 14, hdg: headingOf(p.ac), lift: 0 });
     cam.distTo = startDist();
     cam.dist = cam.distTo * 4; // petite entrée en scène : la caméra s'approche
