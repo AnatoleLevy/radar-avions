@@ -582,7 +582,7 @@ window.Suivi3D = (function () {
   }
   // Les avions de ligne ont deux postes : manche en forme de volant (Boeing et autres), minimanche sur le côté (Airbus)
   const VOLANT = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|phenom|learjet|gulf|glob|crj|rearjet)/;
-  const postOf = ({ genre, name }) => (genre === 'ligne' ? (VOLANT.test(name) ? 'boeing' : 'airbus') : name === 'glider' ? 'planeur' : genre);
+  const postOf = ({ genre, name }) => (genre === 'ligne' ? (/^b74/.test(name) ? 'jumbo' : VOLANT.test(name) ? 'boeing' : 'airbus') : name === 'glider' ? 'planeur' : genre);
   const POSTES = 3; // à augmenter quand les fichiers « cabine-… » changent (voir MODELES)
   async function buildPost() {
     const my = session, { THREE, L3, seats } = view, post = postOf(seats);
@@ -596,6 +596,9 @@ window.Suivi3D = (function () {
     const room = COCKPIT.construit(THREE, gltf, { petit: Math.min(innerWidth, innerHeight) < 600, dehors: own || (nose.length ? 'capot' : false) });
     const hidden = nose.slice();
     if (nose.length) view.root.traverse((o) => { if (o.isMesh && /^(fuselage|verre|sombre|blanc|metal)$/.test(o.material.name)) hidden.push(o); });
+    // Le poste a ses propres vitres et essuie-glaces. Et depuis un avion de ligne, les pilotes ne voient pas leur nez : seulement les ailes
+    const skin = seats.genre === 'ligne' ? /^(essuie|fuselage|verre|cadre|masque|sombre)$/ : /^essuie$/;
+    view.root.traverse((o) => { if (o.isMesh && skin.test(o.material.name) && !hidden.includes(o)) hidden.push(o); });
     Object.assign(room, { pos: seats.cockpit, scene, camera, own, hidden });
     scene.add(room.groupe);
     (view.rooms ||= {}).cockpit = room;
@@ -774,7 +777,7 @@ window.Suivi3D = (function () {
     const v = t && VARIANTS.find(([shape, , re]) => shape === p.shape && re.test(t));
     return v ? v[1] : SHAPES.all.includes(p.shape) ? p.shape : 'narrow';
   }
-  const MODELES = 9; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 11; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
   function loadModel(L3, name) {
     if (!models.has(name)) {

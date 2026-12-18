@@ -40,7 +40,8 @@ const MATIERES = {
   blanc: { c: [0.92, 0.93, 0.94], m: 0, r: 0.5 },
   jambe: { c: [0.8, 0.82, 0.84], m: 0.1, r: 0.45 }, // train d'atterrissage : jamais peint aux couleurs de la compagnie
   masque: { c: [0.012, 0.013, 0.016], m: 0.1, r: 0.25 }, // contour noir des vitres (A350, A330neo)
-  verre: { c: [0.015, 0.025, 0.045], m: 0.3, r: 0.12 },
+  verre: { c: [0.014, 0.02, 0.026], m: 0.25, r: 0.07 },
+  essuie: { c: [0.03, 0.032, 0.036], m: 0.2, r: 0.55 }, // essuie-glaces : cachés dans la vue du cockpit, qui a les siens
   pale: { c: [0.05, 0.055, 0.065], m: 0.1, r: 0.5 },
   disque: { c: [0.55, 0.58, 0.62], m: 0, r: 0.9, a: 0.16 }, // hélice qui tourne vite : disque transparent
   // Avions militaires et véhicules : couleurs fixes
@@ -180,7 +181,7 @@ function fuselage(o) {
     }
     return { l: R * k, h: H * kh, y };
   };
-  const point = (s, a) => {
+  const pointRond = (s, a) => {
     const p = profil(s);
     const sa = Math.sin(a), ca = Math.cos(a);
     const e = o.carre ?? 2; // 2 = ellipse ; plus grand = section plus carrée
@@ -194,13 +195,31 @@ function fuselage(o) {
         const g = Math.max(0, k - Math.abs(t - t0)) / k, tt = Math.max(t, t0) + g * g * k * 0.25 * borne((s - bosse.de) / 2, 0, 1) * borne((bosse.a - s) / 3, 0, 1);
         x = tt * sa; y = p.y + tt * ca;
       }
-      if (o.plat && s > o.plat.de && s < o.plat.a) { // pare-brise plat : la surface est rabotée jusqu'au plan de la vitre
-        const [A, B, C] = o.plat.coins; let n = norme(cross(sub(B, A), sub(C, A))); if (n[1] < 0) n = n.map((v) => -v);
-        const gx = Math.abs(x), d = n[0] * (gx - A[0]) + n[1] * (y - A[1]) + n[2] * (-s - A[2]), k = n[0] * Math.abs(sa) + n[1] * ca;
-        if (d > 0 && k > 0.2) { const r = (d / k) * lisser((y - o.plat.bas) / 0.46); x -= r * sa; y -= r * ca; }
-      }
     }
     return [x, y, -s];
+  };
+  // Vitres du poste : les vraies sont des panneaux plats. Le nez est taillé en facettes : sur chaque vitre la surface
+  // rejoint le plan des coins, entre deux vitres elle passe d'un plan à l'autre, et plus loin elle redevient ronde.
+  const facettes = [], plat = o.bordPlat ?? 0.06, fondu = o.fondu ?? 0.2; // largeur plate autour de la vitre : le cadre s'y pose
+  const point = (s, a, creux = 0) => {
+    const p = pointRond(s, a);
+    if (!facettes.length || s < facettes.de || s > facettes.a) return p;
+    const q = [Math.abs(p[0]), p[1], p[2]], sa = Math.abs(Math.sin(a)), ca = Math.cos(a);
+    let W = 0, D = 0, pres = 9, taille = 9, bord = 9;
+    for (const F of facettes) {
+      const k = F.n[0] * sa + F.n[1] * ca, u = dot(sub(q, F.mil), F.u), v = dot(sub(q, F.mil), F.v), e = dot(F.n, sub(q, F.mil)) - F.bombe(u, v);
+      if (k < 0.2 || Math.abs(e) > 0.5) continue;
+      const d0 = horsDe(F.P, u, v), d = d0 - plat;
+      let delta = borne(-e / k, -0.45, 0.25);
+      if (delta > 0) delta *= 1 - lisser(d0 / (o.bourrelet ?? 0.07)); // hors de la vitre, la tôle retrouve vite sa rondeur : pas de bourrelet
+      bord = Math.min(bord, d0);
+      if (d0 <= 1e-4) taille = Math.min(taille, delta); // sur la vitre : exactement son plan
+      else { const w = (lisser((k - 0.2) / 0.35) * (1 - lisser((Math.abs(e) - 0.2) / 0.3)) + 1e-6) / (d0 * d0); W += w; D += w * delta; pres = Math.min(pres, Math.max(0, d)); } // entre deux vitres : passage progressif d'un plan à l'autre, sans pli
+    }
+    if (taille < 9) { W = 1; D = taille; pres = 0; }
+    if (!W || pres > fondu) return p;
+    const t = (D / W) * (1 - lisser(pres / fondu)) * (o.plan ?? 1) - (bord < (o.creuxBord ?? 0.02) ? creux : 0);
+    return [p[0] + t * Math.sin(a), p[1] + t * ca, p[2]];
   };
   // Angle du point de la surface qui se trouve à la hauteur y (vue de profil)
   const angleDe = (s, y) => {
@@ -217,7 +236,15 @@ function fuselage(o) {
     if (n[0] * p[0] + n[1] * (p[1] - c.y) < 0) n = n.map((v) => -v);
     return n;
   };
-  const N = o.cotes ?? (T ? 52 : 36);
+  // Coins des vitres : [s, hauteur], [s, null] sur l'axe de l'avion, [s, null, x] à x mètres de l'axe
+  const angleX = (s, x) => { let a = 0, b = Math.PI / 2; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (point(s, m)[0] < x) a = m; else b = m; } return (a + b) / 2; };
+  const panneaux = T && (o.vitres || []).map((coins) => coins.map(([s, y, x]) => [s, (y === null ? (x ? angleX(s, x) : angleX(s, 0.045)) : angleDe(s, y)) / RAD]));
+  if (panneaux) {
+    const F = panneaux.map((q) => planDes(q.map(([s, a]) => pointRond(s, a * RAD))));
+    const S = panneaux.flat().map((q) => q[0]);
+    facettes.push(...F); facettes.de = Math.min(...S) - fondu - 0.2; facettes.a = Math.max(...S) + fondu + 0.2;
+  }
+  const N = o.cotes ?? (T ? 52 : 36), tour = Array.from({ length: N }, (_, j) => (j / N) * 2 * Math.PI);
   let pas = [];
   if (T) {
     pas.push(0, 0.004, 0.016, 0.04, 0.08, 0.14);
@@ -227,7 +254,7 @@ function fuselage(o) {
     }
     pas.push(L);
     for (let v = o.bosse ? 6 : 99; v < (o.bosse ? o.bosse.haut[o.bosse.haut.length - 1][0] : 0); v += 1.2) pas.push(v);
-    for (let v = 3.6; o.bosse && v < 7; v += 0.12) pas.push(v); // cockpit du 747 : surface plus fine sous les vitres
+    if (facettes.length) { const a = Math.max(0.2, facettes.de), b = facettes.a; pas = pas.filter((v) => v < a - 0.04 || v > b + 0.04); pas.push(a, b); }
   } else {
   for (const u of [0.0015, 0.012, 0.04, 0.09, 0.16, 0.25, 0.36, 0.48, 0.62, 0.8]) pas.push(nez * u);
   const milieu = o.pasMilieu || Math.max(2, Math.round((L - nez - queue) / (R * 2.5)));
@@ -235,9 +262,20 @@ function fuselage(o) {
   for (const u of [0.12, 0.24, 0.36, 0.48, 0.6, 0.71, 0.81, 0.9, 0.96, 1]) pas.push(L - queue + queue * u);
   }
   pas.sort((a, b) => a - b);
-  pas = pas.filter((v, i) => !i || v - pas[i - 1] > 0.004);
-  const anneaux = pas.map((s) => Array.from({ length: N }, (_, j) => point(s, (j / N) * 2 * Math.PI)));
-  const maille = tube(o.mat || 'fuselage', anneaux);
+  pas = pas.filter((v, i) => !i || v - pas[i - 1] > (v > 0.3 ? 0.03 : 0.004));
+  const maille = new Maille(), anneau = (T2, s) => T2.map((a) => point(s, a, 0.022)); // sous les vitres, la tôle est un peu en retrait : elle ne peut pas les traverser
+  if (!facettes.length) maille.ajoute(tube(o.mat || 'fuselage', pas.map((s) => anneau(tour, s))));
+  else {
+    // Autour des vitres : des points bien plus serrés, sur la moitié haute. Aux deux raccords, les points ajoutés sont confondus avec les autres : aucune fente
+    const de = Math.max(0.2, facettes.de), a = facettes.a, K = 4, n = Math.round((a - de) / 0.045), haut = (t) => Math.cos(t) > -0.3;
+    const serre = (s, bord) => tour.flatMap((t, j) => {
+      const t2 = t + (2 * Math.PI) / N; if (!haut(t) && !haut(t2)) return [point(s, t, 0.022)];
+      return Array.from({ length: K }, (_, i) => (bord ? point(s, i < K / 2 ? t : t2) : point(s, lerp(t, t2, i / K), 0.022)));
+    });
+    maille.ajoute(tube(o.mat || 'fuselage', pas.filter((v) => v <= de).map((s) => anneau(tour, s)), { fin: false }));
+    maille.ajoute(tube(o.mat || 'fuselage', Array.from({ length: n + 1 }, (_, i) => serre(lerp(de, a, i / n), !i || i === n)), { debut: false, fin: false }));
+    maille.ajoute(tube(o.mat || 'fuselage', pas.filter((v) => v >= a).map((s) => anneau(tour, s)), { debut: false }));
+  }
 
   // Pièce collée sur le fuselage (vitre, hublot) : quadrilatère (s, angle) suivant la surface
   const colle = (mat, coins, { n = 3, dec = 0.012 } = {}) => {
@@ -261,21 +299,87 @@ function fuselage(o) {
     return lobe ? Math.atan2(p[0], p[1] - q.y) : Math.atan2(p[0] / q.l, (p[1] - q.y) / q.h);
   };
   const vitre = (mat, coins, opts) => vitreSur({ point, normale, angleEn }, mat, coins, opts);
-  return { maille, point, normale, profil, colle, vitre, angleDe, R, H, L };
+  return { maille, point, normale, profil, colle, vitre, angleDe, angleX, angleEn, panneaux, R, H, L };
 }
 
-// Vitres mesurées sur la vue de profil : coins [s, hauteur], ou [s, null] sur l'axe de l'avion (dessus du nez)
-function vitres(m, f, liste, matiere = 'verre', dec = 0.016, cadre = 0) {
-  for (const coins of liste) {
-    const q = coins.map(([s, y]) => [s, y === null ? (matiere === 'verre' ? 2 : 0) : f.angleDe(s, y) / RAD]);
-    if (matiere !== 'verre') { m.symetrique(f.colle(matiere, q, { n: 6, dec })); continue; }
-    if (cadre) { // encadrement de métal clair bien visible (747)
-      m.symetrique(f.vitre('cadre', q, { dec: 0.008, marge: cadre, rond: 0.06 })).symetrique(f.vitre('sombre', q, { dec: 0.015, marge: 0.012, rond: 0.06 })).symetrique(f.vitre('verre', q, { dec: 0.021, rond: 0.05 }));
-      continue;
-    }
-    m.symetrique(f.vitre('sombre', q, { dec: 0.009, marge: 0.028, rond: 0.1 })); // joint
-    m.symetrique(f.vitre('verre', q, { dec }));
+// Plan moyen d'une vitre, avec ses deux axes et son contour dans ce plan
+function planDes(C) {
+  const n0 = C.length, mil = C.reduce((t, c) => t.map((v, i) => v + c[i] / n0), [0, 0, 0]);
+  let n = [0, 0, 0]; // méthode de Newell : marche pour un contour de 3 à 6 coins pas tout à fait plat
+  C.forEach((a, i) => { const b = C[(i + 1) % n0], c = cross(sub(a, mil), sub(b, mil)); n = n.map((v, k) => v + c[k]); });
+  n = norme(n); if (n[0] * mil[0] + n[1] * Math.abs(mil[1]) < 0) n = n.map((v) => -v);
+  const u = norme(sub(sub(C[1], C[0]), n.map((v) => v * dot(n, sub(C[1], C[0]))))), v = cross(n, u);
+  let P = C.map((c) => [dot(sub(c, mil), u), dot(sub(c, mil), v)]);
+  const aire = P.reduce((t, a, i) => { const b = P[(i + 1) % n0]; return t + a[0] * b[1] - a[1] * b[0]; }, 0);
+  // Les coins mesurés ne sont pas toujours dans un même plan : un léger vrillage rattrape l'écart
+  const h = C.map((c) => dot(n, sub(c, mil))), M = P.map(([a, b]) => [1, a, b, a * b]);
+  let X = [0, 0, 0, 0];
+  if (n0 > 3) {
+    const A = [0, 1, 2, 3].map((i) => [...[0, 1, 2, 3].map((j) => M.reduce((t, q) => t + q[i] * q[j], 0) + (i === j ? 1e-9 : 0)), M.reduce((t, q, k) => t + q[i] * h[k], 0)]);
+    for (let i = 0; i < 4; i++) { let k = i; for (let j = i; j < 4; j++) if (Math.abs(A[j][i]) > Math.abs(A[k][i])) k = j; [A[i], A[k]] = [A[k], A[i]]; for (let j = 0; j < 4; j++) if (j !== i) { const g = A[j][i] / A[i][i]; for (let c = i; c < 5; c++) A[j][c] -= g * A[i][c]; } }
+    X = [0, 1, 2, 3].map((i) => A[i][4] / A[i][i]);
   }
+  if (aire < 0) P = P.reverse();
+  return { mil, n, u, v, P, bombe: (a, b) => X[0] + X[1] * a + X[2] * b + X[3] * a * b };
+}
+// Distance d'un point au contour : négative ou nulle à l'intérieur
+function horsDe(P, x, y) {
+  let dedans = true, d = 1e9;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], ex = b[0] - a[0], ey = b[1] - a[1], px = x - a[0], py = y - a[1];
+    if (ex * py - ey * px < 0) dedans = false;
+    const t = borne((px * ex + py * ey) / (ex * ex + ey * ey), 0, 1); d = Math.min(d, Math.hypot(px - t * ex, py - t * ey));
+  }
+  return dedans ? 0 : d;
+}
+// Vitres du poste de pilotage. cadre = largeur de l'encadrement de métal (0 = aucun)
+function vitres(m, f, { cadre = 0.032, joint = 0.013, essuie = 'dedans', masque } = {}) {
+  if (masque) m.symetrique(bandeau(f, masque));
+  // Le cadre s'arrête à mi-chemin de la vitre voisine
+  const C3 = f.panneaux.map((q) => q.map(([s, a]) => f.point(s, a * RAD))), moitieVide = (i) => C3[i].map((a, k) => {
+    const b = C3[i][(k + 1) % C3[i].length], mil = a.map((v, c) => (v + b[c]) / 2), autres = [...C3.filter((_, j) => j !== i), C3[i].map(([x, y, z]) => [-x, y, z])];
+    let d = 9;
+    for (const O of autres) O.forEach((p, j) => { const e = sub(O[(j + 1) % O.length], p), t = borne(dot(sub(mil, p), e) / dot(e, e), 0, 1); d = Math.min(d, Math.hypot(...sub(mil, p.map((v, c) => v + e[c] * t)))); });
+    return d / 2;
+  });
+  f.panneaux.forEach((q, i) => {
+    const place = moitieVide(i), M = (v) => place.map((d) => Math.min(v, d));
+    if (cadre && !masque) m.symetrique(f.vitre('cadre', q, { dec: 0.007, marge: M(cadre + joint), rond: 0.075, dedans: 0.004 }));
+    m.symetrique(f.vitre('sombre', q, { dec: masque ? 0.016 : 0.011, marge: M(joint), rond: 0.06, dedans: 0.012 }));
+    m.symetrique(f.vitre('verre', q, { dec: masque ? 0.019 : 0.014, rond: 0.05 }));
+    if (!i && essuie) m.symetrique(essuieGlace(f, q, essuie));
+  });
+}
+// Contour noir des vitres (A350, A330neo) : bande lisse entre deux courbes. bas et haut = [[s, hauteur ou null], …]
+function bandeau(f, { bas, haut }) {
+  const m = new Maille(), n = 64, k = 14;
+  const ligne = (L) => {
+    const A = L.map(([s, y]) => [s, y === null ? 0 : f.angleDe(s, y)]);
+    return (t) => { const x = t * (A.length - 1), i = Math.min(A.length - 2, Math.floor(x)), u = x - i, q = (j) => A[borne(j, 0, A.length - 1)]; return [0, 1].map((c) => { const [a, b, d, e] = [q(i - 1)[c], q(i)[c], q(i + 1)[c], q(i + 2)[c]]; return 0.5 * (2 * b + (d - a) * u + (2 * a - 5 * b + 4 * d - e) * u * u + (3 * b - a - 3 * d + e) * u ** 3); }); };
+  };
+  const B = ligne(bas), H = ligne(haut);
+  const P = (i, j) => { const a = B(i / n), b = H(i / n), s = lerp(a[0], b[0], j / k), g = lerp(a[1], b[1], j / k), p = f.point(s, g), v = f.normale(s, g); return p.map((c, d) => c + v[d] * 0.012); };
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) {
+    const [a, b, c, d] = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], g = cross(sub(c, a), sub(d, b));
+    if (g[0] + g[1] > 0) m.quad('masque', a, b, c, d); else m.quad('masque', a, d, c, b);
+  }
+  return m;
+}
+// Essuie-glace posé le long du bord bas du pare-brise ; son axe est près du milieu de l'avion (« dedans ») ou vers le côté (« dehors »)
+function essuieGlace(f, q, cote) {
+  const C = q.map(([s, a]) => f.point(s, a * RAD)), { n } = planDes(C), m = new Maille(), bas = C.length > 4 ? [C[0], C[1], C[2]] : [C[0], C[1]];
+  const [A, B] = bas.length > 2 ? [bas[1], bas[2]] : bas, e = norme(sub(B, A)), mil = C.reduce((t, c) => t.map((v, i) => v + c[i] / C.length), [0, 0, 0]);
+  let o = norme(cross(n, e)); if (dot(o, sub(mil, A)) > 0) o = o.map((v) => -v);
+  const P = (t, bord, haut) => {
+    const p = A.map((v, i) => lerp(v, B[i], t) + o[i] * bord), z = -p[2], a = f.angleEn(p, z), r = f.point(z, a), g = f.normale(z, a);
+    return r.map((v, i) => v + g[i] * haut);
+  };
+  const axe = cote === 'dehors' ? 0.8 : 0.14, bout = cote === 'dehors' ? 0.08 : 0.94, pied = cote === 'dehors' ? 0.97 : 0.02, N = 8;
+  for (let i = 0; i < N; i++) m.ajoute(cylindre('essuie', P(lerp(pied, bout, i / N), -0.02, 0.032), P(lerp(pied, bout, (i + 1) / N), -0.02, 0.032), 0.01, 6)); // balai
+  const coude = (t) => P(lerp(axe, (pied + bout) / 2, t), lerp(0.085, -0.02, t), lerp(0.03, 0.046, t));
+  for (let i = 0; i < 4; i++) m.ajoute(cylindre('essuie', coude(i / 4), coude((i + 1) / 4), 0.012, 6)); // bras
+  m.ajoute(cylindre('essuie', P(axe, 0.085, -0.03), P(axe, 0.085, 0.036), 0.026, 10)); // axe
+  return m;
 }
 
 // Coque : section « superellipse » variable (avions légers, militaires, hélicoptère, véhicule).
@@ -340,27 +444,43 @@ function peau(matiere, secs, s0, s1, a0, a1, { dec = 0.015, n = 6, biais = 0 } =
 }
 
 // Vitre posée sur la surface : contour à bords droits et coins arrondis. coins = [[s, angle en degrés], …] (3 à 6 coins)
-function vitreSur({ point, normale, angleEn }, mat, coins, { dec = 0.016, rond = 0.07, marge = 0 } = {}) {
+function vitreSur({ point, normale, angleEn }, mat, coins, { dec = 0.016, rond = 0.07, marge = 0, dedans = 0 } = {}) {
   const m = new Maille(), C = coins.map(([s, a]) => point(s, a * RAD)), n = C.length;
   const mil = C.reduce((t, c) => t.map((v, i) => v + c[i] / n), [0, 0, 0]);
-  const B = C.map((c) => { const d = sub(c, mil), l = Math.hypot(...d) || 1; return c.map((v, i) => v + (d[i] / l) * marge * 1.3); });
+  const F = planDes(C); // chaque bord est écarté de « marge » : un cadre de largeur régulière
+  const bords = (marge) => C.map((c, i) => {
+    if (!marge) return c;
+    const m1 = marge[(i + n - 1) % n] ?? marge, m2 = marge[i] ?? marge;
+    const dehors2 = (a, b) => { let g = norme(cross(F.n, sub(b, a))); if (dot(g, sub(mil, a)) > 0) g = g.map((v) => -v); return g; };
+    const g1 = dehors2(C[(i + n - 1) % n], c), g2 = dehors2(c, C[(i + 1) % n]), w = dot(g1, g2), D = Math.max(0.2, 1 - w * w), k1 = (m1 - m2 * w) / D, k2 = (m2 - m1 * w) / D;
+    return c.map((v, d) => v + g1[d] * k1 + g2[d] * k2);
+  });
   const surface = (p) => { // ramène un point sur la peau de l'avion
     const s = Math.max(0.01, -p[2]), a = angleEn(p, s), r = point(s, a), nn = normale(s, a);
     return r.map((v, i) => v + nn[i] * dec);
   };
-  const tour = [];
-  for (let i = 0; i < n; i++) {
-    const a = B[(i + n - 1) % n], b = B[i], c = B[(i + 1) % n], lab = Math.hypot(...sub(a, b)), lbc = Math.hypot(...sub(c, b));
-    const r = Math.min(rond, lab * 0.4, lbc * 0.4), P = b.map((v, k) => v + ((a[k] - v) / lab) * r), Q = b.map((v, k) => v + ((c[k] - v) / lbc) * r);
-    for (let j = 0; j <= 4; j++) { const t = j / 4; tour.push(b.map((v, k) => (1 - t) ** 2 * P[k] + 2 * t * (1 - t) * v + t * t * Q[k])); }
-    const A2 = C.length && B[(i + 1) % n], r2 = Math.min(rond, lbc * 0.4), Z = A2.map((v, k) => v + ((b[k] - v) / lbc) * r2);
-    for (let j = 1; j < 5; j++) tour.push(Q.map((v, k) => lerp(v, Z[k], j / 5)));
-  }
+  const contourA = (marge) => {
+    const B = bords(marge), tour = [];
+    for (let i = 0; i < n; i++) {
+      const a = B[(i + n - 1) % n], b = B[i], c = B[(i + 1) % n], lab = Math.hypot(...sub(a, b)), lbc = Math.hypot(...sub(c, b));
+      const r = Math.min(rond, lab * 0.4, lbc * 0.4), P = b.map((v, k) => v + ((a[k] - v) / lab) * r), Q = b.map((v, k) => v + ((c[k] - v) / lbc) * r);
+      for (let j = 0; j <= 4; j++) { const t = j / 4; tour.push(b.map((v, k) => (1 - t) ** 2 * P[k] + 2 * t * (1 - t) * v + t * t * Q[k])); }
+      const A2 = C.length && B[(i + 1) % n], r2 = Math.min(rond, lbc * 0.4), Z = A2.map((v, k) => v + ((b[k] - v) / lbc) * r2);
+      for (let j = 1; j < 8; j++) tour.push(Q.map((v, k) => lerp(v, Z[k], j / 8)));
+    }
+    return tour;
+  };
+  const tour = contourA(marge);
   const anneau = (k) => tour.map((p) => surface(p.map((v, i) => lerp(mil[i], v, k))));
   const centre = surface(mil), dehors = normale(-mil[2], angleEn(mil, -mil[2]));
   const tri = (a, b, c) => { const nn = cross(sub(b, a), sub(c, a)); if (Math.hypot(...nn) < 1e-9) return; if (dot(nn, dehors) > 0) m.tri(mat, a, b, c); else m.tri(mat, a, c, b); };
-  const K = [0.34, 0.67, 1].map(anneau), N2 = tour.length;
-  for (let j = 0; j < N2; j++) { const k = (j + 1) % N2; tri(centre, K[0][j], K[0][k]); for (let i = 0; i < 2; i++) { tri(K[i][j], K[i + 1][j], K[i + 1][k]); tri(K[i][j], K[i + 1][k], K[i][k]); } }
+  if (dedans) { // cadre ou joint : une bande étroite, en petits pas pour bien suivre la tôle
+    const int = contourA(-dedans), tours = [0, 0.25, 0.5, 0.75, 1].map((t) => tour.map((p, j) => surface(p.map((v, i) => lerp(v, int[j][i], t)))));
+    for (let i = 0; i < 4; i++) for (let j = 0; j < tour.length; j++) { const k = (j + 1) % tour.length; tri(tours[i][j], tours[i + 1][j], tours[i + 1][k]); tri(tours[i][j], tours[i + 1][k], tours[i][k]); }
+    return m;
+  }
+  const K = [0.2, 0.4, 0.6, 0.8, 1].map(anneau), N2 = tour.length;
+  for (let j = 0; j < N2; j++) { const k = (j + 1) % N2; tri(centre, K[0][j], K[0][k]); for (let i = 0; i < 4; i++) { tri(K[i][j], K[i + 1][j], K[i + 1][k]); tri(K[i][j], K[i + 1][k], K[i][k]); } }
   return m;
 }
 // Vitre à coins arrondis posée sur une coque, avec son joint. coins = [[s, angle], …]
@@ -671,10 +791,9 @@ function jambe({ x, s, haut, sol, roue, paires = 1, ecart = 0.45, essieux = 1 },
 function avion(o) {
   const m = new Maille();
   const pieces = [];
-  const f = fuselage(o.fuselage);
+  const f = fuselage(o.fuselage.coupes && o.vitres ? { ...o.fuselage, vitres: o.vitres, plan: o.vitresPlates, bordPlat: o.masque ? 0.15 : (o.cadre ?? 0.032) + 0.03, creuxBord: o.masque ? 0.07 : (o.cadre ?? 0.032) + 0.008 } : o.fuselage);
   m.ajoute(f.maille);
-  if (o.masque) vitres(m, f, o.masque, 'masque', 0.008);
-  if (o.vitres && o.fuselage.coupes) vitres(m, f, o.vitres, 'verre', 0.016, o.cadre);
+  if (o.vitres && o.fuselage.coupes) vitres(m, f, { cadre: o.cadre, joint: o.joint, essuie: o.essuie, masque: o.masque });
   else if (o.vitres !== false) parebrise(m, f, o.fuselage.nez, o.vitres || VITRES);
 
   // Aile : sections jusqu'au bout, puis le bout d'aile
@@ -1084,7 +1203,7 @@ const A333 = {
 const A332 = allonge(A333, { sa: 12, av: -2.67, sb: 40.5, ar: -2.17 });
 const A339 = { ...avecAile(A333, { ailette: undefined, flexion: 1.6, matBout: 'ailette', bout: [{ x: 30.2, dy: 0.5, s: 40.9, c: 2.0, d: 26 }, { x: 31.2, dy: 1.15, s: 42.0, c: 1.55, d: 44 }, { x: 31.75, dy: 1.95, s: 43.0, c: 1.05, d: 60, e: 0.08 }, { x: 32, dy: 2.75, s: 43.9, c: 0.55, d: 72, e: 0.07 }] }),
   ref: { long: 63.66, env: 64 }, reacteurs: [{ x: 9.37, s: 19.9, y: -3.0, d: 3.5, l: 7.2, capot: 0.66, pales: 20 }],
-  masque: [[[1.3, null], [1.9, 0.46], [2.24, 1.26], [1.98, null]], [[1.9, 0.46], [2.9, 0.46], [2.9, 1.26], [2.24, 1.26]], [[2.9, 0.46], [3.66, 0.5], [3.4, 1.26], [2.9, 1.26]]] };
+  masque: { bas: [[1.3, null], [1.9, 0.44], [2.9, 0.45], [3.45, 0.46], [3.72, 0.54]], haut: [[1.98, null], [2.26, 1.27], [2.9, 1.27], [3.3, 1.24], [3.5, 1.1]] } };
 const A343 = { ...A333, ref: { long: 63.66, env: 60.3 }, reacteurs: [{ x: 9.37, s: 22.6, y: -2.65, d: 2.4, l: 5.2, type: 'mixte', pales: 30 }, { x: 19.2, s: 29.9, y: -1.55, d: 2.4, l: 5.2, type: 'mixte', pales: 30 }],
   train: { ...A333.train, jambes: [...A333.train.jambes, { x: 0, s: 32.6, haut: -2.4, roue: 0.6, ecart: 1.0 }] } };
 const A346 = allonge({ ...A343, reacteurs: [{ x: 9.37, s: 21.2, y: -2.8, d: 2.95, l: 6.4, type: 'mixte', pales: 26 }, { x: 19.2, s: 28.8, y: -1.7, d: 2.95, l: 6.4, type: 'mixte', pales: 26 }] }, { sa: 12, av: 6.4, sb: 40.5, ar: 5.3 });
@@ -1093,7 +1212,7 @@ const A346 = allonge({ ...A343, reacteurs: [{ x: 9.37, s: 21.2, y: -2.8, d: 2.95
 const A359 = {
   ref: { long: 66.8, env: 64.75 }, centre: { s: 31, y: -0.4 },
   fuselage: { coupes: [[0, -0.75, -1.05, 0.16], [0.25, -0.3, -1.45, 0.5], [0.5, -0.06, -1.65, 0.72], [0.75, 0.14, -1.8, 0.9], [1, 0.32, -1.95, 1.06], [1.5, 0.67, -2.16, 1.34], [2, 1.02, -2.32, 1.57], [2.5, 1.35, -2.46, 1.78], [3, 1.63, -2.57, 1.96], [4, 2.06, -2.74, 2.26], [5, 2.38, -2.86, 2.5], [6, 2.62, -2.94, 2.68], [7, 2.79, -2.99, 2.81], [8, 2.91, -3.02, 2.9], [10, 3.04, -3.045, 2.98], [44.5, 3.045, -3.045, 2.98], [47, 3.045, -3.0, 2.95], [49.5, 3.045, -2.78, 2.78], [52, 3.04, -2.38, 2.45], [54.5, 3.03, -1.8, 2.04], [57, 3.0, -1.1, 1.6], [59.5, 2.95, -0.32, 1.16], [62, 2.84, 0.42, 0.75], [64.5, 2.6, 1.1, 0.4], [66.3, 2.3, 1.62, 0.18]] },
-  masque: [[[1.35, null], [2.2, 0.1], [2.82, 1.02], [2.22, null]], [[2.2, 0.1], [3.3, 0.12], [3.45, 1.06], [2.82, 1.02]], [[3.3, 0.12], [4.02, 0.42], [3.9, 0.9], [3.45, 1.06]]],
+  masque: { bas: [[1.36, null], [2.2, 0.08], [3.05, 0.07], [3.7, 0.22], [4.05, 0.52]], haut: [[2.24, null], [2.5, 1.2], [2.95, 1.1], [3.5, 1.02], [3.9, 0.84], [4.05, 0.55]] }, vitresPlates: 0.45,
   vitres: [[[1.5, null], [2.22, 0.2], [2.72, 0.9], [2.1, null]], [[2.3, 0.2], [3.0, 0.2], [3.1, 0.94], [2.8, 0.92]], [[3.08, 0.21], [3.68, 0.34], [3.6, 0.84], [3.18, 0.94]]],
   hublots: [{ de: 8.2, a: 51.4, y: 0.62, l: 0.28, h: 0.4, pas: 0.56 }],
   portes: [[6.2, 7.35, -0.55, 1.65], [18.0, 19.15, -0.55, 1.65], [38.2, 39.35, -0.5, 1.65], [52.3, 53.4, -0.45, 1.65]],
@@ -1138,6 +1257,7 @@ B772.reacteurs = [{ ...B772.reacteurs[0], s: 20.4, d: 3.6, l: 7.0, pales: 24 }];
 const B788 = {
   ref: { long: 56.72, env: 60.1 }, centre: { s: 26, y: -0.3 },
   fuselage: { coupes: [[0, -1.13, -1.4, 0.15], [0.25, -0.74, -1.71, 0.45], [0.5, -0.47, -1.86, 0.67], [0.75, -0.2, -1.98, 0.84], [1, 0.03, -2.13, 1.02], [1.5, 0.5, -2.3, 1.33], [2, 0.92, -2.42, 1.57], [2.5, 1.3, -2.54, 1.77], [3, 1.65, -2.62, 1.95], [4, 2.1, -2.72, 2.26], [5, 2.44, -2.84, 2.49], [6, 2.66, -2.9, 2.65], [7, 2.81, -2.94, 2.77], [8, 2.92, -2.96, 2.83], [10, 2.98, -2.98, 2.885], [37, 2.98, -2.98, 2.885], [39, 2.98, -2.9, 2.87], [40.8, 2.98, -2.77, 2.83], [43.1, 2.98, -2.54, 2.7], [45.4, 2.97, -2.19, 2.46], [47.6, 2.95, -1.77, 2.08], [49.9, 2.9, -1.22, 1.64], [52.2, 2.78, -0.55, 1.1], [54.4, 2.52, 0.14, 0.58], [55.6, 2.25, 0.72, 0.3], [56.3, 2.0, 1.15, 0.12]] },
+  vitresPlates: 0.5, cadre: 0, joint: 0.024,
   vitres: [[[1.66, null], [2.36, 0.32], [2.86, 0.97], [2.2, null]], [[2.46, 0.3], [3.12, 0.4], [3.32, 0.72], [2.98, 0.97]]],
   hublots: [{ de: 7.75, a: 42, y: 0.67, l: 0.29, h: 0.47, pas: 0.61 }],
   portes: [[5.35, 6.5, -0.52, 1.6], [14.25, 15.4, -0.52, 1.6], [31.5, 32.6, -0.5, 1.6], [42.9, 44.0, -0.45, 1.6]],
@@ -1157,9 +1277,9 @@ const B78X = allonge(B788, { sa: 13.5, av: 6.1, sb: 33.5, ar: 5.5 });
 // --- Boeing 747 : le pont supérieur forme une bosse ---
 const B744 = {
   ref: { long: 70.66, env: 64.4 }, centre: { s: 31.5, y: -0.4 },
-  fuselage: { cotes: 112, plat: { de: 3.2, a: 6.4, bas: 1.96, coins: [[0.06, 2.43, -4.21], [1.4, 2.45, -5.165], [1.26, 2.82, -5.41]] }, coupes: [[0, -0.46, -0.7, 0.15], [0.25, -0.02, -1.0, 0.47], [0.5, 0.23, -1.21, 0.7], [1, 0.6, -1.6, 1.04], [1.5, 0.87, -1.88, 1.32], [2, 1.12, -2.15, 1.56], [3, 1.52, -2.54, 1.98], [4, 1.84, -2.86, 2.3], [5, 2.08, -3.09, 2.55], [6, 2.28, -3.3, 2.75], [8, 2.55, -3.62, 3.03], [10, 2.68, -3.76, 3.2], [12, 2.74, -3.8, 3.25], [45.5, 2.74, -3.8, 3.25], [48, 2.74, -3.58, 3.2], [50.9, 2.74, -3.17, 3.04], [53.7, 2.74, -2.56, 2.76], [56.5, 2.72, -1.92, 2.38], [59.4, 2.68, -1.24, 1.95], [62.2, 2.58, -0.6, 1.5], [65, 2.42, 0.02, 1.02], [67.4, 2.15, 0.56, 0.52], [68.6, 1.85, 0.95, 0.25]],
+  fuselage: { cotes: 64, fondu: 0.5, bourrelet: 0.3, coupes: [[0, -0.46, -0.7, 0.15], [0.25, -0.02, -1.0, 0.47], [0.5, 0.23, -1.21, 0.7], [1, 0.6, -1.6, 1.04], [1.5, 0.87, -1.88, 1.32], [2, 1.12, -2.15, 1.56], [3, 1.52, -2.54, 1.98], [4, 1.84, -2.86, 2.3], [5, 2.08, -3.09, 2.55], [6, 2.28, -3.3, 2.75], [8, 2.55, -3.62, 3.03], [10, 2.68, -3.76, 3.2], [12, 2.74, -3.8, 3.25], [45.5, 2.74, -3.8, 3.25], [48, 2.74, -3.58, 3.2], [50.9, 2.74, -3.17, 3.04], [53.7, 2.74, -2.56, 2.76], [56.5, 2.72, -1.92, 2.38], [59.4, 2.68, -1.24, 1.95], [62.2, 2.58, -0.6, 1.5], [65, 2.42, 0.02, 1.02], [67.4, 2.15, 0.56, 0.52], [68.6, 1.85, 0.95, 0.25]],
     bosse: { haut: [[0.9, 0.2], [1.5, 0.78], [2, 1.12], [2.5, 1.41], [3, 1.69], [3.5, 1.98], [4, 2.28], [4.4, 2.6], [4.75, 2.92], [5, 3.12], [5.25, 3.28], [5.5, 3.4], [6, 3.55], [7, 3.7], [8, 3.77], [9, 3.8], [19, 3.8], [22, 3.62], [26, 3.15], [30, 2.5]], r: [[0.9, 0.5], [2, 1.0], [4, 1.5], [5.2, 1.68], [6, 1.86], [8, 2.15], [30, 2.3]] } },
-  vitres: [[[4.21, null], [5.165, 2.45], [5.41, 2.82], [4.73, null]], [[5.31, 2.45], [5.845, 2.38], [5.72, 2.83], [5.56, 2.83]], [[5.95, 2.35], [6.39, 2.3], [6.27, 2.83], [5.84, 2.83]]], cadre: 0.06, // mesurées sur une photo de profil
+  vitres: [[[4.2, null], [4.4, null, 0.48], [5.12, 2.52], [5.4, 2.83], [4.75, null]], [[5.31, 2.45], [5.845, 2.38], [5.72, 2.83], [5.56, 2.83]], [[5.95, 2.35], [6.39, 2.3], [6.27, 2.83], [5.84, 2.83]]], cadre: 0.055, essuie: 'dehors', // mesurées sur des photos de profil et de face : pare-brise à cinq côtés
   hublots: [{ de: 2.5, a: 54.8, y: -0.4 }, { de: 9.2, a: 20.5, y: 2.2 }],
   portes: [[9.4, 10.45, -1.45, 0.5], [18.5, 19.55, -1.45, 0.5], [30.2, 31.25, -1.4, 0.5], [40.6, 41.65, -1.4, 0.5], [55.3, 56.35, -1.35, 0.5], [13.95, 14.9, 1.3, 3.1]],
   aile: { y: -2.35, diedre: 6, flexion: 1.5, emp: 0.6,
@@ -1256,6 +1376,7 @@ E295.reacteurs = [{ x: 4.6, s: 13.6, y: -1.95, d: 2.2, l: 4.2, capot: 0.74, pale
 const A223 = {
   ref: { long: 38.7, env: 35.1 }, centre: { s: 17.4, y: -0.2 },
   fuselage: { coupes: [[0, -0.75, -0.98, 0.12], [0.25, -0.4, -1.24, 0.42], [0.5, -0.2, -1.4, 0.62], [0.75, -0.02, -1.48, 0.77], [1, 0.14, -1.55, 0.9], [1.5, 0.5, -1.64, 1.13], [2, 0.87, -1.7, 1.31], [2.5, 1.2, -1.76, 1.45], [3, 1.43, -1.79, 1.56], [4, 1.7, -1.83, 1.69], [5, 1.82, -1.85, 1.74], [6, 1.85, -1.85, 1.75], [25.5, 1.85, -1.85, 1.75], [27.5, 1.85, -1.76, 1.71], [29.5, 1.85, -1.5, 1.54], [31.5, 1.82, -1.08, 1.26], [33.5, 1.74, -0.56, 0.92], [35.5, 1.58, 0, 0.56], [37.2, 1.35, 0.48, 0.26], [37.9, 1.2, 0.68, 0.14]] },
+  vitresPlates: 0.6, cadre: 0.012, joint: 0.02,
   vitres: [[[1.44, null], [2.0, 0.2], [2.46, 0.78], [2.0, null]], [[2.08, 0.18], [2.9, 0.26], [2.95, 0.52], [2.56, 0.79]]],
   hublots: [{ de: 5.9, a: 29.2, y: 0.5, l: 0.28, h: 0.41, pas: 0.56 }],
   portes: [[4.4, 5.2, -0.55, 1.35], [30.0, 30.75, -0.45, 1.35], [15.6, 16.15, 0, 1.05, 1]],
