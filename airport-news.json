@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T20:04:30+01:00",
+  "updated": "2026-12-18T00:15:00+01:00",
   "airports": {
     "EBBR": [
       {
@@ -105,46 +105,6 @@
         "end": "2027-01-03T23:59:00+00:00"
       }
     ],
-    "KJFK": [
-      {
-        "date": "2026-12-16T12:00:00+01:00",
-        "title": "New York-JFK : 50 vols annulés mardi à cause des orages",
-        "summary": "Les vols vers JFK ont été suspendus environ 1 h 30 mardi 15 décembre au soir. Mercredi à 6 h, heure locale, 16 vols étaient encore annulés.",
-        "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/16/lga-tuesday-night-thunderstorm-ground-stops-leave-laguardia-with-the-most-u-s-cancellations/",
-        "severity": 1
-      }
-    ],
-    "KLGA": [
-      {
-        "date": "2026-12-16T12:00:00+01:00",
-        "title": "LaGuardia : 71 vols annulés mardi à cause des orages",
-        "summary": "Les vols vers LaGuardia ont été suspendus deux fois mardi 15 décembre au soir. Mercredi à 6 h, heure locale, 21 vols étaient encore annulés.",
-        "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/16/lga-tuesday-night-thunderstorm-ground-stops-leave-laguardia-with-the-most-u-s-cancellations/",
-        "severity": 1
-      }
-    ],
-    "KEWR": [
-      {
-        "date": "2026-12-16T12:00:00+01:00",
-        "title": "Newark : vols suspendus par des orages mardi soir",
-        "summary": "Les vols vers Newark ont été suspendus environ 1 h 30 mardi 15 décembre, de 20 h à 21 h 30, heure locale.",
-        "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/16/lga-tuesday-night-thunderstorm-ground-stops-leave-laguardia-with-the-most-u-s-cancellations/",
-        "severity": 1
-      }
-    ],
-    "KBOS": [
-      {
-        "date": "2026-12-16T12:00:00+01:00",
-        "title": "Boston : 47 vols annulés mardi",
-        "summary": "Des retards ont aussi été imposés aux vols vers Boston dans la journée du 15 décembre, pendant les orages sur le nord-est des États-Unis.",
-        "source": "NonRev Travel News",
-        "url": "https://nonrevtravelnews.com/2026/12/16/lga-tuesday-night-thunderstorm-ground-stops-leave-laguardia-with-the-most-u-s-cancellations/",
-        "severity": 1
-      }
-    ],
     "EIDW": [
       {
         "date": "2026-12-17T03:30:00+00:00",
@@ -189,6 +149,30 @@
         "source": "NonRev Travel News",
         "url": "https://nonrevtravelnews.com/2026/12/17/del-seasons-first-dense-fog-cancels-33-flights-and-delays-119-at-delhi-by-8-a-m/",
         "severity": 1
+      }
+    ],
+    "LFPG": [
+      {
+        "date": "2026-12-14T12:00:00+01:00",
+        "title": "Paris : préavis de grève du personnel d'ADP du 17 au 20 décembre",
+        "summary": "La CGT et FO maintiennent leur préavis à Roissy et Orly. Des files d'attente plus longues sont possibles ; aucune annulation de vols n'est annoncée.",
+        "source": "Sortir à Paris",
+        "url": "https://www.sortiraparis.com/en/news/in-paris/articles/359674-strike-at-roissy-and-orly-from-december-17-to-20-2026-the-details",
+        "severity": 1,
+        "start": "2026-12-17T05:00:00+01:00",
+        "end": "2026-12-20T23:59:00+01:00"
+      }
+    ],
+    "LFPO": [
+      {
+        "date": "2026-12-14T12:00:00+01:00",
+        "title": "Paris : préavis de grève du personnel d'ADP du 17 au 20 décembre",
+        "summary": "La CGT et FO maintiennent leur préavis à Roissy et Orly. Des files d'attente plus longues sont possibles ; aucune annulation de vols n'est annoncée.",
+        "source": "Sortir à Paris",
+        "url": "https://www.sortiraparis.com/en/news/in-paris/articles/359674-strike-at-roissy-and-orly-from-december-17-to-20-2026-the-details",
+        "severity": 1,
+        "start": "2026-12-17T05:00:00+01:00",
+        "end": "2026-12-20T23:59:00+01:00"
       }
     ]
   }
