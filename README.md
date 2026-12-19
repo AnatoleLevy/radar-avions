@@ -275,6 +275,8 @@ quelques secondes (environ 1 Mo). Ensuite :
   **Extérieur** te ramène à la vue de départ. Le cockpit se charge au premier clic (environ 1 à 2 Mo).
 - **Voir le moteur de près** (dans les réglages) : la caméra se place devant un réacteur, une hélice ou le
   rotor. Le même bouton ramène à l'avion entier.
+- **Traînée blanche** (dans les réglages) : les lignes blanches que laissent les moteurs dans l'air très froid. La ligne
+  sous le bouton dit s'il fait assez froid autour de l'avion.
 - **À la souris ou au doigt** : glisse pour tourner autour de l'avion, molette ou pincement pour
   zoomer, double-clic pour revenir à la vue de départ. **Au clavier** : flèches, `+`, `-`, et `Échap` pour arrêter.
 
@@ -300,6 +302,10 @@ Bon à savoir :
 - **Les moteurs tournent** : réacteurs, hélices et rotors. C'est une animation, pas une donnée : le régime est
   déduit du vol (plus vite en montée, plus lentement en descente et au roulage, arrêt quand l'avion est
   immobile au sol). La rotation est ralentie exprès : à la vraie vitesse, on ne la verrait pas.
+- **La traînée blanche est une estimation** : elle apparaît quand l'air est à moins de −40 °C, en général au-dessus de
+  8 500 m. La température est celle que l'avion transmet, sinon la température habituelle à son altitude. L'humidité,
+  qui compte aussi, n'est pas connue : en vrai, la traînée peut être plus longue, plus courte ou absente. Elle suit le
+  trajet enregistré ; s'il n'est pas encore connu, elle est dessinée tout droit sur 3 km au plus.
 - **Les avions ressemblent aux vrais** : 99 formes (A320, A350, 737, 777, 787, ATR, une dizaine de jets privés,
   petits avions à hélice, hélicoptères, militaires…), à leur taille réelle si elle est connue. Un type rare reçoit la forme la plus proche.
   Les nez, les vitres du cockpit, les trains d'atterrissage et les attaches de moteur ont été refaits en comparant
@@ -545,6 +551,7 @@ public/suivi3d.js    la vue 3D du bouton « Suivre cet avion »
 public/livrees.js    la peinture des avions en 3D : une livrée par compagnie
 public/cockpit.js    le cockpit en 3D : écrans, cadrans, soleil, ombres et reflets
 public/cabine.js     la cabine des passagers en 3D, vue du hublot
+public/trainee.js    la traînée blanche des moteurs en 3D
 public/modeles/      les avions et les cockpits en 3D (glTF, libres de droits)
 outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D
 outils/cabines3d.mjs   le programme qui fabrique les cockpits (avec atelier-cabine.mjs)

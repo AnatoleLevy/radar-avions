@@ -51,7 +51,7 @@ window.Suivi3D = (function () {
   // ---------------------------------------------------------------------
   // Réglages de la vue, mémorisés dans le navigateur
   // ---------------------------------------------------------------------
-  const opts = { k: 1, ground: 'satellite', relief: true };
+  const opts = { k: 1, ground: 'satellite', relief: true, trainee: true };
   try { Object.assign(opts, JSON.parse(localStorage.getItem('radar-3d') || '{}')); } catch { /* réglages illisibles : valeurs par défaut */ }
   const saveOpts = () => localStorage.setItem('radar-3d', JSON.stringify(opts));
 
@@ -74,6 +74,7 @@ window.Suivi3D = (function () {
   const loadScript = (src) => new Promise((ok) => { document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: ok })); });
   const loadPaint = () => window.LIVREES || loadScript('livrees.js');
   const loadCabin = () => window.CABINE || loadScript('cabine.js'); // cabine des passagers ; sans elle, seules les vues extérieures sont proposées
+  const loadWake = () => window.TRAINEE || loadScript('trainee.js'); // traînée blanche des moteurs
   // Cockpits (cockpit.js et sa police d'écran, libre et gratuite) : chargés seulement quand on s'y assoit
   const loadCockpit = () => Promise.all([
     window.COCKPIT || loadScript('cockpit.js'),
@@ -88,7 +89,7 @@ window.Suivi3D = (function () {
           document.head.append(link);
         }
         const [maplibre, THREE, gltf] = await Promise.all([
-          import(`${MAPLIBRE}maplibre-gl.mjs`), import('three'), import('three/addons/loaders/GLTFLoader.js'), loadPaint(), loadCabin(),
+          import(`${MAPLIBRE}maplibre-gl.mjs`), import('three'), import('three/addons/loaders/GLTFLoader.js'), loadPaint(), loadCabin(), loadWake(),
         ]);
         return { maplibre, THREE, GLTFLoader: gltf.GLTFLoader };
       })();
@@ -412,7 +413,9 @@ window.Suivi3D = (function () {
   // Caméra
   // =====================================================================
   const SIDES = { arriere: 0, gauche: 90, droite: -90, avant: 180 }; // direction du regard par rapport au cap
-  const OPENING = 60; // vue de départ : de trois quarts arrière, pour lire le nom de la compagnie (0 = derrière, 90 = côté gauche)
+  // Vue de départ, pour lire le nom de la compagnie (0 = derrière, 90 = côté gauche) : de trois quarts arrière,
+  // ou de trois quarts avant quand l'avion laisse une traînée blanche, pour la voir partir au loin
+  const opening = () => (wakeSeen() ? 150 : 60);
   const cam = { az: 0, azTo: 0, angle: 14, angleTo: 14, dist: 0, distTo: 0, hdg: 0, lift: 0 };
   let sizeM = 38; // plus grande dimension de l'avion suivi
   // Vue de près d'un moteur : k passe de 0 (on regarde l'avion) à 1 (on regarde le moteur) ; x, y, z : écart en mètres
@@ -458,7 +461,7 @@ window.Suivi3D = (function () {
     if (!view?.engine) return;
     focus.on = on;
     const deep = view.engine.kind === 'soufflante' && view.engine.z < 0; // réacteur à l'arrière : entrée d'air profonde, on regarde plus en face
-    cam.azTo = on ? (view.engine.flat ? 130 : deep ? 167 : 152) : OPENING;
+    cam.azTo = on ? (view.engine.flat ? 130 : deep ? 167 : 152) : opening();
     cam.angleTo = on && view.engine.flat ? 24 : on ? 6 : 14;
     const narrow = clamp(600 / (box.total - box.left), 1, 1.7); // écran étroit : un peu plus de recul
     cam.distTo = on ? Math.max(view.engine.r * (view.engine.flat ? 4.5 : 9), 3.5) * narrow : startDist();
@@ -983,6 +986,60 @@ window.Suivi3D = (function () {
   }
 
   // ---------------------------------------------------------------------
+  // Traînée blanche des moteurs (trainee.js) : elle suit le chemin réellement parcouru.
+  // ---------------------------------------------------------------------
+  function buildWake(THREE) {
+    const of = (re) => { const l = []; view.root.traverse((o) => { if (re.test(o.name)) l.push(o); }); return l; };
+    const { scale } = view.root, rotor = of(/^rotor/).length;
+    const span = of(/^feu_(gauche|droite)/).reduce((a, o) => Math.max(a, Math.abs(o.position.x) * 2), 0) * scale.x || sizeM;
+    const tail = -of(/^feu_queue/).reduce((a, o) => Math.min(a, o.position.z), 0) * scale.z || sizeM / 2;
+    let engines = of(/^(soufflante|helice)/).map((o) => ({ x: o.position.x * scale.x, y: o.position.y * scale.y, r: Math.min(1.6, o.userData.r || 1) * (/^helice/.test(o.name) ? 0.4 : 1) }));
+    if (!engines.length) engines = [{ x: 0, y: 0, r: 0.6 }]; // avions de chasse : réacteurs dans le fuselage
+    if (!window.TRAINEE || rotor || /^(glider|vehicle)$/.test(view.model)) return null;
+    const wake = TRAINEE.construit(THREE, { moteurs: engines, envergure: span, queue: tail });
+    view.scene.add(wake.mesh);
+    return Object.assign(wake, { odo: 0, at: null, text: '' });
+  }
+  // Température de l'air : transmise par l'avion, sinon la température habituelle à cette altitude
+  const airTemp = () => {
+    const t = planes.get(hex)?.ac.oat;
+    return isNum(t) && t > -95 && t < 50 && !pose.ground ? { t, sure: true } : { t: TRAINEE.usuelle(pose.alt), sure: false };
+  };
+  const wakeSeen = () => Boolean(view?.wake && pose && opts.trainee && !pose.ground && TRAINEE.force(airTemp().t) > 0.3);
+  function growWake() {
+    const { wake } = view;
+    if (!wake) return;
+    if (wake.at) { const d = Math.hypot(pose.x - wake.at[0], pose.y - wake.at[1]) / view.s; if (d < 2000) wake.odo += d; }
+    wake.at = [pose.x, pose.y];
+    const { t } = airTemp(), shift = t - TRAINEE.usuelle(pose.alt); // écart du jour, appliqué aussi aux autres altitudes
+    const cold = (q) => (q.ground ? 0 : TRAINEE.force(TRAINEE.usuelle(q.real / FT_TO_M) + shift));
+    if (!opts.trainee || look.mode === 'cockpit' || pose.ground) { wake.mesh.visible = false; return; }
+    // Du plus récent au plus ancien, jusqu'à un trou dans les données
+    const path = [{ x: 0, y: 0, z: 0, f: TRAINEE.force(t) }];
+    let total = 0, hole = false;
+    const add = (q) => {
+      const a = path[path.length - 1], b = { x: (q.mx - pose.x) / view.s, y: -(q.my - pose.y) / view.s, z: q.z * opts.k - pose.z, f: cold(q) };
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (d < 25) return;
+      path.push(b); total += d;
+    };
+    for (const list of [view.live, view.past]) for (let i = list.length - 1; i >= 0 && total < TRAINEE.LONGUEUR && !hole; i--) { hole = list[i].a < 0.5 || list[i].ground; if (list[i].z != null && !list[i].ground) add(list[i]); }
+    // Trajet pas encore connu à l'ouverture : un court morceau tout droit derrière l'avion
+    if (total < 3000 && !hole) {
+      const a = path[path.length - 1], f = planeAxes(view.THREE)[2], d = 3000 - total, l = total > 300 ? -total : 0; // direction du chemin déjà connu, sinon celle de l'avion
+      path.push({ x: a.x - (l ? a.x / l : f.x) * d, y: a.y - (l ? a.y / l : f.y) * d, z: a.z - (l ? a.z / l : f.z) * d, f: a.f });
+    }
+    wake.maj(path, planeAxes(view.THREE), wake.odo);
+  }
+  function wakeText() {
+    if (!view.wake) return;
+    const { t, sure } = airTemp(), deg = `${nf0.format(t)}\u00a0°C`, on = !pose.ground && TRAINEE.force(t) > 0.05;
+    const txt = pose.ground ? `Elle se forme en vol, dans l'air à moins de ${TRAINEE.SEUIL}\u00a0°C` : on ? (sure ? `Air à ${deg}, mesuré par l'avion` : `Air à ${deg} environ à cette altitude`)
+      : `Pas ici : l'air est à ${deg}${sure ? '' : ' environ'}, il faut moins de ${TRAINEE.SEUIL}\u00a0°C`;
+    if (txt !== view.wake.text) ui.wake.querySelector('small').textContent = view.wake.text = txt;
+  }
+
+  // ---------------------------------------------------------------------
   // Repères : trait jusqu'au sol, cercle sous l'avion, ombre près du sol, feux de position
   // ---------------------------------------------------------------------
   function glow(THREE) {
@@ -1223,6 +1280,7 @@ window.Suivi3D = (function () {
     view.trail.scale.set(ratio, ratio, opts.k);
     view.pxm = (2 * Math.tan(args.fov / 2)) / box.full; // taille d'un pixel, en mètres, à 1 mètre de distance
     for (const r of [view.pastRibbon, view.oldRibbon, view.liveRibbon]) r.material.uniforms.px.value = view.pxm;
+    if (view.wake) { view.wake.uniforms.px.value = view.pxm; view.wake.uniforms.nuit.value = view.night ? 1 : 0; }
     if (!IN) placeMarks(THREE, D, new THREE.Vector3(sf * sb, sf * cb, -cf));
     blink(performance.now(), D, grow);
 
@@ -1387,13 +1445,14 @@ window.Suivi3D = (function () {
           <div class="v3d-seg" data-set="ground" role="group" aria-label="Fond de carte">
             <button type="button" data-v="satellite">Satellite</button><button type="button" data-v="plan">Plan</button></div>
           <label class="switch"><input type="checkbox" data-c="relief"><i></i>Relief</label></div>
+        <label class="switch v3d-wake"><input type="checkbox" data-c="trainee"><i></i><span>Traînée blanche<small></small></span></label>
         <p class="v3d-tip"></p>
       </div>
       <div class="v3d-attrib"></div>`;
     document.body.append(root);
     const q = (sel) => root.querySelector(sel);
     ui = {
-      root, map: q('.v3d-map'), hud: q('.v3d-hud'), name: q('.v3d-id b'), type: q('.v3d-id span'), msg: q('.v3d-msg'), ctl: q('.v3d-ctl'), foot: q('.v3d-foot'), attrib: q('.v3d-attrib'), cut: q('.v3d-cut'), tip: q('.v3d-tip'), seg: (k) => q(`[data-set="${k}"]`), vsLabel: q('[data-l="vs"]'),
+      root, map: q('.v3d-map'), hud: q('.v3d-hud'), name: q('.v3d-id b'), type: q('.v3d-id span'), msg: q('.v3d-msg'), ctl: q('.v3d-ctl'), foot: q('.v3d-foot'), attrib: q('.v3d-attrib'), cut: q('.v3d-cut'), tip: q('.v3d-tip'), wake: q('.v3d-wake'), seg: (k) => q(`[data-set="${k}"]`), vsLabel: q('[data-l="vs"]'),
       val: (k) => q(`[data-v="${k}"]`), sub: (k) => q(`[data-s="${k}"]`), range: (k) => q(`[data-r="${k}"]`),
     };
     q('.v3d-stop').addEventListener('click', () => setFollow(false));
@@ -1416,6 +1475,7 @@ window.Suivi3D = (function () {
       if (e.target.dataset.r === 'zoom' && inside()) { const [a, z] = fovRange(); look.fovTo = a * Math.pow(z / a, v); } else if (e.target.dataset.r === 'zoom') cam.distTo = zoomToDist(v);
       else if (e.target.dataset.r === 'angle') cam.angleTo = v;
       else if (e.target.dataset.r === 'k') { opts.k = v; saveOpts(); if (opts.relief) applyRelief(); }
+      else if (e.target.dataset.c === 'trainee') { opts.trainee = e.target.checked; saveOpts(); }
       else if (e.target.dataset.c === 'relief') { opts.relief = e.target.checked; saveOpts(); applyRelief(); applyGround(); drawPast(); }
       syncControls();
     });
@@ -1456,6 +1516,8 @@ window.Suivi3D = (function () {
     set('angle', cam.angleTo, `${Math.round(cam.angleTo)}°`);
     set('k', opts.k, opts.k === 1 ? 'réelle' : `× ${nf1.format(opts.k)}`);
     ui.ctl.querySelector('[data-c="relief"]').checked = opts.relief;
+    ui.wake.hidden = !view.wake || look.mode === 'cockpit';
+    ui.ctl.querySelector('[data-c="trainee"]').checked = opts.trainee;
   }
 
   // Souris et doigts : glisser pour tourner autour de l'avion, molette ou pincement pour zoomer
@@ -1486,7 +1548,7 @@ window.Suivi3D = (function () {
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY * (e.deltaMode ? 16 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0022))); }, { passive: false });
-    el.addEventListener('dblclick', () => { if (inside()) { lookHome(); syncControls(); return; } focus.on = false; cam.azTo = OPENING; cam.angleTo = 14; cam.distTo = startDist(); syncControls(); });
+    el.addEventListener('dblclick', () => { if (inside()) { lookHome(); syncControls(); return; } focus.on = false; cam.azTo = opening(); cam.angleTo = 14; cam.distTo = startDist(); syncControls(); });
   }
 
   let hudAt = 0;
@@ -1500,6 +1562,7 @@ window.Suivi3D = (function () {
     const level = pose.ground || Math.abs(pose.vs) < 100;
     put('vs', pose.ground ? ['—', ''] : vVRate(level ? 0 : Math.round(Math.abs(pose.vs) / 10) * 10).map((t) => t.replace('+', '')));
     ui.vsLabel.textContent = level ? (pose.ground ? 'Montée' : 'En palier') : pose.vs > 0 ? 'Montée' : 'Descente';
+    wakeText();
     ui.hud.classList.toggle('guess', Boolean(pose.guess || lost)); // valeurs estimées ou anciennes : en plus pâle
   }
   function updateName() {
@@ -1545,6 +1608,7 @@ window.Suivi3D = (function () {
     advance(dt, real);
     if (inside()) { moveInside(dt); roomFor(look.mode).maj(cockpitData(ts), ts); } else moveCamera(dt);
     growTrail(ts);
+    growWake();
     turnEngines(dt);
     // Train sorti au sol et en finale. C'est une déduction : les données ne le disent pas.
     const out = pose.air < 0.99 || (pose.height != null && (pose.height < 60 || (pose.height < 500 && pose.vs < 200))) ? 1 : 0;
@@ -1628,6 +1692,8 @@ window.Suivi3D = (function () {
     view.trail = new THREE.Group();
     for (const k of ['pastRibbon', 'oldRibbon', 'liveRibbon']) { view[k] = makeRibbon(THREE, 2.2); view[k].visible = false; view.trail.add(view[k]); }
     view.scene.add(view.trail);
+    view.model = name;
+    view.wake = buildWake(THREE);
     buildMarks(THREE, p.shape);
     await new Promise((ok) => { m.once('style.load', ok); });
     if (my !== session) return true;
@@ -1659,7 +1725,7 @@ window.Suivi3D = (function () {
     Object.assign(focus, { on: false, k: 0, x: 0, y: 0, z: 0 });
     Object.assign(look, { mode: 'dehors', side: 1 });
     ui.root.classList.remove('v3d-in'); ui.cut.classList.remove('on'); postJob = null;
-    Object.assign(cam, { az: 0, azTo: OPENING, angle: 30, angleTo: 14, hdg: headingOf(p.ac), lift: 0 });
+    Object.assign(cam, { az: 0, azTo: opening(), angle: 30, angleTo: 14, hdg: headingOf(p.ac), lift: 0 });
     cam.distTo = startDist();
     cam.dist = cam.distTo * 4; // petite entrée en scène : la caméra s'approche
     phase = 'on';
@@ -1684,6 +1750,7 @@ window.Suivi3D = (function () {
       for (const mat of view.mats) mat.dispose();
       view.blur?.map.dispose();
       view.livery?.jette();
+      view.wake?.jette();
       for (const r of Object.values(view.rooms || {})) r.jette();
       view.sun.shadow.map?.dispose();
       if (view.renderer) view.renderer.dispose();
