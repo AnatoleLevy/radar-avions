@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T15:16:52+01:00",
+  "updated": "2026-12-20T00:53:43+01:00",
   "airports": {
     "EBBR": [
       {
@@ -37,13 +37,13 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-18T18:13:00+11:00",
+        "date": "2026-12-18T11:01:00+00:00",
         "title": "Riyad : aéroport ouvert mais trafic très perturbé",
-        "summary": "Des attaques de missiles et de drones visent l'Arabie saoudite. Etihad et Air India suspendent leurs vols jusqu'au 31 décembre, Air France jusqu'au 4 janvier, Lufthansa jusqu'au 7 ; Emirates n'a pas de date de reprise.",
-        "source": "IBTimes Australia",
-        "url": "https://www.ibtimes.com.au/gulf-airports-flight-disruptions-iran-war-1880878",
+        "summary": "Des missiles et des drones visant la région ont encore été interceptés les 17 et 18 décembre. Etihad et Air India suspendent leurs vols jusqu'au 31 décembre, Air France jusqu'au 4 janvier, Lufthansa jusqu'au 7 ; Emirates n'a pas de date de reprise.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 2,
-        "start": "2026-12-01T00:00:00+03:00",
+        "start": "2026-10-08T00:00:00+03:00",
         "end": "2026-12-31T23:59:00+03:00"
       }
     ],
@@ -135,34 +135,16 @@
         "severity": 1
       }
     ],
-    "OKKK": [
-      {
-        "date": "2026-12-18T18:13:00+11:00",
-        "title": "Koweït : aéroport ouvert, mais trafic encore perturbé",
-        "summary": "L'espace aérien reste contrôlé et la capacité des pistes est limitée. Les vols Emirates entre Dubaï et Koweït sont toujours suspendus.",
-        "source": "IBTimes Australia",
-        "url": "https://www.ibtimes.com.au/gulf-airports-flight-disruptions-iran-war-1880878",
-        "severity": 1
-      }
-    ],
     "OMAA": [
       {
         "date": "2026-12-18T18:13:00+11:00",
-        "title": "Abou Dabi : aéroport ouvert, avec des retards",
-        "summary": "Des dizaines de vols ont été retardés ces derniers jours. Etihad ne vole pas vers Riyad et Dammam jusqu'au 31 décembre.",
+        "title": "Abou Dabi : vols Etihad vers Riyad et Dammam annulés jusqu'au 31 décembre",
+        "summary": "L'aéroport est ouvert et les autres vols Etihad continuent, avec des retards ces derniers jours.",
         "source": "IBTimes Australia",
         "url": "https://www.ibtimes.com.au/gulf-airports-flight-disruptions-iran-war-1880878",
-        "severity": 1
-      }
-    ],
-    "KLAX": [
-      {
-        "date": "2026-12-18T19:30:00-08:00",
-        "title": "Los Angeles : vols retenus un peu plus d'une heure après une panne radar",
-        "summary": "Vendredi soir, des avions à destination de Los Angeles ont été retenus au départ à cause d'une panne au contrôle aérien. La mesure a été levée à 19 h 30, heure locale.",
-        "source": "Hyperlocal Loop",
-        "url": "https://hyperlocalloop.com/faa-lifts-partial-ground-stop-at-lax-after-radar-outage/",
-        "severity": 1
+        "severity": 1,
+        "start": "2026-12-18T00:00:00+04:00",
+        "end": "2026-12-31T23:59:00+04:00"
       }
     ]
   }
