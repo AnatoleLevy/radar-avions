@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T12:38:13+01:00",
+  "updated": "2026-12-19T15:16:52+01:00",
   "airports": {
     "EBBR": [
       {
@@ -133,18 +133,6 @@
         "source": "Travel Tourister",
         "url": "https://www.traveltourister.com/news/fort-lauderdale-airport-flooded-december-17-2026-fll-miami-ground-stops-216-cancellations-905-delays-jetblue-american-guide/",
         "severity": 1
-      }
-    ],
-    "HKJK": [
-      {
-        "date": "2026-12-16T18:20:00+03:00",
-        "title": "Kenya : préavis de grève dans l'aviation civile à partir du 23 décembre",
-        "summary": "Le syndicat KAWU menace d'arrêter le travail à l'autorité de l'aviation civile si les négociations échouent. Des vols pourraient être perturbés.",
-        "source": "The Star",
-        "url": "https://www.the-star.co.ke/news/2026-12-16-kenya-airport-workers-issue-fresh-strike-notice",
-        "severity": 1,
-        "start": "2026-12-23T00:00:00+03:00",
-        "end": "2026-12-23T23:59:00+03:00"
       }
     ],
     "OKKK": [
