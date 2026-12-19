@@ -1227,7 +1227,7 @@ window.LIVREES = (() => {
     for (let s = G.cock + R; s < L * 0.95; s += R * 1.9) { x.moveTo(s, B - 2); x.lineTo(s, H + 2); }
     for (const y of [H * 0.66, B * 0.42]) { x.moveTo(G.cock + R * 0.6, y); x.lineTo(L * 0.83, y); }
     x.stroke();
-    x.strokeStyle = 'rgba(40,50,62,.3)'; x.beginPath(); x.moveTo(R * 0.52, B - 2); x.quadraticCurveTo(R * 0.6, 0, R * 0.52, H); x.stroke();
+    x.strokeStyle = 'rgba(40,50,62,.3)'; x.beginPath(); const nez = G.nez ?? R * 0.52; x.moveTo(nez, B - 2); x.quadraticCurveTo(nez + R * 0.08, 0, nez, H); x.stroke();
     // Hublots
     if (!o.cargo && !o.sobre && !o.aveugle || o.sobre && !o.aveugle) {
       const clair = 'rgba(214,219,225,.9)';

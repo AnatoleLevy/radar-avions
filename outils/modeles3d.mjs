@@ -39,7 +39,7 @@ const MATIERES = {
   echappement: { c: [0.36, 0.34, 0.32], m: 0.8, r: 0.4 },
   blanc: { c: [0.92, 0.93, 0.94], m: 0, r: 0.5 },
   jambe: { c: [0.8, 0.82, 0.84], m: 0.1, r: 0.45 }, // train d'atterrissage : jamais peint aux couleurs de la compagnie
-  masque: { c: [0.012, 0.013, 0.016], m: 0.1, r: 0.25 }, // contour noir des vitres (A350, A330neo)
+  masque: { c: [0.004, 0.0045, 0.006], m: 0, r: 0.38 }, // contour noir des vitres (A350, A330neo)
   verre: { c: [0.014, 0.02, 0.026], m: 0.25, r: 0.07 },
   essuie: { c: [0.03, 0.032, 0.036], m: 0.2, r: 0.55 }, // essuie-glaces : cachés dans la vue du cockpit, qui a les siens
   pale: { c: [0.05, 0.055, 0.065], m: 0.1, r: 0.5 },
@@ -333,7 +333,7 @@ function horsDe(P, x, y) {
   return dedans ? 0 : d;
 }
 // Vitres du poste de pilotage. cadre = largeur de l'encadrement de métal (0 = aucun)
-function vitres(m, f, { cadre = 0.032, joint = 0.013, essuie = 'dedans', masque } = {}) {
+function vitres(m, f, { cadre = 0.032, joint = 0.013, essuie = 'dedans', masque, ronds = [], lisere } = {}) {
   if (masque) m.symetrique(bandeau(f, masque));
   // Le cadre s'arrête à mi-chemin de la vitre voisine
   const C3 = f.panneaux.map((q) => q.map(([s, a]) => f.point(s, a * RAD))), moitieVide = (i) => C3[i].map((a, k) => {
@@ -345,16 +345,18 @@ function vitres(m, f, { cadre = 0.032, joint = 0.013, essuie = 'dedans', masque 
   f.panneaux.forEach((q, i) => {
     const place = moitieVide(i), M = (v) => place.map((d) => Math.min(v, d));
     if (cadre && !masque) m.symetrique(f.vitre('cadre', q, { dec: 0.007, marge: M(cadre + joint), rond: 0.075, dedans: 0.004 }));
-    m.symetrique(f.vitre('sombre', q, { dec: masque ? 0.016 : 0.011, marge: M(joint), rond: 0.06, dedans: 0.012 }));
-    m.symetrique(f.vitre('verre', q, { dec: masque ? 0.019 : 0.014, rond: 0.05 }));
+    const rond = ronds[i];
+    if (lisere?.[i]) m.symetrique(f.vitre('cadre', q, { dec: 0.02, marge: lisere[i], rond: (rond ?? 0.05) + lisere[i], dedans: 0.004 })); // fin bord de métal clair sur le masque noir
+    else m.symetrique(f.vitre('sombre', q, { dec: masque ? 0.016 : 0.011, marge: M(joint), rond: rond ?? 0.06, dedans: 0.012 }));
+    m.symetrique(f.vitre('verre', q, { dec: masque ? 0.019 : 0.014, rond: rond ?? 0.05 }));
     if (!i && essuie) m.symetrique(essuieGlace(f, q, essuie));
   });
 }
-// Contour noir des vitres (A350, A330neo) : bande lisse entre deux courbes. bas et haut = [[s, hauteur ou null], …]
+// Contour noir des vitres (A350, A330neo) : bande lisse entre deux courbes. bas et haut = [[s, hauteur], …], ou [s, null, x] à x mètres de l'axe
 function bandeau(f, { bas, haut }) {
   const m = new Maille(), n = 64, k = 14;
   const ligne = (L) => {
-    const A = L.map(([s, y]) => [s, y === null ? 0 : f.angleDe(s, y)]);
+    const A = L.map(([s, y, x]) => [s, y === null ? (x ? f.angleX(s, x) : 0) : f.angleDe(s, y)]);
     return (t) => { const x = t * (A.length - 1), i = Math.min(A.length - 2, Math.floor(x)), u = x - i, q = (j) => A[borne(j, 0, A.length - 1)]; return [0, 1].map((c) => { const [a, b, d, e] = [q(i - 1)[c], q(i)[c], q(i + 1)[c], q(i + 2)[c]]; return 0.5 * (2 * b + (d - a) * u + (2 * a - 5 * b + 4 * d - e) * u * u + (3 * b - a - 3 * d + e) * u ** 3); }); };
   };
   const B = ligne(bas), H = ligne(haut);
@@ -367,6 +369,14 @@ function bandeau(f, { bas, haut }) {
 }
 // Essuie-glace posé le long du bord bas du pare-brise ; son axe est près du milieu de l'avion (« dedans ») ou vers le côté (« dehors »)
 function essuieGlace(f, q, cote) {
+  if (cote === 'debout') { // A350 : rangés debout, de part et d'autre du montant central
+    const m = new Maille(), [s0, s1] = [q[0][0] - 0.12, q[q.length - 1][0] - 0.1], N = 10;
+    const P = (s, x, haut) => { const a = f.angleX(s, x), p = f.point(s, a), n = f.normale(s, a); return p.map((v, i) => v + n[i] * haut); };
+    const bras = (t) => P(lerp(s0, lerp(s0, s1, 0.62), t), lerp(0.13, 0.062, Math.min(1, t * 2.2)), lerp(0.035, 0.06, t)), balai = (t) => P(lerp(s0 + 0.16, s1, t), 0.055, 0.036);
+    for (let i = 0; i < N; i++) { m.ajoute(cylindre('essuie', bras(i / N), bras((i + 1) / N), 0.012, 6)); m.ajoute(cylindre('essuie', balai(i / N), balai((i + 1) / N), 0.009, 6)); }
+    m.ajoute(cylindre('essuie', P(s0, 0.13, -0.03), P(s0, 0.13, 0.05), 0.028, 10));
+    return m;
+  }
   const C = q.map(([s, a]) => f.point(s, a * RAD)), { n } = planDes(C), m = new Maille(), bas = C.length > 4 ? [C[0], C[1], C[2]] : [C[0], C[1]];
   const [A, B] = bas.length > 2 ? [bas[1], bas[2]] : bas, e = norme(sub(B, A)), mil = C.reduce((t, c) => t.map((v, i) => v + c[i] / C.length), [0, 0, 0]);
   let o = norme(cross(n, e)); if (dot(o, sub(mil, A)) > 0) o = o.map((v) => -v);
@@ -793,7 +803,7 @@ function avion(o) {
   const pieces = [];
   const f = fuselage(o.fuselage.coupes && o.vitres ? { ...o.fuselage, vitres: o.vitres, plan: o.vitresPlates, bordPlat: o.masque ? 0.15 : (o.cadre ?? 0.032) + 0.03, creuxBord: o.masque ? 0.07 : (o.cadre ?? 0.032) + 0.008 } : o.fuselage);
   m.ajoute(f.maille);
-  if (o.vitres && o.fuselage.coupes) vitres(m, f, { cadre: o.cadre, joint: o.joint, essuie: o.essuie, masque: o.masque });
+  if (o.vitres && o.fuselage.coupes) vitres(m, f, { cadre: o.cadre, joint: o.joint, essuie: o.essuie, masque: o.masque, ronds: o.ronds, lisere: o.lisere });
   else if (o.vitres !== false) parebrise(m, f, o.fuselage.nez, o.vitres || VITRES);
 
   // Aile : sections jusqu'au bout, puis le bout d'aile
@@ -905,7 +915,7 @@ function avion(o) {
   for (let i = 0; i <= 36; i++) { const s = (i < 14 ? (i / 14) * 0.16 : 0.16 + ((i - 14) / 22) * 0.84) * f.L; prof.push([r2(s), r2(f.point(s, 0)[1]), r2(f.point(s, Math.PI)[1])]); }
   const hub = (o.hublots || []).map((h) => [h.de, h.a, r2(h.y ?? f.point((h.de + h.a) / 2, (h.angle ?? 78) * RAD)[1]), h.l ?? 0.24, h.h ?? 0.35, h.pas ?? 0.53, h.sauf || []]);
   const plan = {
-    L: r2(f.L), prof, hub, por: o.portes || [], ...(o.arriere ? { arr: o.arriere[0].s } : {}), cock: o.vitres && o.fuselage.coupes ? r2(Math.max(...o.vitres.flat().map((q) => q[0]))) : r2((o.fuselage.nez || 4) * 0.55),
+    L: r2(f.L), prof, hub, por: o.portes || [], ...(o.radome ? { nez: o.radome } : {}), ...(o.arriere ? { arr: o.arriere[0].s } : {}), cock: o.vitres && o.fuselage.coupes ? r2(Math.max(...o.vitres.flat().map((q) => q[0]))) : r2((o.fuselage.nez || 4) * 0.55),
     der: vs.map((q) => [r2(q.y), r2(q.s), r2(q.s + q.c)]), ail: fines.map((q) => [r2(q.x), r2(q.s), r2(q.s + q.c)]),
     mot: [...(o.reacteurs || []), ...(o.arriere || [])].map((e) => [r2(e.l * (e.capot ?? (o.arriere || e.type === 'mixte' ? 0.9 : 0.64))), e.d])[0] || (o.turboprops ? [o.turboprops[0].l, o.turboprops[0].ht] : undefined),
   };
@@ -1211,9 +1221,11 @@ const A346 = allonge({ ...A343, reacteurs: [{ x: 9.37, s: 21.2, y: -2.8, d: 2.95
 // --- Airbus A350 : « lunettes noires » et bouts d'ailes recourbés ---
 const A359 = {
   ref: { long: 66.8, env: 64.75 }, centre: { s: 31, y: -0.4 },
-  fuselage: { coupes: [[0, -0.75, -1.05, 0.16], [0.25, -0.3, -1.45, 0.5], [0.5, -0.06, -1.65, 0.72], [0.75, 0.14, -1.8, 0.9], [1, 0.32, -1.95, 1.06], [1.5, 0.67, -2.16, 1.34], [2, 1.02, -2.32, 1.57], [2.5, 1.35, -2.46, 1.78], [3, 1.63, -2.57, 1.96], [4, 2.06, -2.74, 2.26], [5, 2.38, -2.86, 2.5], [6, 2.62, -2.94, 2.68], [7, 2.79, -2.99, 2.81], [8, 2.91, -3.02, 2.9], [10, 3.04, -3.045, 2.98], [44.5, 3.045, -3.045, 2.98], [47, 3.045, -3.0, 2.95], [49.5, 3.045, -2.78, 2.78], [52, 3.04, -2.38, 2.45], [54.5, 3.03, -1.8, 2.04], [57, 3.0, -1.1, 1.6], [59.5, 2.95, -0.32, 1.16], [62, 2.84, 0.42, 0.75], [64.5, 2.6, 1.1, 0.4], [66.3, 2.3, 1.62, 0.18]] },
-  masque: { bas: [[1.36, null], [2.2, 0.08], [3.05, 0.07], [3.7, 0.22], [4.05, 0.52]], haut: [[2.24, null], [2.5, 1.2], [2.95, 1.1], [3.5, 1.02], [3.9, 0.84], [4.05, 0.55]] }, vitresPlates: 0.45,
-  vitres: [[[1.5, null], [2.22, 0.2], [2.72, 0.9], [2.1, null]], [[2.3, 0.2], [3.0, 0.2], [3.1, 0.94], [2.8, 0.92]], [[3.08, 0.21], [3.68, 0.34], [3.6, 0.84], [3.18, 0.94]]],
+  fuselage: { coupes: [[0, -1.12, -1.45, 0.16], [0.25, -0.84, -1.82, 0.5], [0.5, -0.58, -2.05, 0.72], [0.75, -0.33, -2.2, 0.9], [1, -0.07, -2.32, 1.06], [1.5, 0.41, -2.5, 1.34], [2, 0.87, -2.65, 1.57], [2.5, 1.3, -2.75, 1.78], [3, 1.68, -2.83, 1.96], [4, 2.22, -2.93, 2.26], [5, 2.58, -2.98, 2.5], [6, 2.8, -3.01, 2.68], [7, 2.93, -3.03, 2.81], [8, 3.0, -3.04, 2.9], [10, 3.045, -3.045, 2.98], [44.5, 3.045, -3.045, 2.98], [47, 3.045, -3.0, 2.95], [49.5, 3.045, -2.78, 2.78], [52, 3.04, -2.38, 2.45], [54.5, 3.03, -1.8, 2.04], [57, 3.0, -1.1, 1.6], [59.5, 2.95, -0.32, 1.16], [62, 2.84, 0.42, 0.75], [64.5, 2.6, 1.1, 0.4], [66.3, 2.3, 1.62, 0.18]] },
+  // Nez, masque noir et vitres relevés sur des photos ; la dernière vitre est en forme d'œil, les vitres ont un fin bord clair
+  masque: { bas: [[1.56, null], [1.65, null, 0.35], [1.94, null, 0.82], [2.3, 0.52], [2.75, 0.4], [3.12, 0.34], [3.47, 0.41], [3.75, 0.6], [3.84, 0.81]], haut: [[2.42, null], [2.46, null, 0.3], [2.6, null, 0.6], [2.8, null, 0.9], [3.02, 1.28], [3.28, 1.25], [3.55, 1.14], [3.77, 0.98], [3.84, 0.81]] }, vitresPlates: 0.25,
+  vitres: [[[1.71, null, 0.1], [2.16, null, 0.98], [2.65, null, 0.77], [2.32, null, 0.12]], [[2.33, 0.6], [2.99, 0.45], [3.0, 1.2], [2.82, 1.2]], [[3.1, 0.44], [3.45, 0.51], [3.71, 0.7], [3.68, 0.94], [3.43, 1.12], [3.11, 1.19]]],
+  ronds: [0.09, 0.12, 0.2], lisere: [0.008, 0.02, 0.02], essuie: 'debout', radome: 1.12, // radome = bord du cône de nez, à cette distance de la pointe
   hublots: [{ de: 8.2, a: 51.4, y: 0.62, l: 0.28, h: 0.4, pas: 0.56 }],
   portes: [[6.2, 7.35, -0.55, 1.65], [18.0, 19.15, -0.55, 1.65], [38.2, 39.35, -0.5, 1.65], [52.3, 53.4, -0.45, 1.65]],
   aile: { y: -1.85, diedre: 4.4, flexion: 1.5, emp: 0.6,
@@ -1224,7 +1236,7 @@ const A359 = {
   derive: { plan: [[2.0, 51.9, 61.7], [4.0, 53.9, 62.5], [11.4, 60.9, 65.3, 0.09], [11.75, 61.6, 65.3, 0.05]], arete: [[2.7, 48.5, 55], [3.15, 51.8, 55], [3.9, 53.8, 55]] },
   empennage: { y: 1.05, diedre: 6, plan: [[1.0, 57.3, 63.6], [8.9, 62.7, 65.6], [9.4, 63.3, 65.7, 0.06]] },
   antennes: [[11, 1, 0.4], [30, 1, 0.4], [13, -1, 0.3]],
-  train: { sol: -5.3, jambes: [{ x: 0, s: 5.6, haut: -2.3, roue: 0.53, ecart: 0.72 }, { x: 5.3, s: 33.6, haut: -1.7, roue: 0.7, ecart: 1.4, essieux: 2 }] },
+  train: { sol: -5.3, jambes: [{ x: 0, s: 4.6, haut: -2.3, roue: 0.53, ecart: 0.72 }, { x: 5.3, s: 33.6, haut: -1.7, roue: 0.7, ecart: 1.4, essieux: 2 }] },
 };
 const A35K = allonge(A359, { sa: 13, av: 4.0, sb: 41.5, ar: 3.0 });
 A35K.train.jambes[1].essieux = 3;
