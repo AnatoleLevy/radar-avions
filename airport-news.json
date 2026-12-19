@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T20:04:03+01:00",
+  "updated": "2026-12-19T09:39:20+01:00",
   "airports": {
     "EBBR": [
       {
@@ -120,6 +120,14 @@
     "KMIA": [
       {
         "date": "2026-12-18T12:00:00-05:00",
+        "title": "Miami : panne informatique des bagages, longues files vendredi",
+        "summary": "Une panne de réseau a touché l'enregistrement et la livraison des bagages le 18 décembre. Elle est réparée, et aucun retard de vol ne lui a été attribué.",
+        "source": "WSVN",
+        "url": "https://wsvn.com/news/local/miami-dade/miami-international-airport-experiences-baggage-check-in-claim-system-outage/",
+        "severity": 1
+      },
+      {
+        "date": "2026-12-18T12:00:00-05:00",
         "title": "Miami : plus de 600 vols retardés jeudi à cause des orages",
         "summary": "Les arrivées ont été suspendues environ quatre heures le 17 décembre, puis ont repris dans l'après-midi. Au moins 35 vols ont été annulés.",
         "source": "Travel Tourister",
@@ -156,6 +164,16 @@
         "summary": "Des dizaines de vols ont été retardés ces derniers jours. Etihad ne vole pas vers Riyad et Dammam jusqu'au 31 décembre.",
         "source": "IBTimes Australia",
         "url": "https://www.ibtimes.com.au/gulf-airports-flight-disruptions-iran-war-1880878",
+        "severity": 1
+      }
+    ],
+    "KLAX": [
+      {
+        "date": "2026-12-18T19:30:00-08:00",
+        "title": "Los Angeles : vols retenus un peu plus d'une heure après une panne radar",
+        "summary": "Vendredi soir, des avions à destination de Los Angeles ont été retenus au départ à cause d'une panne au contrôle aérien. La mesure a été levée à 19 h 30, heure locale.",
+        "source": "Hyperlocal Loop",
+        "url": "https://hyperlocalloop.com/faa-lifts-partial-ground-stop-at-lax-after-radar-outage/",
         "severity": 1
       }
     ]
