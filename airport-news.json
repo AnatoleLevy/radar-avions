@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T10:15:25+01:00",
+  "updated": "2026-12-20T15:39:08+01:00",
   "airports": {
     "EBBR": [
       {
@@ -127,6 +127,52 @@
         "severity": 1,
         "start": "2026-12-18T00:00:00+04:00",
         "end": "2026-12-31T23:59:00+04:00"
+      }
+    ],
+    "RJTT": [
+      {
+        "date": "2026-12-20T12:00:00+09:00",
+        "title": "Tokyo-Haneda : vols annulés et retards à cause de la neige",
+        "summary": "ANA a annulé 10 vols, surtout à Haneda, et Japan Airlines prévient de retards possibles. La pluie et la neige sont attendues jusqu'au matin du 21 décembre.",
+        "source": "GSM Global News",
+        "url": "https://gsmglobalnews.com/article/d20261220-tokyosnow1.html",
+        "severity": 1
+      }
+    ],
+    "KJFK": [
+      {
+        "date": "2026-12-20T12:00:00+00:00",
+        "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
+        "summary": "De fortes pluies et des vents violents pourraient ralentir les vols dans les aéroports new-yorkais, surtout de mercredi soir à jeudi.",
+        "source": "Al Jazeera",
+        "url": "https://www.aljazeera.com/news/2026/12/20/huge-storm-threatening-xmas-travels-in-us-east-coast-what-to-know",
+        "severity": 1,
+        "start": "2026-12-23T00:00:00-05:00",
+        "end": "2026-12-24T23:59:00-05:00"
+      }
+    ],
+    "KEWR": [
+      {
+        "date": "2026-12-20T12:00:00+00:00",
+        "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
+        "summary": "De fortes pluies et des vents violents pourraient ralentir les vols dans les aéroports new-yorkais, surtout de mercredi soir à jeudi.",
+        "source": "Al Jazeera",
+        "url": "https://www.aljazeera.com/news/2026/12/20/huge-storm-threatening-xmas-travels-in-us-east-coast-what-to-know",
+        "severity": 1,
+        "start": "2026-12-23T00:00:00-05:00",
+        "end": "2026-12-24T23:59:00-05:00"
+      }
+    ],
+    "KLGA": [
+      {
+        "date": "2026-12-20T12:00:00+00:00",
+        "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
+        "summary": "De fortes pluies et des vents violents pourraient ralentir les vols dans les aéroports new-yorkais, surtout de mercredi soir à jeudi.",
+        "source": "Al Jazeera",
+        "url": "https://www.aljazeera.com/news/2026/12/20/huge-storm-threatening-xmas-travels-in-us-east-coast-what-to-know",
+        "severity": 1,
+        "start": "2026-12-23T00:00:00-05:00",
+        "end": "2026-12-24T23:59:00-05:00"
       }
     ]
   }
