@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T05:21:26+01:00",
+  "updated": "2026-12-20T10:15:25+01:00",
   "airports": {
     "EBBR": [
       {
@@ -115,24 +115,6 @@
         "severity": 1,
         "start": "2026-10-25T00:00:00+04:00",
         "end": "2027-03-27T23:59:00+04:00"
-      }
-    ],
-    "KMIA": [
-      {
-        "date": "2026-12-18T12:00:00-05:00",
-        "title": "Miami : panne informatique des bagages, longues files vendredi",
-        "summary": "Une panne de réseau a touché l'enregistrement et la livraison des bagages le 18 décembre. Elle est réparée, et aucun retard de vol ne lui a été attribué.",
-        "source": "WSVN",
-        "url": "https://wsvn.com/news/local/miami-dade/miami-international-airport-experiences-baggage-check-in-claim-system-outage/",
-        "severity": 1
-      },
-      {
-        "date": "2026-12-18T12:00:00-05:00",
-        "title": "Miami : plus de 600 vols retardés jeudi à cause des orages",
-        "summary": "Les arrivées ont été suspendues environ quatre heures le 17 décembre, puis ont repris dans l'après-midi. Au moins 35 vols ont été annulés.",
-        "source": "Travel Tourister",
-        "url": "https://www.traveltourister.com/news/fort-lauderdale-airport-flooded-december-17-2026-fll-miami-ground-stops-216-cancellations-905-delays-jetblue-american-guide/",
-        "severity": 1
       }
     ],
     "OMAA": [
