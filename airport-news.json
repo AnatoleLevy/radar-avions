@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-20T00:53:43+01:00",
+  "updated": "2026-12-20T05:21:26+01:00",
   "airports": {
     "EBBR": [
       {
-        "date": "2026-12-17T06:01:00+01:00",
+        "date": "2026-12-17T17:02:00+00:00",
         "title": "Belgique : préavis de grève des contrôleurs aériens jusqu'au 9 janvier",
-        "summary": "Le préavis chez Skeyes est toujours en place, mais aucun jour de grève n'est fixé.",
+        "summary": "Le préavis chez Skeyes est toujours en place, mais aucun jour de grève n'est fixé. Les syndicats disent vouloir épargner les vacances de Noël.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/belgium-skeyes-air-traffic-control-strike-notice-to-9-january-2026-12-09/",
         "severity": 1,
