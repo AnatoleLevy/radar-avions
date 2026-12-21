@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T20:35:00+01:00",
+  "updated": "2026-12-22T00:20:00+01:00",
   "airports": {
     "EBBR": [
       {
@@ -23,16 +23,6 @@
         "severity": 1,
         "start": "2026-12-21T00:00:00+01:00",
         "end": "2027-01-07T23:59:00+01:00"
-      },
-      {
-        "date": "2026-12-17T06:01:00+01:00",
-        "title": "Barcelone : grève illimitée d'agents de sécurité annoncée dès le 21 décembre",
-        "summary": "Un autre groupe d'agents, chargé de protéger les installations de l'aéroport, prévoit d'arrêter le travail à partir du 21 décembre à minuit.",
-        "source": "Airspace Times",
-        "url": "https://airspacetimes.com/en/disruptions/barcelona-airport-security-staff-strike-more-action-planned-21-dec7-ja-2026-12-21/",
-        "severity": 1,
-        "start": "2026-12-21T00:00:00+01:00",
-        "end": "2026-12-21T23:59:00+01:00"
       }
     ],
     "OERK": [
