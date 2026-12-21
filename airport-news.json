@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T12:00:27+01:00",
+  "updated": "2026-12-21T15:23:45+01:00",
   "airports": {
     "EBBR": [
       {
@@ -127,16 +127,6 @@
         "severity": 1,
         "start": "2026-12-18T00:00:00+04:00",
         "end": "2026-12-31T23:59:00+04:00"
-      }
-    ],
-    "RJTT": [
-      {
-        "date": "2026-12-20T12:00:00+09:00",
-        "title": "Tokyo-Haneda : vols annulés et retards à cause de la neige",
-        "summary": "ANA a annulé 10 vols, surtout à Haneda, et Japan Airlines prévient de retards possibles. La pluie et la neige sont attendues jusqu'au matin du 21 décembre.",
-        "source": "GSM Global News",
-        "url": "https://gsmglobalnews.com/article/d20261220-tokyosnow1.html",
-        "severity": 1
       }
     ],
     "KJFK": [
