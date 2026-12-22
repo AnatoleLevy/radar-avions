@@ -172,7 +172,15 @@
   };
   // V-22 : le vrai bascule ses hélices vers le haut avant de se poser ; ici elles restent face à l'avant et toucheraient le sol
   const SANS_MOTEUR = { v22: 'Au sol, ses grandes hélices toucheraient le sol. Le vrai les bascule vers le haut.' };
-  const stateOf = (p, id) => (id.startsWith('e-') && ETAT[p.id]?.find(([immat]) => immat === id.slice(2))) || [];
+  // Livrées spéciales (speciales.js) : là aussi, de vrais avions. Version exacte, quand le hangar en montre une voisine
+  const VERSIONS = { B764: 'Boeing 767-400', E195: 'Embraer 195' };
+  const SPECIALES_TOUTES = [...(window.SPECIALES?.regs.values() || [])].map((s) => ({ ...s, id: `s-${s.immat}`, p: FLEET.find((p) => p.id === s.modele) })).filter((s) => s.p);
+  const specialOf = (p, id) => (id.startsWith('s-') && SPECIALES_TOUTES.find((s) => s.p === p && s.id === id)) || null;
+  const stateOf = (p, id) => {
+    const s = specialOf(p, id);
+    if (s) return [s.immat, s.nom, '', VERSIONS[s.type] ? s.type : undefined, VERSIONS[s.type]];
+    return (id.startsWith('e-') && ETAT[p.id]?.find(([immat]) => immat === id.slice(2))) || [];
+  };
   const typeOf = (p) => (p === plane && stateOf(p, paint)[3]) || p.type; // pour l'avion affiché, selon sa peinture
   const airlineName = (code) => (window.AIRLINES?.[code] || code).replace(/ \(.*/, '');
   const COMMUNES = ['ASA787', 'TITAN', 'US2', 'SAM', 'F22', 'VJT', 'NJE']; // livrées qui ne sont pas des compagnies de ligne
@@ -181,6 +189,8 @@
   function paintsOf(p) {
     const groups = [], heli = p.cat === 'Hélicoptères';
     if (ETAT[p.id]) groups.push(['Avions d\'État', ETAT[p.id].map(([immat, name, sub]) => ({ id: `e-${immat}`, name, sub: `${sub} · ${immat}`, dots: ['#1b3a6b', '#f4f6f8'] }))]);
+    const S = SPECIALES_TOUTES.filter((s) => s.p === p);
+    if (S.length) groups.push(['Livrées spéciales', S.map((s) => ({ id: s.id, name: s.nom, sub: [s.cie && airlineName(s.cie), s.immat].filter(Boolean).join(' · '), iata: window.AIRLINE_IATA?.[s.cie] }))]);
     if (p.kinds.includes('p')) {
       const L = Object.entries(heli ? HELICOS : PRIVEES).map(([id, [name, , a, b]]) => ({ id, name, dots: [a, b] }));
       if (p.cat === 'Jets privés') L.unshift(...['NJE', 'VJT'].map((id) => ({ id, name: airlineName(id), iata: window.AIRLINE_IATA?.[id] })));
@@ -200,7 +210,7 @@
     const base = { code: '', nom: '', immat: '', type: p.type };
     if (/^p\d$/.test(id)) return { ...base, teinte: (p.cat === 'Hélicoptères' ? HELICOS : PRIVEES)[id][1] };
     if (id.startsWith('m-')) { const pays = id.slice(2); return { ...base, militaire: true, pays, arme: pays === 'US' ? ARME_US[p.id] || 'air' : null }; }
-    if (id.startsWith('e-')) return { ...base, immat: id.slice(2) };
+    if (/^[es]-/.test(id)) return { ...base, immat: id.slice(2) };
     return { ...base, code: id, nom: airlineName(id) };
   }
 
@@ -419,8 +429,9 @@
   function home() { cam.close = false; cam.tTo.set(0, v.tall * 0.42, (v.box.max.z + v.box.min.z) / 2); cam.dTo = v.fit; $('hg-center').hidden = true; wake(); }
 
   function step(k) {
-    const L = shown.length > 1 && shown.includes(plane) ? shown : FLEET, i = L.indexOf(plane);
-    show(L[(i + k + L.length) % L.length]);
+    const here = (o) => (o.p ? o.p === plane && o.id === paint : o === plane); // un avion, ou une livrée spéciale
+    const L = shown.length > 1 && shown.some(here) ? shown : FLEET, i = L.findIndex(here), o = L[(i + k + L.length) % L.length];
+    if (o.p) show(o.p, o.id); else show(o);
     document.querySelector('.hg-item[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -580,22 +591,29 @@
   // ---------------------------------------------------------------------
   // Liste, fiche et peintures
   // ---------------------------------------------------------------------
+  const SPE = 'Livrées spéciales';
   let cat = '', shown = FLEET;
   const num = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
   const sizeOf = (p, t = p.type) => { const s = window.AIRCRAFT_TYPES[t] || window.AIRCRAFT_SIZES[t]; return s ? [s.len, s.span] : v?.p === p ? [v.box.max.z - v.box.min.z, v.box.max.x - v.box.min.x] : null; };
   const words = (q) => plain(q).split(/\s+/).filter(Boolean);
   function renderList() {
     const q = words($('hg-q').value);
-    shown = FLEET.filter((p) => (!cat || p.cat === cat) && q.every((w) => plain(`${p.name} ${p.type} ${p.cat}`).includes(w)));
-    $('hg-cats').innerHTML = [['', 'Tous'], ...FAMILLES.map(([c]) => [c, c])].map(([id, t]) => `<button type="button" data-cat="${esc(id)}" aria-pressed="${id === cat}">${esc(t)}</button>`).join('');
+    // Les livrées spéciales ont leur rubrique ; sinon elles n'apparaissent que dans une recherche
+    const extra = cat === SPE || (!cat && q.length) ? SPECIALES_TOUTES.filter((s) => q.every((w) => plain(`${s.nom} ${s.immat} ${s.cie && airlineName(s.cie)} ${s.p.name} livree speciale`).includes(w))) : [];
+    shown = [...FLEET.filter((p) => cat !== SPE && (!cat || p.cat === cat) && q.every((w) => plain(`${p.name} ${p.type} ${p.cat}`).includes(w))), ...extra];
+    $('hg-cats').innerHTML = [['', 'Tous'], ...(SPECIALES_TOUTES.length ? [[SPE, SPE]] : []), ...FAMILLES.map(([c]) => [c, c])].map(([id, t]) => `<button type="button" data-cat="${esc(id)}" aria-pressed="${id === cat}">${esc(t)}</button>`).join('');
     let last = '';
     $('hg-items').innerHTML = shown.map((p) => {
+      if (p.p) { // livrée spéciale
+        const t = /^(STAR|ONE:|SKYTEAM)/.test(p.dessin) ? 'Alliances de compagnies' : p.cie ? SPE : 'Patrouilles acrobatiques', h = t === last ? '' : `<h3>${esc(t)}</h3>`; last = t;
+        return `${h}<button class="hg-item" type="button" data-id="${p.p.id}" data-paint="${esc(p.id)}"><span class="ic">${SHAPES.svgOf(SHAPES.shapeOf({ t: p.type }))}</span><b>${esc(p.nom)}<small>${esc([p.cie && airlineName(p.cie), VERSIONS[p.type] || p.p.name].filter(Boolean).join(' · '))}</small></b></button>`;
+      }
       const head = p.cat === last ? '' : `<h3>${esc(p.cat)}</h3>`, s = sizeOf(p); last = p.cat;
       return `${head}<button class="hg-item" type="button" data-id="${p.id}"><span class="ic">${SHAPES.svgOf(p.cat === 'Hélicoptères' && p.id !== 'v22' ? 'heli' : SHAPES.shapeOf({ t: p.type }))}</span><b>${esc(p.name)}</b>${s ? `<i>${num(s[0])} m</i>` : ''}</button>`;
     }).join('') || '<p class="hg-none">Aucun avion ne correspond.</p>';
     markList();
   }
-  function markList() { for (const b of $('hg-items').querySelectorAll('.hg-item')) b.setAttribute('aria-current', b.dataset.id === plane?.id); }
+  function markList() { for (const b of $('hg-items').querySelectorAll('.hg-item')) b.setAttribute('aria-current', b.dataset.id === plane?.id && (!b.dataset.paint || b.dataset.paint === paint)); }
   function fillCard() {
     const p = plane, state = paint.startsWith('e-'), T = !state && window.AIRCRAFT_TYPES[p.type], s = sizeOf(p, typeOf(p)), heli = p.cat === 'Hélicoptères' && p.id !== 'v22';
     $('hg-name').textContent = stateOf(p, paint)[4] || p.name; $('hg-sub').textContent = paintName(p, paint) || '\u00a0';
@@ -622,7 +640,8 @@
     if ($('hg-paints').hidden) return;
     const q = words($('hg-pq').value), groups = paintsOf(plane), many = groups.reduce((s, [, L]) => s + L.length, 0) > 14;
     $('hg-pq').hidden = !many; $('hg-ptitle').hidden = many;
-    $('hg-note').textContent = plane.kinds.includes('c') ? 'Chaque peinture va sur chaque avion, pour le plaisir : certaines associations n\'existent pas en vrai.'
+    $('hg-note').textContent = specialOf(plane, paint) ? 'De vrais avions, reconnus à leur immatriculation. Les motifs sont redessinés d\'après des photos, en simplifié. Une compagnie peut repeindre son avion à tout moment.'
+      : plane.kinds.includes('c') ? 'Chaque peinture va sur chaque avion, pour le plaisir : certaines associations n\'existent pas en vrai.'
       : plane.kinds === 'm' ? 'Pays qui utilisent cet avion, ou qui l\'ont utilisé.' : 'Couleurs imaginées pour le site : les vrais avions privés sont tous différents.';
     $('hg-pitems').innerHTML = groups.map(([t, L]) => {
       const K = L.filter((o) => q.every((w) => plain(`${o.name} ${o.id}`).includes(w)));
@@ -646,7 +665,7 @@
   function buttons() {
     $('hg-q').addEventListener('input', renderList);
     $('hg-cats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { cat = b.dataset.cat; renderList(); $('hg-items').scrollTop = 0; } });
-    $('hg-items').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { openList(false); show(FLEET.find((p) => p.id === b.dataset.id)); } });
+    $('hg-items').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { openList(false); show(FLEET.find((p) => p.id === b.dataset.id), b.dataset.paint); } });
     $('hg-pitems').addEventListener('click', (e) => { const b = e.target.closest('[data-paint]'); if (b) show(plane, b.dataset.paint); });
     $('hg-pq').addEventListener('input', renderPaints);
     $('hg-paint').addEventListener('click', () => openPaints($('hg-paints').hidden)); $('hg-pshut').addEventListener('click', () => openPaints(false));

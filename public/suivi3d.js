@@ -1034,7 +1034,7 @@ window.Suivi3D = (function () {
     const phone = Math.min(innerWidth, innerHeight) < 600;
     const code = airlineCode(p.ac), nom = /airline|cargo/.test(cat) && code ? airlineName(code) : '';
     try {
-      return LIVREES.peins(THREE, plan, { code, nom: nom === code ? '' : nom, immat: p.ac.r, type: p.ac.t, photo: photoCache.get(p.hex)?.link, militaire: cat === 'military', hex: p.hex, etat: STATE_HEX[String(p.hex).toLowerCase()], cargo: cat === 'cargo' }, { maxi: phone ? 3072 : 6144, net: phone ? 0.7 : 1 });
+      return LIVREES.peins(THREE, plan, { code, nom: nom === code ? '' : nom, immat: p.ac.r, indicatif: callsignOf(p.ac), type: p.ac.t, photo: photoCache.get(p.hex)?.link, militaire: cat === 'military', hex: p.hex, etat: STATE_HEX[String(p.hex).toLowerCase()], cargo: cat === 'cargo' }, { maxi: phone ? 3072 : 6144, net: phone ? 0.7 : 1 });
     } catch (e) {
       console.warn('Peinture impossible :', e); // l'avion reste blanc, avec la dérive de la couleur de sa catégorie
       return null;
@@ -1393,7 +1393,7 @@ window.Suivi3D = (function () {
     if (!p) return;
     const cs = callsignOf(p.ac);
     ui.name.textContent = cs || p.ac.r || hex.toUpperCase();
-    ui.type.textContent = [SHAPES.typeTrusted(p.ac) ? p.ac.t : null, cs ? p.ac.r : null].filter(Boolean).join(' · ');
+    ui.type.textContent = [SHAPES.typeTrusted(p.ac) ? p.ac.t : null, cs ? p.ac.r : null, window.SPECIALES?.trouve(p.ac.r, cs, p.ac.t)?.nom].filter(Boolean).join(' · ');
     ui.attrib.querySelector('span').textContent = lastData ? lastData.source : 'adsb.fi'; // la source peut changer en route
   }
 

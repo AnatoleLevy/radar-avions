@@ -326,8 +326,13 @@ Bon à savoir :
   des couleurs inventées, choisies à partir de leur immatriculation : ce n'est pas leur vraie peinture.
 - **Compagnies régionales américaines** (SkyWest, Republic…) : elles volent aux couleurs de Delta, United, American
   ou Alaska. Le site regarde pour qui vole l'avion d'après sa photo ; sans photo, il garde parfois leur propre logo.
-- **La peinture peut différer de la réalité** : décoration spéciale, ancienne livrée ou avion loué. La photo
-  de la fiche montre l'avion tel qu'il est.
+- **Les livrées spéciales** : une centaine de vrais avions décorés (100 ans de Lufthansa, tortues d'ANA, drapeaux de Southwest,
+  peintures rétro, SkyTeam, Star Alliance, oneworld…) sont reconnus à leur immatriculation et peints avec leur vrai motif,
+  redessiné à la main et simplifié d'après des photos. Le nom de la livrée s'affiche à côté du type de l'avion.
+  La Patrouille de France, les Red Arrows, les Thunderbirds et les Blue Angels sont reconnus aussi, quand leurs avions émettent leur position.
+  Les avions décorés de personnages de films, de jeux ou de bandes dessinées n'y sont pas : ces dessins sont protégés.
+- **La peinture peut différer de la réalité** : décoration récente ou absente de la liste, ancienne livrée ou avion loué.
+  La photo de la fiche montre l'avion tel qu'il est.
 - **Si la 3D est impossible** (vieux navigateur, téléchargement bloqué), l'avion est suivi sur la
   carte normale.
 
@@ -349,6 +354,9 @@ Comment c'est fait (tout est gratuit, sans clé ni compte) :
 - **Les livrées** sont dans `public/livrees.js` : le site peint l'avion au moment où tu le suis. Les logos
   viennent de pics.avs.io ; sans eux, le nom est écrit en lettres simples. Les noms, logos et couleurs des
   compagnies restent leur propriété : ils servent ici seulement à reconnaître les avions.
+- **Les livrées spéciales** sont dans `public/speciales.js`. La liste `LISTE`, en haut, donne une ligne par avion :
+  immatriculation, dessin, compagnie, modèle du hangar, type et nom. Un avion a été repeint ? Enlève sa ligne, et il retrouve
+  la peinture normale de sa compagnie. Le même dessin peut servir à plusieurs avions.
 
 ### Partager un avion
 
@@ -371,6 +379,8 @@ La page `hangar.html` montre les 108 avions du site de près, sans suivre de vol
 - **Peintures** : toutes les compagnies que le site sait peindre, les pays pour les avions militaires, quelques avions
   d'État comme Air Force One, et des couleurs imaginées pour les avions privés. Chaque compagnie va sur chaque avion :
   certaines associations n'existent pas en vrai, et la page le dit.
+- **Livrées spéciales** : une rubrique à part, en haut de la liste, montre une centaine de vrais avions décorés et quatre
+  patrouilles acrobatiques. Chacun est posé sur le bon modèle d'avion, avec sa vraie immatriculation.
 - **Cockpit, hublot et moteurs** : les mêmes que dans la vue « Suivre cet avion ». L'avion est garé : ses écrans ne
   montrent aucun vol. Le V-22 garde ses moteurs arrêtés, car ses hélices toucheraient le sol.
 - **Un lien par avion** : l'adresse garde l'avion et la peinture, par exemple `…/hangar.html?avion=a350&peinture=QTR`.
@@ -580,7 +590,10 @@ public/airports-atc.json   les aéroports à écouter (ATC) : fréquences et lie
 public/atc-antennes.json   les antennes radio publiques qui captent les avions
 public/atc.js        l'écoute du contrôle aérien : calque, lecteur, choix de l'aéroport
 public/suivi3d.js    la vue 3D du bouton « Suivre cet avion »
+public/avions3d.js   ce que cette vue et le hangar ont en commun : modèles, moteurs, places à l'intérieur
+public/hangar.html   le hangar 3D (avec hangar.js et hangar.css)
 public/livrees.js    la peinture des avions en 3D : une livrée par compagnie
+public/speciales.js  les livrées spéciales : de vrais avions décorés, reconnus à leur immatriculation
 public/cockpit.js    le cockpit en 3D : écrans, cadrans, soleil, ombres et reflets
 public/cabine.js     la cabine des passagers en 3D, vue du hublot
 public/trainee.js    la traînée blanche des moteurs en 3D
@@ -588,8 +601,6 @@ public/modeles/      les avions et les cockpits en 3D (glTF, libres de droits)
 outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D
 outils/cabines3d.mjs   le programme qui fabrique les cockpits (avec atelier-cabine.mjs)
 public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
-public/avions3d.js   ce que cette vue et le hangar ont en commun : modèles, moteurs, places à l'intérieur
-public/hangar.html   le hangar 3D (avec hangar.js et hangar.css)
 render.yaml          la recette pour l'hébergeur gratuit Render (version en ligne)
 ```
 

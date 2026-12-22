@@ -227,6 +227,14 @@ window.LIVREES = (() => {
   // Arrière coloré avec une limite en vague, plus en avant sous le ventre
   const vague = (d, c, f) => d.fus(c, [[f, -2], [f + 0.06, -0.75], [f + 0.13, 0.1], [f + 0.17, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1);
   // Compagnie « simple » : avion blanc, dérive d'une couleur avec l'emblème du logo
+  // Kangourou de Qantas, tourné vers la gauche ; ailes : celui d'autrefois en avait
+  const kangourou = (c, ailes) => {
+    const im = Object.assign(document.createElement('canvas'), { width: 280, height: ailes ? 320 : 230 }), x = im.getContext('2d');
+    x.fillStyle = c; x.translate(0, ailes ? 90 : 0);
+    x.fill(new Path2D('M4 74C14 58 30 48 46 46C50 34 58 24 68 20C66 32 66 40 64 48C74 56 88 56 108 50C146 38 176 44 206 34C232 26 256 12 276 0C258 32 232 54 200 64C174 72 158 82 148 98C142 112 146 124 134 138C120 154 112 170 116 188C120 200 132 208 144 216C128 222 108 214 100 200C92 184 98 160 104 142C106 128 100 120 88 116C76 112 66 104 60 96C54 104 46 108 34 110C40 102 44 96 44 88C32 88 18 86 4 74Z'));
+    if (ailes) { x.fill(new Path2D('M92 40C108 -16 168 -52 246 -86C186 -44 142 -8 122 36Z')); x.fill(new Path2D('M132 34C150 -4 196 -28 258 -44C208 -16 176 8 160 36Z')); }
+    return im;
+  };
   const simple = (derive, e, t, o = {}) => ({
     t, ...o,
     p(d) {
@@ -601,7 +609,7 @@ window.LIVREES = (() => {
       },
     },
     SVA: simple('#006937', [0, 0.4, W, 0.4, 0.52, 0.5], { l: [0.45, 1], c: '#006937' }, { base: '#f1ede2', imm: '#006937', ventre: ['#f1ede2', -0.5, ['#1b3f8b', 0.06], ['#006937', 0.06]] }),
-    GFA: simple('#f5f1e8', [0, 0.65, '#b48a3c', 0.92, 0.52, 0.5], { mot: 'GULF AIR', c: '#2b2b2b', pos: 'plein', k: 0.46, dy: 0.3, a: 0.4, gras: 800 }, { base: '#f5f1e8' }),
+    GFA: simple('#f5f1e8', [0, 0.44, '#b48a3c', 0.92, 0.52, 0.5], { mot: 'GULF AIR', c: '#2b2b2b', pos: 'plein', k: 0.46, dy: 0.3, a: 0.4, gras: 800 }, { base: '#f5f1e8' }),
     OMA: {
       t: { l: [0, 0.4], c: '#1d7f96', pos: 'plein', k: 0.36, dy: 0.42, a: 0.36 }, imm: '#fff', moteur: W, ailette: '#1d7f96',
       p(d) {
@@ -684,7 +692,7 @@ window.LIVREES = (() => {
       t: { l: [0.14, 1], c: '#23514b', pos: 'plein', k: 0.34, dy: 0.45, a: 0.42 }, imm: '#23514b',
       p(d) { d.fond(W); d.derive('#006564'); queue(d, '#006564', 0.93, 0.88); d.haut(W, [[-0.3, 0.05], [0.3, 0.36], [0.75, 0.62], [1.5, 0.75], [0.9, 0.72], [0.55, 0.62], [0.1, 0.5], [-0.3, 0.3]], 0.1); d.haut('#8fa39d', [[-0.4, 0.5], [0.4, 0.66], [1.5, 0.8], [1.5, 1.2], [-0.4, 1.2]], 0.1); },
     },
-    QFA: simple('#e40000', [0, 0.175, W, 0.5, 0.5, 0.48, 'g'], { l: [0.19, 1], c: '#2b2b2b', k: 1 }, { queue: ['#e40000', 0.86, 0.79, 0.01], imm: '#fff', moteur: W }),
+    QFA: simple('#e40000', null, { l: [0.19, 1], c: '#2b2b2b', k: 1 }, { plus(d) { d.emb(kangourou(W), 0.52, 0.5, 0.42, 'g'); }, queue: ['#e40000', 0.86, 0.79, 0.01], imm: '#fff', moteur: W }),
     ANZ: simple('#17181a', [0.84, 1, W, 0.5], { l: [0, 0.82], c: '#17181a' }, { queue: ['#17181a', 0.86, 0.78, 0.01], imm: '#fff' }),
     ANA: {
       t: { l: [0, 0.68], c: '#13448f', k: 1 }, logo: 'NH', imm: '#13448f',
@@ -1295,7 +1303,7 @@ window.LIVREES = (() => {
     if (cote === 'd' && R > 1.5 && hub.length) for (const f of [G.avant + R * 1.5, L * 0.69]) { arrondi(x, f, B * 0.82, f + R * 0.95, B * 0.22, 0.1); x.stroke(); }
     if (o.cargo && cote === 'g' && R > 1.2) { const s = G.avant + R * 1.1; x.lineWidth = 0.04; arrondi(x, s, yh - dh - R * 0.42, s + R * 1.8, Math.min(H * 0.84, G.y2 || 99), 0.12); x.stroke(); }
     // Immatriculation, à l'arrière sous les hublots
-    if (immat && !G.imo) {
+    if (immat && !G.imo && o.imm !== false) {
       const m = mot(immat, '#000', { gras: 600, esp: 0.02 });
       let h = 0.36 * Math.sqrt(Math.max(0.6, R / 2)) * (R < 1.2 ? 0.8 : 1), w = (h * m.width) / m.height;
       const derniere = por.filter((p) => p[4] !== 1 && p[0] > L * 0.6).map((p) => p[0]);
@@ -1346,6 +1354,7 @@ window.LIVREES = (() => {
     for (const [a, b] of [[0.03, 0.31], [0.315, 0.72]]) { zone(piece(dessus ? '#a1a8b0' : '#abb1b9'), a, b, 0.74, 1.05); x.stroke(); } // volets
     zone(piece(dessus ? '#b4bac1' : '#b9bfc6'), 0.76, 0.94, 0.74, 1.05); x.stroke(); // aileron
     if (o.boutAile) zone(o.boutAile, 0.72, 1.05, -0.1, 1.1);
+    o.aile?.(zone, dessus); // livrées spéciales : couleurs propres à l'aile
     if (o.cocarde && o.gris && o.cocarde[0] !== 'US' && X > 4) { const [q, a] = P(0.72, 0.45), [, b] = P(0.72, 1), [, c] = P(0.72, 0); cocarde(x, o.cocarde[0], q, a, Math.min(0.9, (b - c) * 0.26), o.cocarde[4]); }
     if (X < 8) return; // petite aile : pas d'aérofreins ni de trappes visibles
     if (dessus) for (const [a, b] of [[0.1, 0.27], [0.33, 0.42], [0.42, 0.51], [0.51, 0.6], [0.6, 0.69]]) { zone(o.gris || '#adb3bb', a, b, 0.6, 0.735); x.stroke(); }
@@ -1371,7 +1380,18 @@ window.LIVREES = (() => {
   // Choix de la livrée et fabrication des images
   // -------------------------------------------------------------------
   // q = { code : trois lettres de la compagnie, immat, militaire, cargo, type }
+  // Livrée spéciale de cet avion (speciales.js), avec la compagnie qui le fait voler
+  let dessinSpecial = null;
+  function speciale(q) {
+    const s = window.SPECIALES?.trouve(q.immat, q.indicatif, q.type);
+    if (!s) return null;
+    dessinSpecial ||= SPECIALES.dessins({ W, LIV, mot, titre, queue, vague, bande, etoile, feuille, kangourou });
+    const o = dessinSpecial(s.dessin);
+    return o ? { o, iata: o.logo ?? LIV[s.cie]?.logo ?? window.AIRLINE_IATA?.[s.cie], code: s.cie } : null;
+  }
   function choix(q) {
+    const spe = speciale(q);
+    if (spe) return spe;
     const immat = String(q.immat || '').toUpperCase();
     if (/^(82-8000|92-9000)$/.test(immat)) return { o: ETATS_UNIS };
     const etat = REGS_ETATS.find(([r]) => r.test(immat))?.[1] || (q.code === 'RSD' ? 'RU' : q.etat === 'TR' ? 'TR' : null);

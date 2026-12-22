@@ -12,9 +12,10 @@ window.AVIONS3D = (function () {
   const lerp = (a, b, u) => a + (b - a) * u;
   const phone = () => Math.min(innerWidth, innerHeight) < 600;
 
-  // Peinture des avions (livrees.js), chargée seulement pour la 3D ; sans elle, l'avion reste blanc
+  // Peinture des avions (livrees.js, et speciales.js pour les avions décorés), chargée seulement pour la 3D ;
+  // sans elle, l'avion reste blanc
   const loadScript = (src) => new Promise((ok) => { document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: ok })); });
-  const loadPaint = () => window.LIVREES || loadScript('livrees.js');
+  const loadPaint = () => window.LIVREES || Promise.all([window.SPECIALES || loadScript('speciales.js'), loadScript('livrees.js')]);
   const loadCabin = () => window.CABINE || loadScript('cabine.js'); // cabine des passagers ; sans elle, seules les vues extérieures sont proposées
   // Cockpits (cockpit.js et sa police d'écran, libre et gratuite) : chargés seulement quand on s'y assoit
   const loadCockpit = () => Promise.all([
