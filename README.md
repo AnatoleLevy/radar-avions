@@ -88,6 +88,7 @@ Autres commandes possibles dans le dossier de l'application :
 | Chercher un vol | Tape un indicatif (`AFR1234`), une immatriculation (`F-GKXA`) ou un type (`A320`) |
 | Réglages et filtres | Bouton à droite de la barre du haut : unités (m · km/h ou ft · nœuds), apparence (sombre, clair ou auto), couleur des avions (uniforme, altitude ou catégorie), filtres d'altitude et en vol / au sol. Un point jaune sur le bouton signale un filtre actif |
 | Partager un avion | Bouton **Partager** dans la fiche, ou pendant la vue 3D. Sur téléphone, la fenêtre de partage s'ouvre (WhatsApp, Messages…) ; sur ordinateur, le lien est copié |
+| Hangar 3D | Bouton **Hangar 3D** en haut de la carte, ou lien dans les réglages. Tous les avions du site, posés dans un hangar : tu tournes autour, tu changes leur peinture, tu entres dans le cockpit |
 | Me localiser | Bouton viseur au-dessus du zoom, en bas à droite (ton navigateur te demande l'autorisation) |
 | État de la source | En haut à droite : point vert = adsb.fi, orange = source de secours, rouge = problème. Clique dessus pour le détail |
 
@@ -338,13 +339,13 @@ Comment c'est fait (tout est gratuit, sans clé ni compte) :
 - **Le relief** vient de [Mapterhorn](https://mapterhorn.com/attribution) (données publiques ouvertes).
 - **Les avions 3D** (dossier `public/modeles/`, format glTF) ont été créés pour ce projet et sont libres
   de droits (CC0). Pour les modifier : change les mesures dans `outils/modeles3d.mjs`, puis lance
-  `node outils/modeles3d.mjs`. Augmente ensuite le nombre `MODELES` dans `public/suivi3d.js`, sinon les
+  `node outils/modeles3d.mjs`. Augmente ensuite le nombre `MODELES` dans `public/avions3d.js`, sinon les
   navigateurs gardent les anciens pendant un jour.
 - **Les cockpits** (fichiers `public/modeles/cabine-….glb`) sont aussi créés pour ce projet et libres de droits (CC0).
   Les formes sont dans `outils/cabines3d.mjs` ; la lumière du ciel y est calculée à l'avance, comme pour un dessin
   animé. Pour les refaire : `node outils/cabines3d.mjs airbus` (ou `boeing`, `leger`, `helico`, `chasse`, `planeur`),
   une à trois minutes chacun, ou quelques secondes avec `--brouillon`. Augmente ensuite le nombre `POSTES` dans
-  `public/suivi3d.js`. Les écrans utilisent la police **B612 Mono** (licence libre OFL), créée avec Airbus pour les cockpits.
+  `public/avions3d.js`. Les écrans utilisent la police **B612 Mono** (licence libre OFL), créée avec Airbus pour les cockpits.
 - **Les livrées** sont dans `public/livrees.js` : le site peint l'avion au moment où tu le suis. Les logos
   viennent de pics.avs.io ; sans eux, le nom est écrit en lettres simples. Les noms, logos et couleurs des
   compagnies restent leur propriété : ils servent ici seulement à reconnaître les avions.
@@ -360,6 +361,21 @@ l'avion, en 3D, où qu'il soit dans le monde.
   est dans `public/config.js` (`siteUrl`). Si tu changes d'adresse, change-la aussi en haut de `public/index.html`.
 - **L'image de l'aperçu** affichée par les messageries est `public/apercu.jpg` (1200 × 630), dessinée pour ce site avec un
   avion aux couleurs inventées. Le numéro de vol est ajouté au titre par `server.js`.
+
+### Le hangar 3D
+
+La page `hangar.html` montre les 108 avions du site de près, sans suivre de vol.
+
+- **Bouger** : glisse pour tourner, pince ou utilise la molette pour zoomer. Un double clic (ou un double toucher)
+  s'approche de l'endroit visé. Deux doigts, ou le bouton droit de la souris, déplacent la vue le long de l'avion.
+- **Peintures** : toutes les compagnies que le site sait peindre, les pays pour les avions militaires, quelques avions
+  d'État comme Air Force One, et des couleurs imaginées pour les avions privés. Chaque compagnie va sur chaque avion :
+  certaines associations n'existent pas en vrai, et la page le dit.
+- **Cockpit, hublot et moteurs** : les mêmes que dans la vue « Suivre cet avion ». L'avion est garé : ses écrans ne
+  montrent aucun vol. Le V-22 garde ses moteurs arrêtés, car ses hélices toucheraient le sol.
+- **Un lien par avion** : l'adresse garde l'avion et la peinture, par exemple `…/hangar.html?avion=a350&peinture=QTR`.
+- **Ajouter un avion** : une ligne dans la liste `FAMILLES`, en haut de `public/hangar.js`.
+- La page ne demande aucune position d'avion : elle n'utilise donc pas les sources ADS-B.
 
 ### Écouter le contrôle aérien (ATC)
 
@@ -572,6 +588,8 @@ public/modeles/      les avions et les cockpits en 3D (glTF, libres de droits)
 outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D
 outils/cabines3d.mjs   le programme qui fabrique les cockpits (avec atelier-cabine.mjs)
 public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
+public/avions3d.js   ce que cette vue et le hangar ont en commun : modèles, moteurs, places à l'intérieur
+public/hangar.html   le hangar 3D (avec hangar.js et hangar.css)
 render.yaml          la recette pour l'hébergeur gratuit Render (version en ligne)
 ```
 

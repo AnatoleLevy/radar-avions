@@ -117,15 +117,15 @@ window.COCKPIT = (function () {
   }
   function ficheVol(x, d) { // 640 × 640 : quel avion on suit
     noir(x); texte(x, d.nom || '', 320, 74, 60, B, 'center', 700); texte(x, [d.type, d.immat].filter(Boolean).join('   '), 320, 136, 30, C); trait(x, G, 3, [40, 180], [600, 180]);
-    [['ALTITUDE', d.altTxt], ['VITESSE SOL', d.vitTxt], ['MONTÉE', d.vsTxt], ['CAP', `${deux(capDe(d.cap), 3)}°`]].forEach(([n, v], i) => { const y = 236 + i * 84; texte(x, n, 44, y, 27, B, 'left'); texte(x, v || '—', 596, y, 38, V, 'right'); trait(x, '#20262b', 2, [40, y + 42], [600, y + 42]); });
-    trait(x, G, 3, [40, 572], [600, 572]); texte(x, 'SUIVI EN DIRECT', 320, 604, 24, C);
+    [['ALTITUDE', d.altTxt], ['VITESSE SOL', d.vitTxt], ['MONTÉE', d.vsTxt], ['CAP', d.hangar ? '—' : `${deux(capDe(d.cap), 3)}°`]].forEach(([n, v], i) => { const y = 236 + i * 84; texte(x, n, 44, y, 27, B, 'left'); texte(x, v || '—', 596, y, 38, V, 'right'); trait(x, '#20262b', 2, [40, y + 42], [600, y + 42]); });
+    trait(x, G, 3, [40, 572], [600, 572]); texte(x, d.hangar ? 'AU HANGAR' : 'SUIVI EN DIRECT', 320, 604, 24, C);
   }
   const coord = (v, p, m) => { const a = Math.abs(v), g = Math.floor(a); return `${v >= 0 ? p : m}${deux(g, p === 'N' ? 2 : 3)}°${((a - g) * 60).toFixed(1).padStart(4, '0')}`; };
   function position(x, d) { // 640 × 640 : où est l'avion
     noir(x); texte(x, 'POSITION', 320, 46, 32, B); trait(x, B, 3, [232, 66], [408, 66]); const [h, m] = heure();
     if (d.lat != null) { texte(x, 'LAT', 60, 138, 28, B, 'left'); texte(x, coord(d.lat, 'N', 'S'), 580, 138, 38, V, 'right'); texte(x, 'LONG', 60, 206, 28, B, 'left'); texte(x, coord(d.lon, 'E', 'W'), 580, 206, 38, V, 'right'); }
     trait(x, G, 3, [40, 254], [600, 254]); texte(x, 'AÉROPORTS PROCHES', 60, 292, 24, B, 'left');
-    (d.aeroports || []).slice(0, 3).forEach(([c, e, n], i) => { const y = 344 + i * 52, D = Math.hypot(e, n) / 1852; texte(x, c, 60, y, 32, '#e85bd6', 'left'); texte(x, `${deux(capDe(Math.atan2(e, n) / RAD), 3)}°`, 350, y, 30, V, 'right'); texte(x, `${D.toFixed(0)} NM`, 580, y, 30, V, 'right'); }); if (!(d.aeroports || []).length) texte(x, 'AUCUN À MOINS DE 42 NM', 320, 372, 26, C);
+    (d.aeroports || []).slice(0, 3).forEach(([c, e, n], i) => { const y = 344 + i * 52, D = Math.hypot(e, n) / 1852; texte(x, c, 60, y, 32, '#e85bd6', 'left'); texte(x, `${deux(capDe(Math.atan2(e, n) / RAD), 3)}°`, 350, y, 30, V, 'right'); texte(x, `${D.toFixed(0)} NM`, 580, y, 30, V, 'right'); }); if (!(d.aeroports || []).length && !d.hangar) texte(x, 'AUCUN À MOINS DE 42 NM', 320, 372, 26, C);
     trait(x, B, 3, [0, 520], [640, 520]); texte(x, 'UTC', 220, 576, 26, B); texte(x, `${deux(h)} H ${deux(m)}`, 368, 576, 36, V); trait(x, B, 3, [140, 520], [140, 640]); trait(x, B, 3, [500, 520], [500, 640]);
   }
   function isis(x, d) { // 320 × 320 : instrument de secours
@@ -139,7 +139,7 @@ window.COCKPIT = (function () {
   }
   function mcdu(x, d) { // 480 × 380
     noir(x); const l = (i, g, r, cg = B, cr = V, t = 25) => { const y = 34 + i * 27.4; if (g) texte(x, g, 14, y, t, cg, 'left'); if (r) texte(x, r, 466, y, t, cr, 'right'); };
-    texte(x, 'SUIVI DU VOL', 240, 26, 27, B); l(1.2, 'N° VOL', 'TYPE', B, B, 19); l(2.1, d.nom || '----', d.type || '----', C, C); l(3.2, 'IMMAT', 'CAP', B, B, 19); l(4.1, d.immat || '----', `${deux(capDe(d.cap), 3)}°`, C, V); l(5.2, 'ALTITUDE', 'VITESSE SOL', B, B, 19); l(6.1, d.altTxt || '—', d.vitTxt || '—', V, V);
+    texte(x, d.hangar ? 'AU HANGAR' : 'SUIVI DU VOL', 240, 26, 27, B); l(1.2, 'N° VOL', 'TYPE', B, B, 19); l(2.1, d.nom || '----', d.type || '----', C, C); l(3.2, 'IMMAT', 'CAP', B, B, 19); l(4.1, d.immat || '----', d.hangar ? '---' : `${deux(capDe(d.cap), 3)}°`, C, V); l(5.2, 'ALTITUDE', 'VITESSE SOL', B, B, 19); l(6.1, d.altTxt || '—', d.vitTxt || '—', V, V);
     const p = (d.aeroports || [])[0]; l(7.2, 'PLUS PROCHE', 'DISTANCE', B, B, 19); l(8.1, p ? p[0] : '----', p ? `${(Math.hypot(p[1], p[2]) / 1852).toFixed(0)} NM` : '----', '#e85bd6', V); const [h, m] = heure(); l(9.3, 'UTC', '', B, B, 19); l(10.2, `${deux(h)}${deux(m)}Z`, '', V); trait(x, B, 2.4, [14, 344], [466, 344]); texte(x, '[                      ]', 240, 362, 22, A);
   }
   function compas(x, d) { // 208 × 120 : rose flottante, cap magnétique remplacé par le cap transmis

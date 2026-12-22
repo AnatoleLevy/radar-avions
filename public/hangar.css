@@ -1,0 +1,111 @@
+/* =====================================================================
+   Hangar 3D (hangar.html) — mêmes couleurs que la carte (voir style.css)
+   ===================================================================== */
+body.hangar { display: grid; grid-template: var(--bar) minmax(0, 1fr) / 312px minmax(0, 1fr); grid-template-areas: "barre barre" "liste vue"; height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg); }
+.hangar button { font-family: var(--sans); cursor: pointer; }
+.hangar svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.hg-bar { grid-area: barre; display: flex; align-items: center; gap: 14px; padding: var(--safe-t) 14px 0; background: var(--surface); border-bottom: 1px solid var(--line); }
+.hg-bar h1 { margin: 0; font-size: 15px; font-weight: 600; }
+.hg-back { display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 12px 0 6px; border-radius: 8px; border: 1px solid var(--line); color: var(--text-2); text-decoration: none; font-size: 13px; }
+.hg-back:hover { background: var(--surface-3); color: var(--text); }
+.hg-back svg { width: 16px; height: 16px; }
+
+.hg-btn { height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 13.5px; white-space: nowrap; }
+.hg-btn:hover:not(:disabled) { background: var(--surface-3); }
+.hg-btn:disabled { opacity: .45; cursor: default; }
+.hg-btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.hg-btn.main:hover { background: var(--accent); filter: brightness(1.08); }
+.hg-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.hangar :is(button, a, input, canvas):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hangar canvas:focus-visible { outline-offset: -3px; }
+.hg-open { display: none; margin-left: auto; }
+
+/* Liste des avions */
+.hg-list { grid-area: liste; display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-right: 1px solid var(--line); }
+.hg-find { display: flex; gap: 8px; padding: 12px 12px 8px; }
+.hg-find input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 14px var(--sans); }
+.hg-shut { display: none; width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--line); background: none; color: var(--text-2); font-size: 20px; line-height: 1; }
+.hg-paints .hg-shut { display: block; }
+.hg-cats { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; border-bottom: 1px solid var(--line-soft); }
+.hg-cats button { height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--line); background: none; color: var(--text-2); font-size: 12px; }
+.hg-cats button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.hg-items { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px calc(12px + var(--safe-b)); overscroll-behavior: contain; }
+.hg-items h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 14px 6px 6px; background: var(--surface); font-size: 12px; font-weight: 600; color: var(--muted); }
+.hg-item { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 46px; padding: 5px 8px; border: 0; border-radius: 9px; background: none; color: var(--text); text-align: left; font-size: 13.5px; }
+.hg-item:hover { background: var(--surface-2); }
+.hg-item[aria-current="true"] { background: var(--surface-3); }
+.hg-item .ic { flex: none; width: 32px; height: 32px; color: var(--accent); display: grid; place-items: center; }
+.hg-item .ic svg { width: 100%; height: 100%; }
+.hg-item b { flex: 1; min-width: 0; font-weight: 500; }
+.hg-item small { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); }
+.hg-item i { flex: none; font: 11.5px var(--mono); color: var(--muted); }
+.hg-item .lg { flex: none; display: grid; place-items: center; width: 74px; height: 30px; border-radius: 6px; background: #fff; overflow: hidden; }
+.hg-item .lg img { max-width: 66px; max-height: 24px; }
+.hg-item .lg.dots { grid-auto-flow: column; gap: 0; width: 34px; }
+.hg-item .lg.dots img { max-width: 34px; max-height: 30px; }
+.hg-item .lg.dots s { width: 17px; height: 30px; }
+.hg-none { padding: 18px 8px; color: var(--muted); font-size: 13px; }
+
+/* Vue 3D */
+.hg-view { grid-area: vue; position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #9fb4c8; }
+.hg-view canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.hg-view canvas:active { cursor: grabbing; }
+.hg-cut { position: absolute; inset: 0; background: #0b0d10; opacity: 0; pointer-events: none; transition: opacity .18s; }
+.hg-cut.on { opacity: 1; }
+.hg-msg { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); max-width: calc(100% - 32px); margin: 0; padding: 9px 14px; border-radius: 9px; background: var(--overlay); color: var(--text); font-size: 13px; box-shadow: 0 6px 20px var(--shadow); }
+.hg-out { position: absolute; left: 14px; top: 14px; background: var(--overlay); box-shadow: 0 6px 20px var(--shadow); }
+.hg-card { position: absolute; left: calc((100% - var(--right, 0px)) / 2); bottom: calc(16px + var(--safe-b)); transform: translateX(-50%); width: min(680px, calc(100% - var(--right, 0px) - 32px)); padding: 12px 14px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--overlay); box-shadow: 0 10px 34px var(--shadow); }
+.hg-title { display: flex; align-items: center; gap: 10px; }
+.hg-name { flex: 1; min-width: 0; text-align: center; }
+.hg-name h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; }
+.hg-name p { margin: 1px 0 0; font-size: 12.5px; color: var(--text-2); }
+.hg-nav { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
+.hg-nav:hover { background: var(--surface-3); }
+.hg-nav svg { width: 18px; height: 18px; }
+.hg-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: 10px 0 12px; }
+.hg-facts div { text-align: center; }
+.hg-facts dt { font-size: 11px; color: var(--muted); }
+.hg-facts dd { margin: 0; font: 500 13px var(--mono); color: var(--text); }
+.hg-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* Peintures */
+.hg-paints { position: absolute; right: 14px; top: 14px; max-height: calc(100% - 28px); width: 292px; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 10px 34px var(--shadow); overflow: hidden; }
+.hg-paints[hidden] { display: none; }
+.hg-paints .hg-items { flex: 0 1 auto; }
+.hg-find b { flex: 1; align-self: center; padding-left: 4px; font-size: 14px; font-weight: 600; }
+.hg-find [hidden] { display: none; }
+.hg-note { margin: 0; padding: 9px 14px calc(11px + var(--safe-b)); border-top: 1px solid var(--line-soft); font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+
+/* À l'intérieur de l'avion : on ne garde que l'essentiel */
+.hg-in .hg-facts, .hg-in #hg-paint { display: none; }
+.hg-in .hg-title { margin-bottom: 10px; }
+.hg-in .hg-card { width: min(430px, calc(100% - 32px)); }
+
+@media (max-width: 860px) {
+  body.hangar { grid-template: var(--bar) minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "barre" "vue"; }
+  .hg-open { display: block; }
+  .hg-list { position: fixed; inset: 0; z-index: 30; padding-top: var(--safe-t); border: 0; visibility: hidden; transform: translateY(24px); opacity: 0; transition: opacity .18s, transform .18s, visibility 0s .18s; }
+  .hg-list.on { visibility: visible; transform: none; opacity: 1; transition: opacity .18s, transform .18s; }
+  .hg-shut { display: block; width: 44px; height: 44px; }
+  .hg-find input { height: 44px; font-size: 16px; }
+  .hg-cats button { height: 36px; padding: 0 13px; font-size: 13px; }
+  .hg-item { min-height: 52px; font-size: 15px; }
+  .hg-btn { height: 44px; }
+  .hg-nav { width: 44px; height: 44px; }
+  .hg-card { width: calc(100% - 20px); bottom: calc(10px + var(--safe-b)); padding: 10px; }
+  .hg-in .hg-card { width: calc(100% - 20px); }
+  .hg-name h2 { font-size: 16px; }
+  .hg-facts { gap: 4px 16px; margin: 8px 0 10px; }
+  .hg-acts { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .hg-acts .main { grid-column: 1 / -1; }
+  .hg-paints { inset: auto 0 0; width: auto; max-height: min(62%, 520px); border-radius: 16px 16px 0 0; }
+}
+/* Téléphone couché : peu de hauteur */
+@media (max-height: 480px) {
+  .hg-facts { display: none; }
+  .hg-title { margin-bottom: 8px; }
+  .hg-acts { display: flex; }
+  .hg-paints { inset: 8px 8px auto auto; max-height: calc(100% - 16px); width: 292px; border-radius: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .hg-list, .hg-cut { transition: none !important; } }

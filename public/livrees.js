@@ -944,8 +944,8 @@ window.LIVREES = (() => {
   const VOILURE_TOURNANTE = /^(EC|AS|A1[0-9]9|B06|B4\d\d|B505|B212|B222|R22|R44|R66|H\d{3}|S76|S92|MD|G2CA|GAZL|LYNX|UH1|EXPL|ALO|EN\d8|H60|H47)/;
   function prive(immat, type) {
     const T = [['#1b3a6b', '#b48a3c'], ['#7c1230', '#8a9099'], ['#2b2f36', '#c8102e'], ['#0a5f73', '#c9ced4'], ['#234a35', '#b48a3c'], ['#1b3a6b', '#c8102e']];
-    let n = 0;
-    for (const l of String(immat || '')) n = (n * 31 + l.charCodeAt(0)) % 997;
+    let n = typeof immat === 'number' ? immat : 0; // un nombre : couleurs choisies au hangar
+    if (!n) for (const l of String(immat || '')) n = (n * 31 + l.charCodeAt(0)) % 997;
     const [a, b] = T[n % T.length], style = (n >> 3) % 3;
     if (VOILURE_TOURNANTE.test(type) && style) { // hélicoptères : souvent peints en entier
       const [c, e] = [['#b3202a', W], ['#16233f', '#c9ced4'], ['#1f2328', '#b48a3c'], ['#e0b02a', '#1b3a6b'], ['#14506b', W], ['#f4f6f8', '#c8102e']][n % 6];
@@ -1175,8 +1175,9 @@ window.LIVREES = (() => {
     },
   };
   function militaire(q, immat) {
-    const t = String(q.type || ''), pays = paysDe(q.hex) || null, heli = HELICO.test(t), chasse = CHASSE.test(t), ecole = ECOLE.test(t);
-    const us = pays === 'US', armee = us && /^\d\d-\d{5}$/.test(immat) && (heli || /^(BE|B350|C12|DH8|C56|GLF|GL|CL|C27J|SW4|Q|DHC)/.test(t)), marine = us && /^\d{6}$/.test(immat), gardes = us && /^\d{4}$/.test(immat), air = us && !armee && /^\d\d-\d{4,5}$/.test(immat);
+    const t = String(q.type || ''), pays = q.pays || paysDe(q.hex) || null, heli = HELICO.test(t), chasse = CHASSE.test(t), ecole = ECOLE.test(t);
+    // Au hangar, l'avion n'a pas d'immatriculation : q.pays et q.arme ('air', 'armee' ou 'marine') disent quelle armée peindre
+    const us = pays === 'US', armee = us && q.arme === 'armee' || us && /^\d\d-\d{5}$/.test(immat) && (heli || /^(BE|B350|C12|DH8|C56|GLF|GL|CL|C27J|SW4|Q|DHC)/.test(t)), marine = us && (q.arme === 'marine' || /^\d{6}$/.test(immat)), gardes = us && /^\d{4}$/.test(immat), air = us && !armee && (q.arme === 'air' || /^\d\d-\d{4,5}$/.test(immat));
     const nomUs = armee ? 'UNITED STATES ARMY' : marine ? (/^(V22|C30J|C130|H53S?|AH1|UH1)$/.test(t) ? 'MARINES' : 'NAVY') : gardes ? 'U.S. COAST GUARD' : air ? 'U.S. AIR FORCE' : null;
     const nom = us ? nomUs : ARMEES[pays], N2 = '#1d2531';
     // Gouvernements : jets et avions de ligne blancs
@@ -1384,7 +1385,7 @@ window.LIVREES = (() => {
     if (l) return { o: q.cargo && !l.cargo ? { ...l, cargo: true } : l, iata: l.logo ?? window.AIRLINE_IATA?.[code], code };
     const iata = window.AIRLINE_IATA?.[q.code];
     if (iata) return { iata, auto: true };
-    const o = prive(immat, q.type);
+    const o = prive(q.teinte || immat, q.type); // teinte : couleurs choisies au hangar, sans immatriculation inventée
     return { o: q.nom ? { ...o, cargo: q.cargo, t: { mot: q.nom, c: o.imm, gras: 700, pos: 'plein', k: 0.4, dy: 0.36, a: 0.42 } } : o }; // compagnie connue seulement de nom
   }
   // Renvoie tout de suite les images (nom écrit simplement), puis les repeint quand le logo est arrivé
@@ -1442,5 +1443,5 @@ window.LIVREES = (() => {
     return { images, couleurs, pret, jette() { fini = true; for (const n in images) images[n].dispose(); } };
   }
 
-  return { peins, cocarde, logo, partagee, connues: () => Object.keys(LIV) };
+  return { peins, cocarde, logo, partagee, connues: () => Object.keys(LIV), fret: (code) => !!LIV[code]?.cargo };
 })();

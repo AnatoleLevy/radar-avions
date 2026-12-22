@@ -83,6 +83,9 @@
       <button id="btn-featured" class="featured-btn" type="button" aria-expanded="false" title="Vols remarquables du moment">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.15 1 5.85L12 16.95 6.75 19.7l1-5.85L3.5 9.7l5.9-.9z"/></svg><span>À la une</span>
       </button>
+      <a class="featured-btn hangar-link" href="hangar.html" title="Hangar 3D : tous les avions, leurs peintures et leurs cockpits">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V10.5C5.5 6.5 8.5 4.5 12 4.5s6.5 2 9 6V20M3 20h18M7 20v-7h10v7M7 16.5h10"/></svg><span>Hangar 3D</span>
+      </a>
       <div class="count" id="counter" title="Avions visibles sur la carte"><b>–</b><span> avions</span></div>
       <button id="status" class="source loading" type="button" title="Source des données">
         <i class="dot"></i><span id="status-text">connexion</span>
@@ -145,6 +148,7 @@
       <input id="air-search" class="air-search" type="search" placeholder="Chercher une compagnie" autocomplete="off" />
       <div class="airlines" id="airlines"></div>
     </section>
+    <a class="settings-link" href="hangar.html">Hangar 3D : tous les avions de près →</a>
     <a class="settings-link" href="icones.html">Voir toutes les silhouettes d'avions →</a>
   </div>
 
@@ -189,6 +193,7 @@
   <script src="shapes.js"></script>
   <script src="aircraft-types.js"></script>
   <script src="atc.js"></script>
+  <script src="avions3d.js"></script>
   <script src="suivi3d.js"></script>
   <script src="app.js"></script>
 </body>

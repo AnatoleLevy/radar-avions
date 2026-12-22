@@ -131,6 +131,7 @@ svg { display: block; }
 .featured-btn svg { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; }
 .featured-btn:hover, .featured-btn[aria-expanded="true"] { background: var(--surface-3); color: var(--text); }
 .featured-btn[aria-expanded="true"] svg { fill: var(--accent); }
+a.featured-btn { text-decoration: none; }
 /* Liste « À la une » */
 .featured-pop { width: 380px; right: 58px; padding: 6px 8px 10px; }
 .featured-pop h4 { padding: 0 8px; }
@@ -645,6 +646,8 @@ body { -webkit-tap-highlight-color: transparent; }
 #bl-stack { bottom: calc(24px + var(--safe-b)); }
 .replay-bar { bottom: calc(26px + var(--safe-b)); }
 #toast { bottom: calc(28px + var(--safe-b)); }
+/* Petit téléphone : la recherche a besoin de place, et ce nombre est déjà dans « Dans la zone » */
+@media (max-width: 430px) { .count { display: none; } }
 @media (min-width: 761px) { /* centré à droite de la fiche, sinon elle le cache */
   body.panel-open #toast { left: calc(50% + (var(--panel-w) + 10px) / 2); max-width: min(560px, calc(100vw - var(--panel-w) - 42px)); }
 }

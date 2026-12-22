@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#15181c" />
+  <script>
+    // Même thème que la carte, appliqué avant l'affichage
+    (function () {
+      var t = localStorage.getItem('radar-theme') || (localStorage.getItem('radar-mapStyle') === 'light' ? 'light' : 'dark');
+      if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <title>Hangar 3D — Radar Avions</title>
+  <meta name="description" content="Tous les avions du site en 3D : tourne autour, change de compagnie, assieds-toi dans le cockpit. Gratuit et sans compte." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Radar Avions" />
+  <meta property="og:locale" content="fr_FR" />
+  <meta property="og:title" content="Hangar 3D : tous les avions de Radar Avions" />
+  <meta property="og:description" content="Tourne autour, change de compagnie, assieds-toi dans le cockpit. Gratuit et sans compte." />
+  <meta property="og:image" content="https://radar-avions.onrender.com/apercu.jpg" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="icon" href="icon-180.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="hangar.css" />
+  <!-- Three.js : mêmes adresses et mêmes empreintes que dans index.html. « integrity » : le navigateur refuse un fichier modifié. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/"
+    },
+    "integrity": {
+      "https://unpkg.com/three@0.187.0/build/three.module.js": "sha256-EE9WFFiZciCUVWSQ14eq4GF8wvwzgvMd8C1yTqGu40E=",
+      "https://unpkg.com/three@0.187.0/build/three.core.js": "sha256-YT43D3Zjj974OSZkK/JW3JYVaEki3hzh9jqFg+XXhXg=",
+      "https://unpkg.com/three@0.187.0/examples/jsm/loaders/GLTFLoader.js": "sha256-UyrHJuEgA5rLzWz1QyjFesv3tDgXavqmlRJXEm0Rv/E=",
+      "https://unpkg.com/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js": "sha256-e9oqi6g2srz2fLk41Lnhu10bG8YWgXED7YWMC1gpbOc=",
+      "https://unpkg.com/three@0.187.0/examples/jsm/utils/SkeletonUtils.js": "sha256-sWMqcDIGw9gw3p/L5RVpZ3DQS3GhXua1CvptLDKYyG8="
+    }
+  }
+  </script>
+</head>
+<body class="hangar">
+  <header class="hg-bar">
+    <a class="hg-back" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Carte</span></a>
+    <h1>Hangar 3D</h1>
+    <button id="hg-open" class="hg-btn hg-open" type="button" aria-expanded="false" aria-controls="hg-list">Choisir un avion</button>
+  </header>
+
+  <nav id="hg-list" class="hg-list" aria-label="Les avions du hangar">
+    <div class="hg-find">
+      <input id="hg-q" type="search" placeholder="Chercher un avion" aria-label="Chercher un avion" autocomplete="off" spellcheck="false" />
+      <button id="hg-shut" class="hg-shut" type="button" aria-label="Fermer la liste">×</button>
+    </div>
+    <div id="hg-cats" class="hg-cats" role="group" aria-label="Familles d'avions"></div>
+    <div id="hg-items" class="hg-items"></div>
+  </nav>
+
+  <main id="hg-view" class="hg-view" aria-label="L'avion en 3D">
+    <canvas id="hg-canvas" tabindex="0" aria-label="Avion en 3D. Flèches pour tourner, plus et moins pour zoomer."></canvas>
+    <div id="hg-cut" class="hg-cut" aria-hidden="true"></div>
+    <p id="hg-msg" class="hg-msg" role="status" hidden></p>
+    <button id="hg-out" class="hg-btn hg-out" type="button" hidden>← Sortir de l'avion</button>
+    <button id="hg-center" class="hg-btn hg-out" type="button" hidden>Recentrer</button>
+
+    <section id="hg-card" class="hg-card" aria-live="polite">
+      <div class="hg-title">
+        <button id="hg-prev" class="hg-nav" type="button" aria-label="Avion précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="hg-name"><h2 id="hg-name">…</h2><p id="hg-sub"></p></div>
+        <button id="hg-next" class="hg-nav" type="button" aria-label="Avion suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <dl id="hg-facts" class="hg-facts"></dl>
+      <div class="hg-acts">
+        <button id="hg-paint" class="hg-btn main" type="button" aria-expanded="false" aria-controls="hg-paints">Changer de peinture</button>
+        <button id="hg-cockpit" class="hg-btn" type="button">Cockpit</button>
+        <button id="hg-hublot" class="hg-btn" type="button">Hublot</button>
+        <button id="hg-engines" class="hg-btn" type="button" aria-pressed="false">Moteurs</button>
+      </div>
+    </section>
+
+    <aside id="hg-paints" class="hg-paints" aria-label="Peintures" hidden>
+      <div class="hg-find">
+        <b id="hg-ptitle" hidden>Peintures</b>
+        <input id="hg-pq" type="search" placeholder="Chercher une compagnie" aria-label="Chercher une compagnie" autocomplete="off" spellcheck="false" />
+        <button id="hg-pshut" class="hg-shut" type="button" aria-label="Fermer les peintures">×</button>
+      </div>
+      <div id="hg-pitems" class="hg-items"></div>
+      <p id="hg-note" class="hg-note"></p>
+    </aside>
+  </main>
+
+  <script src="airlines.js"></script>
+  <script src="shapes.js"></script>
+  <script src="aircraft-types.js"></script>
+  <script src="avions3d.js"></script>
+  <script src="hangar.js"></script>
+</body>
+</html>
