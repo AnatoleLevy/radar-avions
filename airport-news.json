@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T19:05:18+01:00",
+  "updated": "2026-12-22T20:11:19+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,9 +15,9 @@
     ],
     "LEBL": [
       {
-        "date": "2026-12-21T17:01:00+00:00",
+        "date": "2026-12-22T17:02:00+00:00",
         "title": "Barcelone : grève aux contrôles de sûreté, longues files d'attente",
-        "summary": "La grève a repris le 21 décembre : plus d'une heure d'attente au terminal 1 et environ 30 minutes au terminal 2. Arrêts prévus jusqu'au 24 et le 31 décembre, puis les 1er, 5, 6 et 7 janvier ; aucune annulation de vol annoncée.",
+        "summary": "La grève a repris le 21 décembre, avec de longues files au terminal 1. Arrêts prévus jusqu'au 24 et le 31 décembre, puis les 1er, 5, 6 et 7 janvier ; une médiation était prévue le 22 décembre et aucune annulation de vol n'est annoncée.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/barcelona-airport-security-staff-strike-more-action-planned-21-dec7-ja-2026-12-21/",
         "severity": 1,
@@ -75,11 +75,11 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-21T16:00:00+01:00",
+        "date": "2026-12-22T17:02:00+00:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "Les hôtesses et stewards d'easyJet au Portugal appellent à cinq jours de grève. 105 vols sont concernés à Lisbonne ; easyJet n'a pas encore publié d'annulations.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
+        "summary": "Les hôtesses et stewards d'easyJet au Portugal maintiennent leur appel à cinq jours de grève. Un service minimum a été fixé le 21 décembre.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/easyjet-cabin-crew-strike-at-lisbon-porto-and-faro-30-dec3-jan-2026-12-30/",
         "severity": 1,
         "start": "2026-12-30T00:00:00+00:00",
         "end": "2027-01-03T23:59:00+00:00"
@@ -121,11 +121,11 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-20T12:00:00+00:00",
+        "date": "2026-12-22T16:10:00+00:00",
         "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
-        "summary": "De fortes pluies et des vents violents pourraient ralentir les vols dans les aéroports new-yorkais, surtout de mercredi soir à jeudi.",
-        "source": "Al Jazeera",
-        "url": "https://www.aljazeera.com/news/2026/12/20/huge-storm-threatening-xmas-travels-in-us-east-coast-what-to-know",
+        "summary": "Fortes pluies et vents violents sont attendus. Plusieurs compagnies, dont United, permettent de changer sans frais certains vols vers ou depuis New York.",
+        "source": "Yahoo Travel",
+        "url": "https://travel.yahoo.com/advice/article/delta-united-american-and-other-airlines-issue-flight-waivers-ahead-of-the-christmas-week-storm-161049828.html",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -133,11 +133,11 @@
     ],
     "KEWR": [
       {
-        "date": "2026-12-20T12:00:00+00:00",
+        "date": "2026-12-22T16:10:00+00:00",
         "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
-        "summary": "De fortes pluies et des vents violents pourraient ralentir les vols dans les aéroports new-yorkais, surtout de mercredi soir à jeudi.",
-        "source": "Al Jazeera",
-        "url": "https://www.aljazeera.com/news/2026/12/20/huge-storm-threatening-xmas-travels-in-us-east-coast-what-to-know",
+        "summary": "Fortes pluies et vents violents sont attendus. Plusieurs compagnies, dont United, permettent de changer sans frais certains vols vers ou depuis New York.",
+        "source": "Yahoo Travel",
+        "url": "https://travel.yahoo.com/advice/article/delta-united-american-and-other-airlines-issue-flight-waivers-ahead-of-the-christmas-week-storm-161049828.html",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -145,11 +145,11 @@
     ],
     "KLGA": [
       {
-        "date": "2026-12-20T12:00:00+00:00",
+        "date": "2026-12-22T16:10:00+00:00",
         "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
-        "summary": "De fortes pluies et des vents violents pourraient ralentir les vols dans les aéroports new-yorkais, surtout de mercredi soir à jeudi.",
-        "source": "Al Jazeera",
-        "url": "https://www.aljazeera.com/news/2026/12/20/huge-storm-threatening-xmas-travels-in-us-east-coast-what-to-know",
+        "summary": "Fortes pluies et vents violents sont attendus. Plusieurs compagnies, dont United, permettent de changer sans frais certains vols vers ou depuis New York.",
+        "source": "Yahoo Travel",
+        "url": "https://travel.yahoo.com/advice/article/delta-united-american-and-other-airlines-issue-flight-waivers-ahead-of-the-christmas-week-storm-161049828.html",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -157,11 +157,11 @@
     ],
     "KBOS": [
       {
-        "date": "2026-12-20T17:34:00+00:00",
+        "date": "2026-12-22T16:10:00+00:00",
         "title": "Boston : tempête de Noël, vols ralentis possibles le 24 décembre",
-        "summary": "Vent et pluie forte pourraient retarder les déplacements de Washington à Boston le jeudi 24 décembre, au pic des départs de Noël.",
-        "source": "Yahoo News",
-        "url": "https://www.yahoo.com/news/weather-news/article/a-massive-storm-is-due-to-hit-the-eastern-us-on-biggest-christmas-travel-day-215409090.html",
+        "summary": "Vent et pluie forte pourraient retarder les vols au pic des départs de Noël. American et United permettent de changer certains billets sans frais.",
+        "source": "Yahoo Travel",
+        "url": "https://travel.yahoo.com/advice/article/delta-united-american-and-other-airlines-issue-flight-waivers-ahead-of-the-christmas-week-storm-161049828.html",
         "severity": 1,
         "start": "2026-12-23T18:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -189,6 +189,18 @@
         "severity": 1,
         "start": "2026-12-23T00:00:00-06:00",
         "end": "2026-12-24T23:59:00-06:00"
+      }
+    ],
+    "YSSY": [
+      {
+        "date": "2026-12-22T17:02:00+00:00",
+        "title": "Australie : grève de pilotes QantasLink, des vols annulés avant Noël",
+        "summary": "Environ 250 pilotes d'Airbus A220 font grève depuis le 21 décembre : 27 vols annulés le premier jour dans le pays, Sydney faisant partie des aéroports touchés. Le mouvement pourrait durer jusqu'au 27 décembre.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/qantaslink-pilot-strike-cancels-a220-flights-across-australia-2026-12-21/",
+        "severity": 1,
+        "start": "2026-12-21T00:00:00+11:00",
+        "end": "2026-12-27T23:59:00+11:00"
       }
     ]
   }
