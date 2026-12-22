@@ -540,7 +540,7 @@ window.Suivi3D = (function () {
 
   // Quel intérieur pour quel modèle ? Tous les autres ont un poste d'avion de ligne
   const GENRES = new Map(Object.entries({
-    chasse: 'fighter fighter2 delta f15 f35 typhoon a10 t38 jetecole trainer glider u2 h64',
+    chasse: 'fighter fighter2 delta f15 f35 typhoon a10 t38 jetecole alphajet trainer glider u2 h64',
     leger: 'light pa28 legerbas be36 da40 da42 bipiston pa44 tbm pc12 c208', helico: 'heli ecureuil r44 a139 h60 h47', aucun: 'drone vehicle',
   }).flatMap(([g, noms]) => noms.split(' ').map((n) => [n, g])));
 
@@ -763,7 +763,7 @@ window.Suivi3D = (function () {
     e170: 'E170 E75S E75L', e190: 'E190 E195 E290 SU95 AJ27', e295: 'E295', rearjet: 'CRJ7 CRJ9 CRJX F70 F100', crj2: 'CRJ1 CRJ2', e145: 'E135 E145 E45X',
     kc135: 'K35R K35E K35T R135 C135', e3: 'E3TF E3CF', b707: 'E6 B703 B707 E8', a400: 'A400', p3: 'P3 L188', cargo4: 'C17 C5M', b146: 'B461 B462 B463 RJ70 RJ85 RJ1H', turboprop4: 'C130 C30J',
     h60: 'H60 S70 NH90 AS32 PUMA SA33 EH10 H53 H53S MI8 MI17', h47: 'H47 CH47', h64: 'H64 TIGR', v22: 'V22', drone: 'Q4 Q9 HRON BTB2',
-    typhoon: 'EUFI', f35: 'F35 F22', delta: 'RFAL M2000 MIR2 MIR4 GRIF J39 SB39', fighter: 'F16', a10: 'A10', f15: 'F15 F14 SU27 SU30 SU35 MG29', fighter2: 'F18 F18H F18S FA18', t38: 'T38 F5', jetecole: 'HAWK T45 ALPH AJET M346 M345 L39 L159 K8 MB339 TOR TORN',
+    typhoon: 'EUFI', f35: 'F35 F22', delta: 'RFAL M2000 MIR2 MIR4 GRIF J39 SB39', fighter: 'F16', a10: 'A10', f15: 'F15 F14 SU27 SU30 SU35 MG29', fighter2: 'F18 F18H F18S FA18', t38: 'T38 F5', alphajet: 'ALPH AJET', jetecole: 'HAWK T45 M346 M345 L39 L159 K8 MB339 TOR TORN',
     light: 'C150 C152 C162 C170 C172 C72R C175 C177 C77R C180 C182 C82R C82S C82T C185 C205 C206 T206 C207 C210 T210 P210 GLST PA18 PA22 J3',
     pa28: 'P28A P28B P28R P28T P28U P28S PA28 PA32 P32R P32T AA1 AA5 DR40 DR30 R200 R300 BE23 BE24 BE19 TOBA TB20 TB10 TB9 TAMP TRIN G115 PA38 PIAT', legerbas: 'SR20 SR22 S22T COL3 COL4 LNC4 EVOT', be36: 'BE33 BE35 BE36 BT36 M20P M20T M20J PA24 PA46 P46T G36 T34P',
     da40: 'DA40 DV20 DA20 AQUI AT3 DA50 SIRA PISI', da42: 'DA42 DA62', bipiston: 'BE55 BE58 BE60 BE76 BE95 C303 C310 C320 C335 C336 C337 C340 C402 C404 C414 C421 PA23 PA27 PA30 PA31 PA34 PA39 AEST P68 AC50 AC56', pa44: 'PA44',
@@ -780,7 +780,7 @@ window.Suivi3D = (function () {
     const v = t && VARIANTS.find(([shape, , re]) => shape === p.shape && re.test(t));
     return v ? v[1] : SHAPES.all.includes(p.shape) ? p.shape : 'narrow';
   }
-  const MODELES = 14; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 16; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
   function loadModel(L3, name) {
     if (!models.has(name)) {

@@ -1186,7 +1186,7 @@ window.LIVREES = (() => {
       p(d) {
         d.fond(g);
         if (chasse || t === 'T38') { d.fus('rgba(20,26,32,.16)', [[-0.1, 2], [-0.1, 0.45], [0.3, 0.3], [0.8, 0.4], [1.1, 0.5], [1.1, 2]], 0.08); d.ventre('rgba(255,255,255,.12)', -0.45); }
-        if (radome && d.zone === 'fuselage') { const f = chasse ? 0.09 : (d.G.R * (t === 'A400' ? 0.5 : 0.56)) / d.G.L; d.fus(radome, [[-0.1, 2], [f, 2], [f, -2], [-0.1, -2]]); }
+        if (radome && d.zone === 'fuselage') { const f = chasse ? 0.09 : (t === 'A400' && d.G.nez ? d.G.nez : d.G.R * 0.56) / d.G.L; /* A400M : bord du radar mesuré sur photo */ d.fus(radome, [[-0.1, 2], [f, 2], [f, -2], [-0.1, -2]]); }
         if (olive) d.fus('rgba(0,0,0,.12)', [[-0.1, -0.5], [1.1, -0.3], [1.1, -2], [-0.1, -2]]);
         if (!petit && d.zone === 'derive') drapDerive(d, pays, 0.5, 0.6, pays === 'GB' ? 0.1 : 0.11);
         if (t === 'K35R' && us) d.haut('rgba(29,37,49,.75)', [[-0.4, 0.86], [1.4, 0.86], [1.4, 0.94], [-0.4, 0.94]]);
