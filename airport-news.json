@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T11:45:00+01:00",
+  "updated": "2026-12-22T19:05:18+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,9 +15,9 @@
     ],
     "LEBL": [
       {
-        "date": "2026-12-17T06:01:00+01:00",
-        "title": "Barcelone : grève aux contrôles de sûreté à partir du 21 décembre",
-        "summary": "La médiation a échoué. Des arrêts sont prévus du 21 au 24 et le 31 décembre, puis les 1er, 5, 6 et 7 janvier : des files d'attente sont possibles.",
+        "date": "2026-12-21T17:01:00+00:00",
+        "title": "Barcelone : grève aux contrôles de sûreté, longues files d'attente",
+        "summary": "La grève a repris le 21 décembre : plus d'une heure d'attente au terminal 1 et environ 30 minutes au terminal 2. Arrêts prévus jusqu'au 24 et le 31 décembre, puis les 1er, 5, 6 et 7 janvier ; aucune annulation de vol annoncée.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/barcelona-airport-security-staff-strike-more-action-planned-21-dec7-ja-2026-12-21/",
         "severity": 1,
@@ -27,9 +27,9 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-18T11:01:00+00:00",
-        "title": "Riyad : aéroport ouvert mais trafic très perturbé",
-        "summary": "Des missiles et des drones visant la région ont encore été interceptés les 17 et 18 décembre. Etihad et Air India suspendent leurs vols jusqu'au 31 décembre, Air France jusqu'au 4 janvier, Lufthansa jusqu'au 7 ; Emirates n'a pas de date de reprise.",
+        "date": "2026-12-21T09:45:00+00:00",
+        "title": "Riyad : trafic toujours très perturbé, nombreuses compagnies absentes",
+        "summary": "Des missiles et des drones visant Riyad ont encore été interceptés le 17 décembre. Etihad, Air India et IndiGo suspendent leurs vols jusqu'au 31 décembre, Air France jusqu'au 4 janvier, Lufthansa jusqu'au 3 mars ; Emirates n'a pas de date de reprise.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 2,
@@ -75,6 +75,16 @@
     ],
     "LPPT": [
       {
+        "date": "2026-12-21T16:00:00+01:00",
+        "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
+        "summary": "Les hôtesses et stewards d'easyJet au Portugal appellent à cinq jours de grève. 105 vols sont concernés à Lisbonne ; easyJet n'a pas encore publié d'annulations.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
+        "severity": 1,
+        "start": "2026-12-30T00:00:00+00:00",
+        "end": "2027-01-03T23:59:00+00:00"
+      },
+      {
         "date": "2026-12-13T01:27:00+00:00",
         "title": "Portugal : grève de l'assistance au sol de Ryanair les 27 et 28 décembre",
         "summary": "Le syndicat SITAVA appelle à 48 heures de grève chez Groundlink, qui s'occupe des avions Ryanair, notamment à Lisbonne. Aucune annulation n'est annoncée pour l'instant.",
@@ -83,16 +93,6 @@
         "severity": 1,
         "start": "2026-12-27T00:00:00+00:00",
         "end": "2026-12-28T23:59:00+00:00"
-      },
-      {
-        "date": "2026-12-13T19:29:00+01:00",
-        "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "Les hôtesses et stewards d'easyJet au Portugal appellent à cinq jours de grève. 105 vols sont programmés à Lisbonne sur cette période ; aucune annulation n'est encore annoncée.",
-        "source": "Euronews",
-        "url": "https://es.euronews.com/2026/12/13/huelgas-easyjet-ryanair-portugal-navidad-fechas-aeropuertos-afectados",
-        "severity": 1,
-        "start": "2026-12-30T00:00:00+00:00",
-        "end": "2027-01-03T23:59:00+00:00"
       }
     ],
     "OMDB": [
@@ -165,6 +165,30 @@
         "severity": 1,
         "start": "2026-12-23T18:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
+      }
+    ],
+    "KATL": [
+      {
+        "date": "2026-12-22T12:00:00+00:00",
+        "title": "Atlanta : tempête de Noël, vols perturbés possibles les 23 et 24 décembre",
+        "summary": "De fortes pluies et du vent sont attendus. Delta, très présente à Atlanta, permet de changer les billets de ces deux jours.",
+        "source": "Aerospace Global News",
+        "url": "https://aerospaceglobalnews.com/news/us-christmas-winter-storm-flights-airports-airlines-2026/",
+        "severity": 1,
+        "start": "2026-12-23T00:00:00-05:00",
+        "end": "2026-12-24T23:59:00-05:00"
+      }
+    ],
+    "KORD": [
+      {
+        "date": "2026-12-22T12:00:00+00:00",
+        "title": "Chicago : orages et vent annoncés les 23 et 24 décembre",
+        "summary": "De fortes averses et peut-être des orages violents pourraient perturber les vols d'American et de United à O'Hare.",
+        "source": "Aerospace Global News",
+        "url": "https://aerospaceglobalnews.com/news/us-christmas-winter-storm-flights-airports-airlines-2026/",
+        "severity": 1,
+        "start": "2026-12-23T00:00:00-06:00",
+        "end": "2026-12-24T23:59:00-06:00"
       }
     ]
   }
