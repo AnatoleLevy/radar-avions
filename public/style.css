@@ -444,13 +444,21 @@ body.panel-open #bl-stack { left: calc(var(--panel-w) + 24px); }
   display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
 }
 .close:hover { background: var(--surface-3); color: var(--text); }
+.fp-actions { display: flex; gap: 8px; margin: 0 16px 14px; }
 .follow {
-  width: calc(100% - 32px); height: 36px; margin: 0 16px 14px; padding: 0 12px; border-radius: 9px; border: 0; background: var(--accent);
+  flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 9px; border: 0; background: var(--accent);
   color: var(--on-accent); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer;
 }
 .follow svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .follow:hover { filter: brightness(1.08); }
 .follow.on { background: var(--surface-3); color: var(--text); }
+.fp-share {
+  height: 36px; padding: 0 13px; border-radius: 9px; border: 0; background: var(--surface-2); color: var(--text);
+  display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; cursor: pointer; flex-shrink: 0;
+}
+.fp-share:hover { background: var(--surface-3); }
+.fp-share svg, .v3d-share svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.share-url { font-family: var(--mono); word-break: break-all; -webkit-user-select: all; user-select: all; }
 .fp-trail { padding: 10px 16px; border-bottom: 1px solid var(--line-soft); font-size: 12px; color: var(--muted); line-height: 1.7; }
 .fp-trail .sw { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 8px; border-top: 3px solid var(--accent); border-radius: 2px; }
 .fp-trail .sw.dash { border-top: 2px dashed var(--muted); opacity: .7; }
@@ -653,7 +661,7 @@ body { -webkit-tap-highlight-color: transparent; }
   .rp-speed, .rp-exit { height: 36px; }
   .replay-bar { height: 52px; }
   .leaflet-bar a, .leaflet-bar button { width: 42px !important; height: 42px !important; line-height: 42px !important; }
-  .close, .follow, .ap-zoom { min-height: 40px; min-width: 40px; }
+  .close, .follow, .fp-share, .ap-zoom { min-height: 40px; min-width: 40px; }
   .air, .stat-row, .ap-flight, .feat, .dropdown button { min-height: 40px; }
   .seg button { min-height: 36px; }
   input, select, textarea { font-size: 16px !important; } /* sinon Safari zoome tout seul */
@@ -828,6 +836,12 @@ body.v3d-on #toast { top: auto; bottom: calc(82px + var(--safe-b)); }
   background: var(--overlay); color: var(--text-2); box-shadow: 0 8px 24px var(--shadow);
 }
 .v3d-more:hover, .v3d-more.on { color: var(--accent); }
+.v3d-share {
+  height: 42px; padding: 0 15px 0 12px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 11px; cursor: pointer;
+  background: var(--overlay); color: var(--text); font-size: 14px; font-weight: 500; box-shadow: 0 8px 24px var(--shadow);
+}
+.v3d-share:hover { color: var(--accent); }
+.v3d-share svg { width: 18px; height: 18px; }
 .v3d-more svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .v3d-ctl { position: absolute; right: 12px; bottom: calc(30px + var(--safe-b)); width: 268px; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; }
 .v3d-ctl[hidden] { display: none; }
@@ -869,6 +883,8 @@ body.v3d-on #toast { top: auto; bottom: calc(82px + var(--safe-b)); }
   .v3d-vals b { font-size: 13.5px; }
   .v3d-vals small { font-size: 9.5px; }
   .v3d-foot { padding-bottom: calc(34px + var(--safe-b)); }
+  .v3d-share { width: 42px; padding: 0; justify-content: center; }
+  .v3d-share span { display: none; }
   .v3d-ctl { left: 8px; right: 8px; width: auto; bottom: calc(96px + var(--safe-b)); }
   .v3d-attrib { left: 0; padding-bottom: calc(2px + var(--safe-b)); border-radius: 0; text-align: center; }
   body.v3d-on #toast { top: calc(var(--bar) + 112px); bottom: auto; }

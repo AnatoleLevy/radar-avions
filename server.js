@@ -616,6 +616,7 @@ const MIME = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.glb': 'model/gltf-binary', // modèles 3D des avions
 };
@@ -623,6 +624,14 @@ const MIME = {
 function sendJson(res, status, obj) {
   res.writeHead(status, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
+}
+
+// Lien partagé (« /?avion=…&vol=AFR123 ») : le numéro de vol passe dans le titre de l'aperçu affiché par les
+// messageries. Il vient de l'adresse, donc on n'en garde que les lettres, les chiffres et le tiret.
+function sharedTitle(html, url) {
+  const vol = String(url.searchParams.get('vol') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10);
+  if (!vol || !url.searchParams.get('avion')) return html;
+  return String(html).replace(/(<meta property="og:title" content=")[^"]*/, (_, debut) => `${debut}${vol} en direct et en 3D · Radar Avions`);
 }
 
 const packed = new Map(); // derniers modèles 3D compressés, gardés en mémoire pour ne pas refaire le travail
@@ -655,7 +664,7 @@ const server = http.createServer(async (req, res) => {
       });
       return res.end();
     }
-    const open = ['/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png'].includes(url.pathname);
+    const open = ['/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/apercu.jpg'].includes(url.pathname);
     if (!open && !hasAccess(req)) {
       if (url.pathname.startsWith('/api/')) return sendJson(res, 401, { ok: false, error: 'Code d\'accès requis : rechargez la page.' });
       return loginPage(res, false);
@@ -798,6 +807,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Page introuvable');
     }
+    if (full === path.join(PUBLIC_DIR, 'index.html')) data = sharedTitle(data, url);
     const glb = full.endsWith('.glb'); // modèles 3D : gardés un jour par le navigateur, et envoyés compressés (deux fois plus légers)
     const head = { 'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream', 'Cache-Control': glb ? 'max-age=86400' : 'no-cache' };
     if (!glb || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, head); return res.end(data); }

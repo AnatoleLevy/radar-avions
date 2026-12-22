@@ -87,6 +87,7 @@ Autres commandes possibles dans le dossier de l'application :
 | Fermer la fiche | Bouton **×**, touche `Échap`, ou clic sur la carte |
 | Chercher un vol | Tape un indicatif (`AFR1234`), une immatriculation (`F-GKXA`) ou un type (`A320`) |
 | Réglages et filtres | Bouton à droite de la barre du haut : unités (m · km/h ou ft · nœuds), apparence (sombre, clair ou auto), couleur des avions (uniforme, altitude ou catégorie), filtres d'altitude et en vol / au sol. Un point jaune sur le bouton signale un filtre actif |
+| Partager un avion | Bouton **Partager** dans la fiche, ou pendant la vue 3D. Sur téléphone, la fenêtre de partage s'ouvre (WhatsApp, Messages…) ; sur ordinateur, le lien est copié |
 | Me localiser | Bouton viseur au-dessus du zoom, en bas à droite (ton navigateur te demande l'autorisation) |
 | État de la source | En haut à droite : point vert = adsb.fi, orange = source de secours, rouge = problème. Clique dessus pour le détail |
 
@@ -347,6 +348,18 @@ Comment c'est fait (tout est gratuit, sans clé ni compte) :
 - **Les livrées** sont dans `public/livrees.js` : le site peint l'avion au moment où tu le suis. Les logos
   viennent de pics.avs.io ; sans eux, le nom est écrit en lettres simples. Les noms, logos et couleurs des
   compagnies restent leur propriété : ils servent ici seulement à reconnaître les avions.
+
+### Partager un avion
+
+Le bouton **Partager** donne un lien du type `…/?avion=4952d0&vol=TAP53ED`. Celui qui l'ouvre arrive directement sur
+l'avion, en 3D, où qu'il soit dans le monde.
+
+- **Le lien marche tant que l'avion est capté.** Après l'atterrissage, le site le dit et montre la carte normale. Si
+  l'appareil a changé de vol, le site l'ouvre quand même et le signale.
+- **Depuis ton ordinateur**, le lien mène à la version en ligne, car les autres ne peuvent pas ouvrir la tienne. L'adresse
+  est dans `public/config.js` (`siteUrl`). Si tu changes d'adresse, change-la aussi en haut de `public/index.html`.
+- **L'image de l'aperçu** affichée par les messageries est `public/apercu.jpg` (1200 × 630), dessinée pour ce site avec un
+  avion aux couleurs inventées. Le numéro de vol est ajouté au titre par `server.js`.
 
 ### Écouter le contrôle aérien (ATC)
 

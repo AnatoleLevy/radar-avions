@@ -1433,6 +1433,7 @@ window.Suivi3D = (function () {
         <div class="v3d-msg" role="status" hidden></div>
         <div class="v3d-foot">
           <button class="v3d-stop" type="button">${ICON_CLOSE}<span>Arrêter le suivi</span></button>
+          <button class="v3d-share" type="button" aria-label="Partager cet avion" title="Partager un lien qui ouvre cet avion en 3D">${ICON_SHARE}<span>Partager</span></button>
           <button class="v3d-more" type="button" aria-label="Réglages de la vue" title="Réglages de la vue" aria-controls="v3d-ctl">${ICON_TUNE}</button>
         </div>
       </div>
@@ -1462,6 +1463,7 @@ window.Suivi3D = (function () {
       val: (k) => q(`[data-v="${k}"]`), sub: (k) => q(`[data-s="${k}"]`), range: (k) => q(`[data-r="${k}"]`),
     };
     q('.v3d-stop').addEventListener('click', () => setFollow(false));
+    q('.v3d-share').addEventListener('click', () => sharePlane());
     ui.more = q('.v3d-more');
     ui.engine = q('.v3d-engine');
     ui.engine.addEventListener('click', () => lookAtEngine(!focus.on));

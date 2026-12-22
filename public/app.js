@@ -469,6 +469,7 @@ function airlineName(code) {
 }
 
 const ICON_CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const ICON_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.8 7.4L12 3.2l4.2 4.2"/><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
 const ICON_LOCATE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>';
 
 // ---------------------------------------------------------------------
@@ -2027,6 +2028,7 @@ function setFollow(on) {
     start3D(p);
   } else if (!on) {
     stop3D(p);
+    clearShared();
   }
   applyFilters(); // pendant le suivi, les autres avions sont masqués
 }
@@ -2069,6 +2071,93 @@ function lostToast(p) {
   toastTimer = setTimeout(() => hideToast(true), 10000);
 }
 map.on('dragstart', () => { if (following) setFollow(false); }); // on reprend la main
+
+// ---------------------------------------------------------------------
+// « Partager » : un lien « ?avion=code&vol=numéro » qui ouvre directement l'avion en 3D.
+// Le code hex désigne l'appareil ; le numéro de vol sert seulement aux messages.
+// ---------------------------------------------------------------------
+const shareName = (ac) => callsignOf(ac) || ac.r || ac.hex.toUpperCase();
+function shareUrl(p) {
+  const site = location.protocol === 'https:' ? location.origin : CFG.siteUrl || location.origin;
+  const vol = shareName(p.ac).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10);
+  return `${site.replace(/\/+$/, '')}/?avion=${p.hex}${vol ? `&vol=${vol}` : ''}`;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* navigateur ancien ou accès refusé */ }
+  const t = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+  t.style.cssText = 'position:fixed;opacity:0';
+  document.body.append(t);
+  t.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* le lien sera affiché */ }
+  t.remove();
+  return ok;
+}
+function noteToast(type, title, detail, ms = 7000) {
+  showToast(type, title, detail);
+  toastHoldUntil = Date.now() + ms;
+  toastTimer = setTimeout(() => hideToast(true), ms);
+}
+async function sharePlane() {
+  const p = selectedHex && planes.get(selectedHex);
+  if (!p) return;
+  const url = shareUrl(p);
+  const name = shareName(p.ac);
+  // Téléphone et tablette : la fenêtre de partage de l'appareil (WhatsApp, Messages, Instagram…)
+  if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: `${name} · Radar Avions`, text: `${name} en direct et en 3D`, url }); return; }
+    catch (e) { if (e.name === 'AbortError') return; } // partage annulé
+  }
+  if (await copyText(url)) noteToast('info', '<b>Lien copié.</b>', `Il ouvre ${esc(name)} directement en 3D, tant que l'avion est capté.`);
+  else noteToast('warn', '<b>Copie impossible ici.</b>', `Voici le lien : <span class="share-url">${esc(url)}</span>`, 20000);
+}
+
+const SHARED = (() => {
+  const q = new URLSearchParams(location.search);
+  const hex = (q.get('avion') || '').trim().toLowerCase();
+  const vol = (q.get('vol') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10);
+  return /^~?[0-9a-f]{6}$/.test(hex) ? { hex, vol } : null;
+})();
+// Suivi terminé : l'adresse redevient normale, pour qu'un rechargement ne rouvre pas l'avion
+function clearShared() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('avion')) return;
+  q.delete('avion');
+  q.delete('vol');
+  history.replaceState(null, '', location.pathname + (String(q) ? `?${q}` : '') + location.hash);
+}
+async function openShared() {
+  if (!SHARED) return;
+  const { hex, vol } = SHARED;
+  Suivi3D.preload(); // la 3D se charge pendant qu'on cherche l'avion
+  showToast('info', `<b>Recherche de ${esc(vol || 'l\'avion partagé')}…</b>`);
+  let p = null;
+  let answered = false;
+  for (let i = 0; i < 4 && !answered; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 3000)); // source occupée : on redemande
+    try {
+      const res = await fetch(`${API}/api/aircraft/hex?hex=${encodeURIComponent(hex)}`, { cache: 'no-store' });
+      const d = await res.json();
+      answered = Boolean(d.ok);
+      const ac = answered && (d.aircraft || []).find((a) => a.hex && a.hex.toLowerCase() === hex);
+      if (ac) p = ingest(ac, d.fetchedAt);
+    } catch { /* on réessaie */ }
+    if (selectedHex || selectedAirport) return; // le visiteur a déjà choisi autre chose
+  }
+  if (!p) {
+    clearShared();
+    if (!answered) return noteToast('warn', '<b>Les données des avions ne répondent pas.</b>', 'Le lien reste bon : il suffit de le rouvrir dans une minute.', 12000);
+    return noteToast('warn', `<b>${esc(vol || 'Cet avion')} n'est plus capté.</b>`, 'Il a sans doute atterri, ou il survole une région sans antenne. La carte montre les autres avions.', 12000);
+  }
+  map.setView([p.dispLat, p.dispLon], 9, { animate: false });
+  applyFilters();
+  select(p.hex);
+  setFollow(true);
+  const now = callsignOf(p.ac);
+  if (vol && now && vol !== now && vol !== String(p.ac.r || '').toUpperCase()) {
+    noteToast('warn', `<b>Cet avion fait maintenant un autre vol : ${esc(now)}.</b>`, `Le lien avait été partagé pendant le vol ${esc(vol)}.`, 9000);
+  }
+}
 
 function deselect() {
   setFollow(false);
@@ -2191,10 +2280,14 @@ function renderStatic() {
       </div>
       <button class="close" id="panel-close" type="button" aria-label="Fermer la fiche">${ICON_CLOSE}</button>
     </div>
-    <button class="follow${following ? ' on' : ''}" id="panel-follow" type="button" aria-pressed="${following}" title="${esc(followTitle())}">${ICON_LOCATE}<span>${followLabel()}</span></button>
+    <div class="fp-actions">
+      <button class="follow${following ? ' on' : ''}" id="panel-follow" type="button" aria-pressed="${following}" title="${esc(followTitle())}">${ICON_LOCATE}<span>${followLabel()}</span></button>
+      <button class="fp-share" id="panel-share" type="button" title="Partager un lien qui ouvre cet avion en 3D">${ICON_SHARE}<span>Partager</span></button>
+    </div>
     <figure class="fp-photo" id="fp-photo">${photoHtml(p)}</figure>`;
   $('panel-close').addEventListener('click', deselect);
   $('panel-follow').addEventListener('click', () => setFollow(!following));
+  $('panel-share').addEventListener('click', sharePlane);
   $('panel-follow').addEventListener('pointerenter', Suivi3D.preload, { once: true }); // la 3D commence à se charger
   const img = els.panelStatic.querySelector('.fp-photo img');
   if (img) {
@@ -3428,6 +3521,7 @@ document.getElementById('f-airports').addEventListener('change', (e) => {
 
 applySettings();
 refresh();
+openShared(); // lien partagé : l'avion s'ouvre directement en 3D
 atcInit(loadAirports()); // écoute du contrôle aérien (atc.js)
 setTimeout(pollAlerts, 2500); // après le premier chargement de la carte
 setTimeout(() => pollMilitary(), 4000); // vols remarquables (« À la une »)

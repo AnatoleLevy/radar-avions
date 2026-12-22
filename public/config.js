@@ -32,4 +32,8 @@ window.RADAR_CONFIG = {
   // Adresse du serveur relais. Laisse vide quand tu lances le serveur
   // fourni (node server.js). Ne change que si tu héberges le relais ailleurs.
   apiBase: '',
+
+  // Adresse publique du site : c'est elle que « Partager » met dans les liens quand tu
+  // utilises la version de ton ordinateur, que les autres ne peuvent pas ouvrir.
+  siteUrl: 'https://radar-avions.onrender.com',
 };
