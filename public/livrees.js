@@ -1156,7 +1156,24 @@ window.LIVREES = (() => {
   const BLANCS = /^(GL|CL|F2TH|F900|FA|LJ|C[25][0-9]|C6[58]|C7|H25|BE40|ASTR|E35L|E5|PC24|PC12|B73|B75|A31|A32|A19|A20|A21|E1|D328|AT[47]|TBM|DHC6|SW|SR2|C1\d\d|P180|B190|D228|B748)/;
   // Teintes relevées sur des photos
   const TEINTES = { P8: '#c9ced1', E6: '#e6e9ea', E3TF: '#d3d7d8', E3CF: '#d3d7d8', C17: '#7d858b', C5M: '#7d858b', K35R: '#8b9298', R135: '#8b9298', C30J: '#737b80', C130: '#737b80', A400: '#8a9297', B762: '#858c92', V22: '#848c91', BE20: '#b3b9bd', B350: '#b3b9bd', Q4: '#c3c8cb', Q9: '#a4abb0',
-    F35: '#70777d', F22: '#7b838a', F16: '#7f888e', F15: '#6d757c', F18: '#969ea4', FA18: '#969ea4', F18S: '#969ea4', EUFI: '#969ea3', RFAL: '#757e85', T38: '#7d858b', F5: '#8f979d', B52: '#4a4f54', B1: '#565d63', U2: '#1c1e21', A10: '#858d92', P3: '#a9b0b5', H53S: '#7a8287', H53: '#7a8287' };
+    F35: '#70777d', F22: '#7f878d', M2000: '#98a3aa', MIR2: '#98a3aa', F16: '#7f888e', F15: '#6d757c', F18: '#969ea4', FA18: '#969ea4', F18S: '#969ea4', EUFI: '#969ea3', RFAL: '#757e85', T38: '#7d858b', F5: '#8f979d', B52: '#4a4f54', B1: '#565d63', U2: '#1c1e21', A10: '#858d92', P3: '#a9b0b5', H53S: '#7a8287', H53: '#7a8287' };
+  // Camouflages relevés sur des photos : taches plus sombres sur le fuselage, la dérive et le dessus des ailes
+  // insigne = place de la cocarde sur le flanc (ces avions n'ont pas le nom de l'armée en grand)
+  const CAMO_MIRAGE = {
+    c: '#667986', radome: 0.142, insigne: [0.94, 0.5, 0.36, false],
+    fus: [[[0.14, 3], [0.14, -2], [0.36, -2], [0.4, 0.1], [0.385, 0.45], [0.43, 0.7], [0.47, 3]], [[0.53, 3], [0.545, 0.8], [0.58, 0.45], [0.63, 0.35], [0.68, 0.55], [0.72, 0.85], [0.74, 3]], [[0.8, 3], [0.77, 0.75], [0.75, 0.4], [0.78, 0], [0.8, -2], [0.89, -2], [0.87, 0.1], [0.89, 0.5], [0.9, 0.8], [0.9, 3]]],
+    der: [[[0.5, 1.02], [0.48, 0.8], [0.6, 0.55], [0.46, 0.32], [0.6, 0.1], [1.2, 0.05], [1.2, 0.55], [1.2, 1.02]], [[-0.3, -0.3], [0.1, -0.3], [0.2, 0.1], [-0.1, 0.24]]],
+    aile: [[[-0.1, 0.25], [0.15, 0.3], [0.3, 0.45], [0.45, 0.42], [0.55, 0.6], [0.5, 0.85], [0.62, 1.15], [0.2, 1.15], [0.1, 0.8], [-0.1, 0.7]], [[0.58, -0.15], [0.7, 0.2], [0.84, 0.3], [0.96, -0.15]]],
+  };
+  const CAMOS = {
+    M2000: CAMO_MIRAGE, MIR2: CAMO_MIRAGE,
+    F22: {
+      c: '#626a71', radome: 0.125, insigne: [0.42, -0.35, 0.24, true],
+      fus: [[[0.38, 3], [0.4, 0.9], [0.46, 0.5], [0.55, 0.45], [0.6, 0.8], [0.62, 3]], [[0.72, 3], [0.74, 0.6], [0.82, 0.4], [0.9, 0.55], [0.92, 3]]],
+      der: [[[0.2, 0.1], [0.3, 0.5], [0.42, 0.85], [0.6, 0.8], [0.62, 0.5], [0.75, 0.3], [0.7, 0.08]]],
+      aile: [[[0.1, 0.15], [0.3, 0.14], [0.6, 0.16], [0.82, 0.2], [0.85, 0.5], [0.7, 0.62], [0.5, 0.6], [0.3, 0.7], [0.12, 0.62]]],
+    },
+  };
   function militaire(q, immat) {
     const t = String(q.type || ''), pays = paysDe(q.hex) || null, heli = HELICO.test(t), chasse = CHASSE.test(t), ecole = ECOLE.test(t);
     const us = pays === 'US', armee = us && /^\d\d-\d{5}$/.test(immat) && (heli || /^(BE|B350|C12|DH8|C56|GLF|GL|CL|C27J|SW4|Q|DHC)/.test(t)), marine = us && /^\d{6}$/.test(immat), gardes = us && /^\d{4}$/.test(immat), air = us && !armee && /^\d\d-\d{4,5}$/.test(immat);
@@ -1177,16 +1194,18 @@ window.LIVREES = (() => {
     const olive = heli && !marine && !/^(H53S?|A139|EC\d\d)$/.test(t) && !(air && t === 'H60');
     const g = heli ? (olive ? '#4a4f40' : '#7e868b') : /^1[56]\+/.test(immat) ? '#c9ced0' : t === 'A332' || t === 'MRTT' ? ({ GB: '#dcdedb', FR: '#b3b9bd' }[pays] || '#a9b0b4') : TEINTES[t] || (ecole ? '#8f979c' : '#8b9399');
     const clair = clarte(g) > 0.7, encreNom = olive ? '#1c1f19' : clair ? '#2b323a' : '#2c3238', petit = heli || chasse || ecole;
+    const camo = CAMOS[t], insigne = camo?.insigne;
     const radome = /^(K35R|R135|A400|E3TF|E3CF)$/.test(t) ? '#1d2126' : chasse ? '#656d74' : /^(C130|C30J)$/.test(t) ? '#4b5258' : null;
     return {
-      gris: g, base: g, stab: g, ailette: g, moteur: g, imm: encreNom, sobre: true, aveugle: !/^(A332|MRTT|A21N|E6)$/.test(t),
-      t: nom ? (t === 'P8' || (marine && !petit && t !== 'C30J') ? { mot: nom, c: encreNom, gras: 800, pos: 'plein', k: 0.42, dy: 0.2, de: 0.6, a: 0.72 }
+      gris: g, base: g, stab: g, ailette: g, moteur: g, camo, imm: encreNom, sobre: true, aveugle: !/^(A332|MRTT|A21N|E6)$/.test(t),
+      t: nom && !insigne ? (t === 'P8' || (marine && !petit && t !== 'C30J') ? { mot: nom, c: encreNom, gras: 800, pos: 'plein', k: 0.42, dy: 0.2, de: 0.6, a: 0.72 }
         : { mot: nom, c: encreNom, gras: 600, pos: 'haut', k: petit ? 0.5 : 0.42, esp: 0.04, ...(heli ? { de: t === 'H47' ? 0.3 : 0.6, a: 0.9, dy: t === 'H47' ? 0 : -0.2 } : petit ? { de: 0.45, a: 0.8, k: 0.36, dy: -0.15 } : { a: 0.5 }) }) : null,
-      cocarde: pays && pays !== 'OTAN' ? [pays, heli ? 0.52 : petit ? 0.4 : t === 'P8' ? 0.57 : 0.66, petit ? -0.1 : 0.02, petit ? 0.3 : 0.24, !clair] : null,
+      cocarde: pays && pays !== 'OTAN' ? insigne ? [pays, ...insigne] : [pays, heli ? 0.52 : petit ? 0.4 : t === 'P8' ? 0.57 : 0.66, petit ? -0.1 : 0.02, petit ? 0.3 : 0.24, !clair] : null,
       p(d) {
         d.fond(g);
+        if (camo) { for (const f of camo.fus) d.fus(camo.c, f, 0.12); for (const f of camo.der) d.haut(camo.c, f, 0.14); }
         if (chasse || t === 'T38') { d.fus('rgba(20,26,32,.16)', [[-0.1, 2], [-0.1, 0.45], [0.3, 0.3], [0.8, 0.4], [1.1, 0.5], [1.1, 2]], 0.08); d.ventre('rgba(255,255,255,.12)', -0.45); }
-        if (radome && d.zone === 'fuselage') { const f = chasse ? 0.09 : (t === 'A400' && d.G.nez ? d.G.nez : d.G.R * 0.56) / d.G.L; /* A400M : bord du radar mesuré sur photo */ d.fus(radome, [[-0.1, 2], [f, 2], [f, -2], [-0.1, -2]]); }
+        if (radome && d.zone === 'fuselage') { const f = camo ? camo.radome : chasse ? 0.09 : (t === 'A400' && d.G.nez ? d.G.nez : d.G.R * 0.56) / d.G.L; /* A400M : bord du radar mesuré sur photo */ d.fus(radome, [[-0.1, 2], [f, 2], [f, -2], [-0.1, -2]]); }
         if (olive) d.fus('rgba(0,0,0,.12)', [[-0.1, -0.5], [1.1, -0.3], [1.1, -2], [-0.1, -2]]);
         if (!petit && d.zone === 'derive') drapDerive(d, pays, 0.5, 0.6, pays === 'GB' ? 0.1 : 0.11);
         if (t === 'K35R' && us) d.haut('rgba(29,37,49,.75)', [[-0.4, 0.86], [1.4, 0.86], [1.4, 0.94], [-0.4, 0.94]]);
@@ -1292,12 +1311,19 @@ window.LIVREES = (() => {
     };
     const base = o.gris ? o.gris : dessus ? '#a9afb7' : '#b3b9c0';
     x.fillStyle = base; x.fillRect(-2, -99, X + 60, 300);
+    if (o.camo && dessus) for (const f of o.camo.aile) { // taches de camouflage, sous les traits des volets
+      const p = f.map(([e, c]) => P(e, c)), n = p.length;
+      x.fillStyle = o.camo.c; x.beginPath(); x.moveTo((p[n - 1][0] + p[0][0]) / 2, (p[n - 1][1] + p[0][1]) / 2);
+      p.forEach((a, i) => { const b = p[(i + 1) % n]; x.quadraticCurveTo(...a, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); });
+      x.fill();
+    }
+    const piece = (c) => (o.camo ? null : o.gris || c); // camouflage : volets et becs seulement tracés
     x.lineWidth = 0.03; x.strokeStyle = 'rgba(38,44,54,.42)';
     if (!o.sobre) zone(dessus ? '#b9bfc6' : '#bfc5cb', 0.02, 0.97, 0.13, 0.62);
-    zone(o.gris || '#cdd2d7', 0.1, 0.98, -0.05, 0.1); x.stroke(); // becs en métal clair
+    zone(piece('#cdd2d7'), 0.1, 0.98, -0.05, 0.1); x.stroke(); // becs en métal clair
     for (const e of [0.26, 0.42, 0.58, 0.74, 0.88]) { x.beginPath(); x.moveTo(...P(e, -0.05)); x.lineTo(...P(e, 0.1)); x.stroke(); }
-    for (const [a, b] of [[0.03, 0.31], [0.315, 0.72]]) { zone(o.gris || (dessus ? '#a1a8b0' : '#abb1b9'), a, b, 0.74, 1.05); x.stroke(); } // volets
-    zone(o.gris || (dessus ? '#b4bac1' : '#b9bfc6'), 0.76, 0.94, 0.74, 1.05); x.stroke(); // aileron
+    for (const [a, b] of [[0.03, 0.31], [0.315, 0.72]]) { zone(piece(dessus ? '#a1a8b0' : '#abb1b9'), a, b, 0.74, 1.05); x.stroke(); } // volets
+    zone(piece(dessus ? '#b4bac1' : '#b9bfc6'), 0.76, 0.94, 0.74, 1.05); x.stroke(); // aileron
     if (o.boutAile) zone(o.boutAile, 0.72, 1.05, -0.1, 1.1);
     if (o.cocarde && o.gris && o.cocarde[0] !== 'US' && X > 4) { const [q, a] = P(0.72, 0.45), [, b] = P(0.72, 1), [, c] = P(0.72, 0); cocarde(x, o.cocarde[0], q, a, Math.min(0.9, (b - c) * 0.26), o.cocarde[4]); }
     if (X < 8) return; // petite aile : pas d'aérofreins ni de trappes visibles
