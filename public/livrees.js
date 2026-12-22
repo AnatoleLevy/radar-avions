@@ -1235,6 +1235,23 @@ window.LIVREES = (() => {
   // Détails communs à tous les avions
   // -------------------------------------------------------------------
   const arrondi = (x, s0, y0, s1, y1, r) => { x.beginPath(); if (x.roundRect) x.roundRect(s0, y0, s1 - s0, y1 - y0, r); else x.rect(s0, y0, s1 - s0, y1 - y0); };
+  // Plus grande hauteur d'une seule couleur, sur la largeur w autour de s : { y : milieu, h : hauteur }
+  function placeLibre(x, s, w, haut, bas) {
+    const T = x.getTransform(), a = T.transformPoint(new DOMPoint(s - w / 2, haut)), b = T.transformPoint(new DOMPoint(s + w / 2, bas)), N = 48, M = 8;
+    const c = toile(M, N).getContext('2d', { willReadFrequently: true });
+    c.drawImage(x.canvas, Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y), 0, 0, M, N);
+    const q = c.getImageData(0, 0, M, N).data, lum = (i, j) => 0.3 * q[(i * M + j) * 4] + 0.59 * q[(i * M + j) * 4 + 1] + 0.11 * q[(i * M + j) * 4 + 2];
+    let mieux = null;
+    for (let i = 0; i < N; i++) {
+      let n = i;
+      for (; n < N; n++) { let ok = true; for (let j = 0; j < M; j++) if (Math.abs(lum(n, j) - lum(i, 0)) > 20) ok = false; if (!ok) break; }
+      if (n > i && (!mieux || n - i > mieux.n)) mieux = { i, n: n - i };
+      if (n > i) i = n - 1;
+    }
+    if (!mieux) return null;
+    const v = (k) => (a.y < b.y ? haut + ((bas - haut) * k) / N : bas + ((haut - bas) * k) / N);
+    return { y: v(mieux.i + mieux.n / 2), h: ((haut - bas) * mieux.n) / N };
+  }
   function details(d, o, immat) {
     const { x, G, cote } = d, { L, H, B, R, hub, por, yh, dh } = G;
     // Dessous un peu sali, dessus un peu plus clair
@@ -1277,13 +1294,16 @@ window.LIVREES = (() => {
     if (cote === 'd' && R > 1.5 && hub.length) for (const f of [G.avant + R * 1.5, L * 0.69]) { arrondi(x, f, B * 0.82, f + R * 0.95, B * 0.22, 0.1); x.stroke(); }
     if (o.cargo && cote === 'g' && R > 1.2) { const s = G.avant + R * 1.1; x.lineWidth = 0.04; arrondi(x, s, yh - dh - R * 0.42, s + R * 1.8, Math.min(H * 0.84, G.y2 || 99), 0.12); x.stroke(); }
     // Immatriculation, à l'arrière sous les hublots
-    if (immat) {
+    if (immat && !G.imo) {
       const m = mot(immat, '#000', { gras: 600, esp: 0.02 });
       let h = 0.36 * Math.sqrt(Math.max(0.6, R / 2)) * (R < 1.2 ? 0.8 : 1), w = (h * m.width) / m.height;
       const derniere = por.filter((p) => p[4] !== 1 && p[0] > L * 0.6).map((p) => p[0]);
       let s = Math.min(L * 0.78, ...derniere, G.arr || 99) - 0.5 - w / 2, y = yh - dh - 0.42 - h / 2;
-      if (R < 1.25 && !G.mot && !o.gris && !o.cocarde) { // petits avions et hélicoptères : grandes lettres sur l'arrière du fuselage
-        s = L * 0.755; const e = G.haut(s) - G.bas(s); h = Math.min(0.32, e * 0.62); w = (h * m.width) / m.height; y = (G.haut(s) + G.bas(s)) / 2;
+      if (R < 1.25 && (!G.mot || G.fin) && !o.gris && !o.cocarde) { // petits avions et hélicoptères : grandes lettres sur l'arrière du fuselage
+        s = L * 0.755; const e = G.haut(s) - G.bas(s); h = Math.min(0.32, e * 0.62); w = (h * m.width) / m.height;
+        s = Math.max(s, (G.fin || 0) + 0.25 + w / 2); y = (G.haut(s) + G.bas(s)) / 2; // toujours derrière la dernière vitre
+        const libre = placeLibre(x, s, w, G.haut(s), G.bas(s)); // les lettres ne mordent pas sur les filets de couleur
+        if (libre && libre.h > h * 0.6) { const k = Math.min(1, (libre.h * 0.8) / h); h *= k; w *= k; y = libre.y; }
       }
       const p = x.getTransform().transformPoint(new DOMPoint(s, y)), loupe = toile(1, 1).getContext('2d', { willReadFrequently: true }); // couleur du fuselage à cet endroit
       loupe.drawImage(x.canvas, p.x, p.y, 1, 1, 0, 0, 1, 1);
@@ -1408,7 +1428,7 @@ window.LIVREES = (() => {
         });
       }
       if (C.aile) { const [, s0, X, s1] = boites.aile; moities(C.aile, [0, s0, X, s1], (x, cote) => peinsAile(x, plan, cote === 'g', o)); }
-      if (C.moteur) { const [l, dia] = plan.mot; moities(C.moteur, [0, dia * 0.53, l, -dia * 0.53], (x, cote) => peinsMoteur(x, plan.mot, o, cote)); }
+      if (C.moteur) { const [l, dia] = plan.mot; moities(C.moteur, [0, dia * 0.53, l, -dia * 0.53], (x, cote) => peinsMoteur(x, plan.mot, plan.imo && q.immat && !o.surMoteur ? { ...o, surMoteur: [q.immat, clarte(o.moteur || W) > 0.5 ? '#1d2531' : '#f4f6f8', { gras: 600, esp: 0.02 }] } : o, cote)); }
       return { ailette: o.ailette || o.base || W, stab: o.stab || '#c6cbd1', carene: o.gris || (G.hub.length || plan.mot ? '#b3b9c0' : o.base || W), blanc: o.base || W };
     };
     const couleurs = dessine(null), images = {};

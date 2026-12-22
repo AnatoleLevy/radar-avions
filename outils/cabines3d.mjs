@@ -98,7 +98,7 @@ class Amas { // faces accumulées, orientées lot par lot
   }
   bandes(R, vers = [0, 0, 0], n = null) { const k = R[0].length, F = []; for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i + 1 < k; i++) F.push([j * k + i, j * k + i + 1, (j + 1) * k + i + 1, (j + 1) * k + i]); return this.lot(R.flat(), F, n, vers); }
 }
-function coque(C, vitres, { marge = 0.045, bosse = 0.012, prof = 0.036, plaf, rive, fond = -1.3, mur = 'mur', cadre = mur, montant = 0.02, levre = 0.01, fin = 0.06, e = 10, centre = true, joint = 0.011, sol = -1.22, vis = 0.1, large = false, menton = null, ourlet = 1 }) {
+function coque(C, vitres, { marge = 0.045, bosse = 0.012, prof = 0.036, plaf, rive, fond = -1.3, mur = 'mur', cadre = mur, montant = 0.02, levre = 0.01, fin = 0.06, e = 10, centre = true, joint = 0.006, sol = -1.22, vis = 0.15, large = false, menton = null, ourlet = 1 }) {
   const n = vitres.length, B = [], H = [], moy = (a, b) => (a && b ? mul(add(a, b), 0.5) : a || b);
   for (let i = 0; i <= n; i++) { const g = vitres[i - 1], d = vitres[i]; B.push(moy(g && g.angle(1, marge, bosse), d && d.angle(0, marge, bosse))); H.push(moy(g && g.angle(2, marge, bosse), d && d.angle(3, marge, bosse))); }
   if (large) for (const L of [B, H]) L[0] = [0, L[1][1], L[1][2]]; else if (centre) for (const [L, c] of [[B, 0], [H, 3]]) { const v = vitres[0].V[c]; L[0] = [0, L[0][1], v[2] - montant - (vitres[0].V[0][2] - vitres[0].V[3][2]) / (vitres[0].V[3][1] - vitres[0].V[0][1]) * (L[0][1] - v[1])]; }
@@ -121,7 +121,7 @@ function coque(C, vitres, { marge = 0.045, bosse = 0.012, prof = 0.036, plaf, ri
   if (rive) { const b = long(B, 1), r = long(rive, 0); A.bandes([0, 0.06, 0.14, 0.5, 1].map((t, j) => b.map((q, i) => add(mix(q, r[i], t), [(j === 1 ? -0.006 : j === 2 ? -0.004 : 0) * ourlet, 0, 0])))); }
   if (sol) { const a = (menton ? menton.r : [B[0], B[1]]).flatMap((q, i, L) => (i ? [q] : TT.slice(0, -1).map((t) => mix(L[0], L[1], t)))), r = [...a, ...(rive ? long(rive, 0) : [])]; C.nappe('bas', [r, r.map((q) => [q[0], sol, q[2]])], { fin: 0.1, vers: [0, (sol + r[0][1]) / 2, 0], miroir: true }); }
   const tout = [...vitres, ...(menton ? [menton.v] : [])], deux = tout.flatMap((v, i) => (large && !i ? [v] : [v, v.miroir()]));
-  if (vis) for (const q of deux) { const r = q.anneau(0.0185, levre + 0.0002, N, 60); let d = 0; r.forEach((p, i) => { if (i) d += Math.hypot(...sub(p, r[i - 1])); if (d > vis) { d = 0; const z = q.n, x = norm(cross([0, 1, 0.01], z)); C.tour('alu', [[0.0032, 0], [0.0028, 0.0007], [0, 0.0009]], prod(base(p, x, cross(z, x), z), T(0, 0, 0, 90)), { n: 8 }); } }); }
+  if (vis) for (const q of deux) { const r = q.anneau(0.0185, levre + 0.0002, N, 60); let d = 0; r.forEach((p, i) => { if (i) d += Math.hypot(...sub(p, r[i - 1])); if (d > vis) { d = 0; const z = q.n, x = norm(cross([0, 1, 0.01], z)); C.tour('gris', [[0.0026, 0], [0.0022, 0.0004], [0, 0.0005]], prod(base(p, x, cross(z, x), z), T(0, 0, 0, 90)), { n: 10 }); } }); }
   if (menton && rive) C.faces(cadre, [menton.r[1], B[1], rive[0]], [[0, 1, 2]], { vers: [0, -0.6, 0], fin, miroir: true });
   if (U) { C.faces(cadre, U[0].P, U[0].F, { dur: 46, fin }); C.faces('joint', U[1].P, U[1].F, { dur: 60 }); }
   C.faces(mur, A.P, A.F, { dur: 46, fin, miroir: true }); if (K !== A) C.faces(cadre, K.P, K.F, { dur: 46, fin, miroir: true }); C.faces('joint', J.P, J.F, { dur: 60, miroir: true });
@@ -175,7 +175,7 @@ function plafonnierAirbus(C, o, u, v, l, h, fond) {
 
 // MCDU : écran et clavier
 function mcdu(P, x, y, quoi) {
-  P.rect(x, y - 0.002, 0.146, 0.222, '#39424b', 0.004); P.bord(x, y - 0.002, 0.146, 0.222, '#20262b', 0.0012, 0.004);
+  P.rect(x, y - 0.002, 0.146, 0.222, '#3b4046', 0.004); P.bord(x, y - 0.002, 0.146, 0.222, '#20262b', 0.0012, 0.004);
   P.ecran(quoi, x, y + 0.064, 0.094, 0.074, { cadre: 0.008, ep: 0.005, vis: false, coins: 0.004 });
   for (const g of [-1, 1]) for (let i = 0; i < 6; i++) P.pous(x + g * 0.0635, y + 0.089 - i * 0.0112, 0.009, 0.0058, { haut: 0.0028, t: '–', c: '#cfd6dc' });
   const C = '#e8ecef', t = (n, i, j, l = 0.0155) => P.pous(x - 0.052 + i * 0.0182, y + 0.008 - j * 0.0118, l, 0.0086, { t: n, c: C, haut: 0.003, fond: '#2b3137' });
@@ -198,12 +198,12 @@ const TOUT = {};
 // Airbus (famille A320 et gros-porteurs) : minimanche sur le côté, six écrans, tablette devant le pilote
 // =====================================================================
 TOUT.airbus = () => {
-  const BLEU = '#63758a', C = new Cabine('airbus', { yeux: [0.53, 0, 0], ciel: { haut: [0.7, 0.81, 1.0], bord: [1.0, 1.0, 1.0], sol: [0.36, 0.36, 0.35] }, matieres: { ...COMMUNES,
-    mur: M('#8f9cab', 0.62), plaque: M('#5b6b7d', 0.6), tableau: M('#56667a', 0.62), casquette: M('#2c3238', 0.9), bouton: M('#c8ccce', 0.45), console: M('#4c5866', 0.65), tissu: M('#2f3a4a', 0.95), coqueSiege: M('#59616b', 0.55), bas: M('#23272c', 0.8), pareSoleil: M('#1d2824', 0.1), housse: M('#6f7b88', 0.8) } });
+  const BLEU = '#73828e', C = new Cabine('airbus', { yeux: [0.53, 0, 0], ciel: { haut: [0.7, 0.81, 1.0], bord: [1.0, 1.0, 1.0], sol: [0.36, 0.36, 0.35] }, matieres: { ...COMMUNES,
+    mur: M('#a3a8a9', 0.72), plaque: M('#6b7985', 0.6), tableau: M('#66747f', 0.64), casquette: M('#151618', 0.96), bouton: M('#cfd1cf', 0.45), console: M('#56616b', 0.68), tissu: M('#33404f', 0.95), coqueSiege: M('#4d545c', 0.55), bas: M('#2a2d30', 0.8), pareSoleil: M('#33443d', 0.12), housse: M('#6f7b88', 0.8) } });
   C.ecrans = [];
   const V = [[[0.046, -0.31, 1.16], [1.0, -0.3, 0.8], [0.9, 0.39, 0.36], [0.042, 0.4, 0.68]], [[1.085, -0.3, 0.68], [1.34, -0.27, 0.0], [1.17, 0.37, -0.05], [0.985, 0.385, 0.29]], [[1.385, -0.24, -0.13], [1.46, -0.15, -0.56], [1.3, 0.29, -0.6], [1.215, 0.36, -0.19]]].map((v) => new Vitre(v, { r: 0.055 }));
   const { B } = coque(C, V, { plaf: [[0, 0.47, 0.5], [0.45, 0.5, 0.42], [0.66, 0.62, 0.0], [0.72, 0.68, -0.4], [0.72, 0.7, -1.35]], rive: [[1.02, -0.62, 0.74], [1.3, -0.62, 0.0], [1.38, -0.62, -0.42], [1.38, -0.62, -1.35]], fond: -1.35, montant: 0.022 });
-  postes(C, B, { lip: 0.6, fond: -1.35 });
+  postes(C, B, { lip: 0.6, fond: -1.35, teinte: BLEU });
   // --- Bandeau sous le pare-brise : pilote automatique (FCU) et réglages des écrans
   const face = (x, l, nom, lacet = 0, o = {}) => new Panneau(C, nom, [x, -0.254, 0.588], [-Math.cos(lacet), 0, Math.sin(lacet)], [0, 1, 0.12], l, 0.07, { fond: BLEU, ep: 0.012, ...o });
   const F = face(0, 0.262, 'fcu'); F.rect(0, 0.0235, 0.246, 0.016, '#0a0908', 0.001); F.pose('fcu', 0, 0.0235, 0.24, 0.0135);
@@ -252,12 +252,12 @@ TOUT.airbus = () => {
   plafonnierAirbus(C, [0, 0.555, 0.02], [-1, 0, 0], [0, 0.19, -1], 0.6, 0.94, BLEU);
   // --- De chaque côté : console, minimanche, volant de direction au sol, poignées
   deuxCotes((g) => {
-    const s = g > 0 ? 'consG' : 'consD', Q = new Panneau(C, s, [g * 1.0, -0.6, 0.06], [-1, 0, 0], [0, 0, 1], 0.34, 1.2, { fond: '#46525f', ep: 0.02, vis: false, fin: 0.035 });
+    const s = g > 0 ? 'consG' : 'consD', Q = new Panneau(C, s, [g * 1.0, -0.6, 0.06], [-1, 0, 0], [0, 0, 1], 0.34, 1.2, { fond: '#525d67', ep: 0.02, vis: false, fin: 0.035 });
     C.faces('console', [[g * 0.79, -0.606, 0.8], [g * 1.42, -0.606, 0.8], [g * 1.42, -0.606, -0.56], [g * 0.83, -0.606, -0.56]], [[0, 1, 2, 3]], { fin: 0.06, vers: [0, 3, 0] });
     C.faces('console', [[g * 0.83, -0.605, 0.68], [g * 0.83, -0.605, -0.56], [g * 0.85, -1.2, -0.56], [g * 0.85, -1.2, 0.68]], [[0, 1, 2, 3]], { fin: 0.06, vers: [0, -0.8, 0] }); C.faces('console', [[g * 0.83, -0.605, -0.54], [g * 1.36, -0.6, -0.54], [g * 1.36, -1.2, -0.54], [g * 0.85, -1.2, -0.54]], [[0, 1, 2, 3]], { fin: 0.06, vers: [0, -0.8, -1.2] });
     const X = -g * -0.07; minimanche(C, g, g * 0.93, -0.6, 0.26); Q.bord(g * 0.07, 0.2, 0.13, 0.15); void X;
     C.tour('noir', [[0.03, 0], [0.03, 0.012], [0.022, 0.018], [0.02, 0.03], [0, 0.03]], T(g * 1.06, -0.6, 0.42), { n: 24 }); C.tuyau('noir', Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI * 1.25 - 0.4; return [g * 1.06 + 0.048 * Math.cos(a), -0.565, 0.42 + 0.048 * Math.sin(a)]; }), 0.009, { n: 40 }); C.tuyau('noir', [[g * 1.06 - 0.046, -0.566, 0.42], [g * 1.06 + 0.046, -0.566, 0.42]], 0.007, { n: 3 }); // volant de direction au sol
-    C.bloc('plaque', 0.15, 0.13, 0.22, T(g * 1.21, -0.545, 0.3), { b: 0.012, fin: 0.05 }); const O = new Panneau(C, g > 0 ? 'masqueG' : 'masqueD', [g * 1.1335, -0.54, 0.3], [0, 0, g], [0, 1, 0], 0.19, 0.1, { fond: '#4b5763', ep: 0, vis: true }); // boîte du masque à oxygène
+    C.bloc('plaque', 0.15, 0.13, 0.22, T(g * 1.21, -0.545, 0.3), { b: 0.012, fin: 0.05 }); const O = new Panneau(C, g > 0 ? 'masqueG' : 'masqueD', [g * 1.1335, -0.54, 0.3], [0, 0, g], [0, 1, 0], 0.19, 0.1, { fond: '#5b6670', ep: 0, vis: true }); // boîte du masque à oxygène
     O.bord(-0.022, 0, 0.12, 0.084, '#23292f', 0.0016, 0.004); O.ligne(-0.022, 0.04, -0.022, -0.04, '#23292f', 0.0012); O.rect(-0.022, 0.018, 0.07, 0.016, '#b3261e', 0.001); O.txt(-0.022, 0.018, 0.0095, 'OXYGEN MASK', '#ffffff'); O.mol(0.068, 0.02, 0.01, 0.012, { nom: 'TEST' }); O.pous(0.068, -0.022, 0.015, 0.012, { t: 'RESET' });
     C.bloc('console', 0.2, 0.028, 0.26, T(g * 1.0, -0.595, -0.24), { b: 0.008, fin: 0.05 }); C.bloc('cuir', 0.17, 0.02, 0.22, T(g * 1.0, -0.574, -0.24), { b: 0.008, fin: 0.05 });
     C.tour('mat', [[0.042, 0], [0.042, 0.012], [0.034, 0.014], [0.032, 0.004], [0, 0.004]], T(g * 1.13, -0.6, 0.02), { n: 28 }); // porte-gobelet
@@ -277,7 +277,7 @@ TOUT.airbus = () => {
 };
 
 // Casquette, tableau, dessous et plancher, communs aux avions de ligne
-function postes(C, B, { lip = 0.6, fond = -1.35, y0 = 0, bout = 1.0 }) {
+function postes(C, B, { lip = 0.6, fond = -1.35, y0 = 0, bout = 1.0, teinte }) {
   const n = 56, W = (x) => { const a = Math.abs(x), t = clamp(a / B[1][0], 0, 1), p = mix(B[0], B[1], t); return [x, p[1], p[2]]; }, L = B[1][0] + 0.05, R = [];
   const S = [[-1, 0], [0.5, 0.012], [1, 0.0], [1.0, -0.002]]; void S;
   const col = (x) => { const a = Math.abs(x), ch = 0.13 * doux(bout - 0.2, bout + 0.06, a) + y0, z0 = lip + 0.1 * doux(0.62, 1.05, a), w = W(x); w[1] = Math.min(w[1] + 0.004, -0.23 - ch * 0.8); w[2] += 0.01; const z = (d) => lerp(z0, w[2], d);
@@ -285,7 +285,13 @@ function postes(C, B, { lip = 0.6, fond = -1.35, y0 = 0, bout = 1.0 }) {
   for (let i = 0; i <= n; i++) R.push(col(lerp(L, -L, i / n)));
   C.nappe('casquette', R, { dur: 50, fin: 0.05, vers: [0, 0.6, -0.4] });
   const zP = (y) => 0.755 + (y + 0.3) * 0.2, T2 = []; for (const t of [0, 0.25, 0.5, 0.75, 1]) T2.push(Array.from({ length: 41 }, (_, i) => { const x = lerp(1.12, -1.12, i / 40), a = Math.abs(x), y = lerp(-0.29 - 0.125 * doux(bout - 0.2, bout + 0.06, a) - y0, -0.6, t); return [x, y, zP(y) - 0.55 * Math.max(0, a - 0.81) ** 1.2]; }));
-  C.nappe('tableau', T2, { fin: 0.05, vers: [0, 0, 0] }); C.nappe('bas', [[[1.05, -0.6, 0.6], [-1.05, -0.6, 0.6]], [[1.05, -0.62, 0.95], [-1.05, -0.62, 0.95]], [[1.05, -1.22, 1.15], [-1.05, -1.22, 1.15]]], { fin: 0.08, vers: [0, -0.9, 0] });
+  C.nappe('tableau', T2, { fin: 0.05, vers: [0, 0, 0] });
+  deuxCotes((g) => {
+    const bord = T2[0].filter(([x]) => g * x > 0.78).sort((a, b) => g * (a[0] - b[0])); C.tuyau('tableau', bord.map(([x, y, z]) => [x, y, z - 0.004]), [0.007, 0.009], { n: 24, seg: 10 });
+    const f = 0.415, x = 0.925, z = zP(-0.47) - 0.55 * (x - 0.81) ** 1.2 - 0.006, P = new Panneau(C, g > 0 ? 'retourG' : 'retourD', [g * x, -0.47, z], [-1, 0, f * g], [0, 1, 0.2], 0.1, 0.17, { fond: teinte, ep: 0.008, fin: 0.03 });
+    C.tour('noir', [[0.031, 0], [0.031, 0.007], [0.026, 0.011], [0.022, 0.006], [0.006, 0.004], [0.005, 0.009], [0, 0.0095]], P.a(0, 0.042, 0, 90), { n: 30 }); for (const a of [0, 60, 120]) C.bloc('noir', 0.044, 0.003, 0.004, prod(P.a(0, 0.042, 0.006), T(0, 0, 0, 0, 0, a)), { b: 0.001 });
+    P.mol(-0.024, -0.022, 0.0085, 0.013, { nom: 'MAP LT', angle: 25 }); P.mol(0.024, -0.022, 0.0085, 0.013, { nom: 'FLOOR LT', angle: -35 }); P.bascule(0, -0.062, { nom: 'CONSOLE' });
+  }); C.nappe('bas', [[[1.05, -0.6, 0.6], [-1.05, -0.6, 0.6]], [[1.05, -0.62, 0.95], [-1.05, -0.62, 0.95]], [[1.05, -1.22, 1.15], [-1.05, -1.22, 1.15]]], { fin: 0.08, vers: [0, -0.9, 0] });
   C.quad('sol', [1.4, -1.2, fond], [-1.4, -1.2, fond], [-1.4, -1.2, 1.2], [1.4, -1.2, 1.2], { fin: 0.09, vers: [0, 0, 0] });
 }
 function tablettes(C) { // tablette repliée sous les écrans, repose-pieds
@@ -317,12 +323,12 @@ function compas(C, [x, y, z]) { // compas magnétique sur le montant central
 }
 function essuieGlaces(C, v) { // balai posé en bas du pare-brise, côté extérieur
   for (const q of [v, v.miroir()]) { const p = (a, b, h) => q.pt([lerp(q.q[0][0], q.q[1][0], a), 0], h).map((c, i) => c + q.w[i] * b * -q.s * -1); const s = Math.sign(dot(q.w, [0, 1, 0])), P = (a, b) => add(q.pt([lerp(q.q[0][0], q.q[1][0], a), 0], -0.055), mul(q.w, s * b)); void p;
-    C.tuyau('mat', [P(0.3, 0.012), P(0.9, 0.022)], [0.007, 0.005], { n: 3, seg: 8 }); C.tuyau('caoutchouc', [add(P(0.3, 0.018), mul(q.n, 0.006)), add(P(0.9, 0.028), mul(q.n, 0.006))], [0.004, 0.004], { n: 3, seg: 8 }); C.tuyau('mat', [P(0.02, -0.04), P(0.3, -0.01), P(0.58, 0.014)], [0.009, 0.005], { n: 8, seg: 8 }); }
+    C.tuyau('alu', [P(0.24, -0.012), P(0.62, -0.006)], [0.004, 0.003], { n: 3, seg: 8 }); C.tuyau('caoutchouc', [add(P(0.24, -0.006), mul(q.n, 0.006)), add(P(0.62, 0), mul(q.n, 0.006))], [0.0022, 0.003], { n: 3, seg: 8 }); C.tuyau('mat', [P(0.02, -0.06), P(0.22, -0.03), P(0.43, -0.007)], [0.007, 0.004], { n: 8, seg: 8 }); }
 }
 function fondPoste(C, z) { // cloison du fond : porte, disjoncteurs, extincteur
   C.faces('mur', [[1.6, -1.25, z], [-1.6, -1.25, z], [-1.6, 0.4, z], [-0.9, 0.85, z], [0.9, 0.85, z], [1.6, 0.4, z]], [[0, 1, 2, 5], [5, 2, 3, 4]], { fin: 0.08, vers: [0, 0, 0] });
   C.bloc('mur', 0.62, 1.78, 0.03, T(0, -0.29, z + 0.016), { b: 0.01, fin: 0.07 }); C.bloc('mat', 0.5, 0.012, 0.01, T(0, 0.35, z + 0.034), { b: 0.003 }); C.tour('alu', [[0.014, 0], [0.014, 0.02], [0.02, 0.022], [0.02, 0.04], [0, 0.044]], T(-0.25, -0.25, z + 0.03, 90), { n: 18 }); C.tour('chrome', [[0.008, 0], [0.008, 0.004], [0, 0.005]], T(0, 0.12, z + 0.032, 90), { n: 14 });
-  deuxCotes((g) => { const P = new Panneau(C, g > 0 ? 'disjG' : 'disjD', [g * 0.78, 0.05, z + 0.02], [1, 0, 0], [0, 1, 0], 0.5, 0.66, { fond: '#4a5561', fin: 0.06 }); for (let j = 0; j < 12; j++) { P.ligne(-0.23, 0.3 - j * 0.052, 0.23, 0.3 - j * 0.052, '#2f3841', 0.0012); for (let i = 0; i < 16; i++) { P.rond(-0.218 + i * 0.029, 0.278 - j * 0.052, 0.0062, '#0d0e0f'); P.rond(-0.218 + i * 0.029, 0.278 - j * 0.052, 0.0036, '#c7ccd0'); P.rect(-0.218 + i * 0.029, 0.266 - j * 0.052, 0.018, 0.0024, '#a9b2ba'); } } });
+  deuxCotes((g) => { const P = new Panneau(C, g > 0 ? 'disjG' : 'disjD', [g * 0.78, 0.05, z + 0.02], [1, 0, 0], [0, 1, 0], 0.5, 0.66, { fond: '#474e55', fin: 0.06 }); for (let j = 0; j < 12; j++) { P.ligne(-0.23, 0.3 - j * 0.052, 0.23, 0.3 - j * 0.052, '#2f3841', 0.0012); for (let i = 0; i < 16; i++) { P.rond(-0.218 + i * 0.029, 0.278 - j * 0.052, 0.0062, '#0d0e0f'); P.rond(-0.218 + i * 0.029, 0.278 - j * 0.052, 0.0036, '#c7ccd0'); P.rect(-0.218 + i * 0.029, 0.266 - j * 0.052, 0.018, 0.0024, '#a9b2ba'); } } });
   C.tour('rouge', [[0.001, 0], [0.05, 0.005], [0.055, 0.02], [0.055, 0.3], [0.04, 0.34], [0.016, 0.35], [0.016, 0.38], [0, 0.38]], T(-0.46, -1.1, z + 0.09), { n: 28, fin: 0.05 }); C.bloc('noir', 0.03, 0.03, 0.1, T(-0.46, -0.71, z + 0.1), { b: 0.006 });
 }
 
@@ -356,12 +362,12 @@ function volant(C, x, y, z) { // manche en forme de volant, sur sa colonne
 TOUT.boeing = () => posteBoeing(false);
 TOUT.jumbo = () => posteBoeing(true); // Boeing 747 : vitres larges et basses, deux petites vitres inclinées de chaque côté, quatre moteurs
 function posteBoeing(jumbo) {
-  const GRIS = '#6b6f77', C = new Cabine(jumbo ? 'jumbo' : 'boeing', { yeux: [0.53, 0, 0], ciel: { haut: [0.7, 0.81, 1.0], bord: [1.0, 1.0, 1.0], sol: [0.36, 0.36, 0.35] }, matieres: { ...COMMUNES,
-    mur: M('#a3a095', 0.7), cadre: M('#697988', 0.5), plaque: M('#686c74', 0.6), tableau: M('#62666e', 0.65), casquette: M('#26272a', 0.92), bouton: M('#cfcfc9', 0.45), console: M('#868a88', 0.65), tissu: M('#5a4a3c', 0.6), laine: M('#8f9fb4', 1.0), coqueSiege: M('#6d7370', 0.55), bas: M('#26282b', 0.85), pareSoleil: M('#1d2824', 0.1), housse: M('#6f7b88', 0.8), colonne: M('#5f6d7b', 0.45) } });
+  const GRIS = jumbo ? '#75675b' : '#70737a', C = new Cabine(jumbo ? 'jumbo' : 'boeing', { yeux: [0.53, 0, 0], ciel: { haut: [0.7, 0.81, 1.0], bord: [1.0, 1.0, 1.0], sol: [0.36, 0.36, 0.35] }, matieres: { ...COMMUNES,
+    mur: M(jumbo ? '#b7ab98' : '#aeaba2', 0.75), cadre: M(jumbo ? '#8f8373' : '#626d77', 0.55), plaque: M(jumbo ? '#6d6054' : '#6a6d74', 0.6), tableau: M(jumbo ? '#64574c' : '#5f6268', 0.65), casquette: M(jumbo ? '#1f1b18' : '#161719', 0.96), bouton: M('#cfcfc9', 0.45), console: M(jumbo ? '#86796a' : '#7f8280', 0.68), tissu: M('#5a4a3c', 0.6), laine: M('#a3a6ab', 1.0), coqueSiege: M('#6d7370', 0.55), bas: M(jumbo ? '#2c2825' : '#292a2c', 0.85), pareSoleil: M('#33443d', 0.12), housse: M('#6f7b88', 0.8), colonne: M(jumbo ? '#3d342e' : '#59636d', 0.45) } });
   C.ecrans = [];
   const V = (jumbo ? [[[0.05, -0.29, 1.06], [1.0, -0.25, 0.8], [0.93, 0.25, 0.46], [0.046, 0.285, 0.68]], [[1.115, -0.28, 0.655], [1.335, -0.315, 0.13], [1.19, 0.245, 0.215], [1.08, 0.25, 0.42]], [[1.375, -0.32, 0.02], [1.45, -0.34, -0.43], [1.265, 0.235, -0.3], [1.22, 0.24, 0.1]]] : [[[0.052, -0.28, 1.06], [0.93, -0.27, 0.77], [0.85, 0.33, 0.37], [0.047, 0.345, 0.62]], [[1.035, -0.28, 0.64], [1.29, -0.35, 0.02], [1.12, 0.31, -0.04], [0.945, 0.335, 0.28]], [[1.335, -0.3, -0.11], [1.4, -0.05, -0.5], [1.265, 0.25, -0.5], [1.165, 0.3, -0.17]]]).map((v) => new Vitre(v, { r: 0.045 }));
-  const { B } = coque(C, V, { cadre: 'cadre', marge: 0.05, plaf: [[0, 0.42, 0.46], [0.42, 0.45, 0.4], [0.62, 0.58, 0.0], [0.7, 0.66, -0.4], [0.7, 0.68, -1.3]], rive: [[0.98, -0.62, 0.72], [1.26, -0.64, 0.0], [1.34, -0.62, -0.4], [1.34, -0.62, -1.3]], fond: -1.3, montant: 0.03, levre: 0.012, joint: 0.009, vis: 0.07 });
-  postes(C, B, { lip: 0.59, fond: -1.3, bout: 0.98 });
+  const { B } = coque(C, V, { cadre: 'cadre', marge: 0.05, plaf: [[0, 0.42, 0.46], [0.42, 0.45, 0.4], [0.62, 0.58, 0.0], [0.7, 0.66, -0.4], [0.7, 0.68, -1.3]], rive: [[0.98, -0.62, 0.72], [1.26, -0.64, 0.0], [1.34, -0.62, -0.4], [1.34, -0.62, -1.3]], fond: -1.3, montant: 0.03, levre: 0.012, joint: 0.006, vis: 0.11 });
+  postes(C, B, { lip: 0.59, fond: -1.3, bout: 0.98, teinte: GRIS });
   const face = (x, l, nom, o = {}) => new Panneau(C, nom, [x, -0.252, 0.576], [-1, 0, 0], [0, 1, 0.12], l, 0.074, { fond: GRIS, ep: 0.014, ...o });
   // --- Panneau du pilote automatique (MCP)
   const F = face(0, 0.43, 'mcp'); const X = { crsG: -0.185, vit: -0.105, cap: -0.028, alt: 0.048, vs: 0.112, crsD: 0.19 };
@@ -392,12 +398,12 @@ function posteBoeing(jumbo) {
   for (const a of [-0.035, 0.035]) { C.bloc('noir', 0.012, 0.018, 0.034, R.a(a, 0.075, 0.016), { b: 0.004 }); C.bloc('clair', 0.018, 0.018, 0.012, R.a(a, 0.075, 0.036), { b: 0.004 }); R.txt(a, 0.052, 0.0046, a < 0 ? 'IDLE / CUTOFF' : ''); }
   (jumbo ? ['1', '2', 'APU', '3', '4'] : ['1', 'APU', '2']).forEach((t, i, l) => { const a = (i - (l.length - 1) / 2) * 0.07; C.bloc('rouge', 0.03, 0.026, 0.028, R.a(a, 0.015, 0.014), { b: 0.004 }); C.bloc('rouge', 0.05, 0.012, 0.014, R.a(a, 0.015, 0.034), { b: 0.004 }); R.txt(a, -0.008, 0.0056, t); }); R.bord(0, 0.012, 0.43, 0.066);
   radio(R, -0.146, -0.065); radio(R, 0.146, -0.065); R.bord(0, -0.065, 0.14, 0.074); R.creux(0, -0.047, 0.06, 0.017, '----', '#ffb13c', 0.012); for (let i = 0; i < 8; i++) R.pous(-0.03 + (i % 4) * 0.02, -0.07 - Math.floor(i / 4) * 0.016, 0.0145, 0.0115, { t: String(i) }); audio(R, -0.146, -0.147); audio(R, 0.146, -0.147); R.bord(0, -0.147, 0.14, 0.084); R.mol(0, -0.147, 0.016, 0.02, { cran: 20, nom: 'RUDDER TRIM' }); R.bord(0, -0.24, 0.43, 0.095); R.mol(-0.15, -0.238, 0.009, 0.014, { nom: 'FLOOD' }); R.mol(-0.11, -0.238, 0.009, 0.014, { nom: 'PANEL' }); C.bloc('mat', 0.15, 0.06, 0.01, R.a(0.02, -0.24, 0.005), { b: 0.003 }); R.bascule(0.15, -0.24, { nom: 'STAB TRIM', garde: 'rouge' }); R.bord(0, -0.325, 0.43, 0.07); R.grille(0, -0.325, 0.3, 0.045);
-  plafonnierBoeing(C, [0, 0.52, -0.02], [-1, 0, 0], [0, 0.22, -1], 0.66, 0.92, '#62666d');
+  plafonnierBoeing(C, [0, 0.52, -0.02], [-1, 0, 0], [0, 0.22, -1], 0.66, 0.92, jumbo ? '#6d5f54' : '#66696f');
   deuxCotes((g) => {
     const x = g * 0.53; volant(C, x, -0.515, 0.425); pedalier(C, x);
     C.faces('console', [[g * 0.82, -0.63, 0.8], [g * 1.42, -0.63, 0.8], [g * 1.42, -0.63, -0.56], [g * 0.82, -0.63, -0.56]], [[0, 1, 2, 3]], { fin: 0.06, vers: [0, 3, 0] }); C.faces('console', [[g * 0.83, -0.63, 0.8], [g * 0.83, -0.63, -0.56], [g * 0.88, -1.2, -0.56], [g * 0.88, -1.2, 0.8]], [[0, 1, 2, 3]], { fin: 0.06, vers: [0, -0.8, 0] }); C.faces('console', [[g * 0.83, -0.63, -0.55], [g * 1.36, -0.63, -0.55], [g * 1.36, -1.2, -0.55], [g * 0.88, -1.2, -0.55]], [[0, 1, 2, 3]], { fin: 0.06, vers: [0, -0.8, -1.2] });
     if (g > 0) C.tuyau('noir', Array.from({ length: 15 }, (_, i) => { const a = (i / 14) * Math.PI * 1.1 + 0.9; return [0.965, -0.56 + 0.075 * Math.sin(a), 0.5 + 0.075 * Math.cos(a)]; }), 0.011, { n: 40 }), C.tour('noir', [[0.03, -0.02], [0.03, 0.02], [0, 0.025]], T(0.975, -0.56, 0.5, 0, 0, 90), { n: 20 }); // volant de direction au sol
-    const Q = new Panneau(C, g > 0 ? 'consG' : 'consD', [g * 0.99, -0.628, 0.18], [-1, 0, 0], [0, 0, 1], 0.2, 0.34, { fond: '#70757a', ep: 0, fin: 0.04 }); Q.bord(0, 0.1, 0.17, 0.11); Q.mol(-0.05, 0.1, 0.0115, 0.016, { nom: 'FLOW' }); Q.rect(0.03, 0.12, 0.06, 0.014, '#b3261e', 0.001); Q.txt(0.03, 0.12, 0.0085, 'OXYGEN', '#fff'); Q.pous(0.03, 0.09, 0.016, 0.013, { t: 'TEST' }); Q.bord(0, -0.04, 0.17, 0.14); C.tour('mat', [[0.045, 0], [0.045, 0.01], [0.037, 0.012], [0.035, 0.002], [0, 0.002]], Q.a(0, -0.04, 0, 90), { n: 28 });
+    const Q = new Panneau(C, g > 0 ? 'consG' : 'consD', [g * 0.99, -0.628, 0.18], [-1, 0, 0], [0, 0, 1], 0.2, 0.34, { fond: jumbo ? '#7d7062' : '#74777a', ep: 0, fin: 0.04 }); Q.bord(0, 0.1, 0.17, 0.11); Q.mol(-0.05, 0.1, 0.0115, 0.016, { nom: 'FLOW' }); Q.rect(0.03, 0.12, 0.06, 0.014, '#b3261e', 0.001); Q.txt(0.03, 0.12, 0.0085, 'OXYGEN', '#fff'); Q.pous(0.03, 0.09, 0.016, 0.013, { t: 'TEST' }); Q.bord(0, -0.04, 0.17, 0.14); C.tour('mat', [[0.045, 0], [0.045, 0.01], [0.037, 0.012], [0.035, 0.002], [0, 0.002]], Q.a(0, -0.04, 0, 90), { n: 28 });
     C.tour('noir', [[0.034, 0], [0.034, 0.012], [0.026, 0.022], [0.012, 0.024], [0, 0.02]], vers([g * 1.125, -0.45, 0.36], [-g, 0.12, -0.35]), { n: 22 }); // bouche d'air
     C.bloc('papier', 0.15, 0.004, 0.21, T(g * 1.1, -0.622, -0.24, 0, 7 * g), { b: 0.0005 }); C.bloc('console', 0.07, 0.15, 0.26, T(g * 1.175, -0.56, 0.06, 0, g * 20), { b: 0.012, fin: 0.05 }); C.bloc('papier', 0.03, 0.05, 0.21, T(g * 1.175, -0.485, 0.06, 0, g * 20), { b: 0.002 });
     if (!jumbo) { // vitre coulissante et sa poignée : sur le 747, les vitres ne s'ouvrent pas

@@ -235,7 +235,7 @@ window.COCKPIT = (function () {
       #define H(a) fract(sin(dot(i + a, vec3(127.1, 311.7, 74.7))) * 43758.5453)
       return mix(mix(mix(H(vec3(0,0,0)), H(vec3(1,0,0)), f.x), mix(H(vec3(0,1,0)), H(vec3(1,1,0)), f.x), f.y), mix(mix(H(vec3(0,0,1)), H(vec3(1,0,1)), f.x), mix(H(vec3(0,1,1)), H(vec3(1,1,1)), f.x), f.y), f.z); }
   `;
-  function matiere(THREE, U, o, { tissu = 0, relief = 0, panneau = false, dehors = false } = {}) {
+  function matiere(THREE, U, o, { tissu = 0, relief = 0, reflets = 1, panneau = false, dehors = false } = {}) {
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U);
@@ -250,11 +250,13 @@ window.COCKPIT = (function () {
         .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
           { float ouvert = ${dehors ? '.7' : 'parVitre(vOu)'}; reflectedLight.directDiffuse *= ouvert; reflectedLight.directSpecular *= ouvert; }`)
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-          { float c = dot(vCuit, vec3(.333)); iblIrradiance = vec3(0.); irradiance = PI * (vCuit * uCiel * ${dehors ? 'uDehors' : '1.'} + uRebond * (c + .03) + vec3(1., .62, .34) * uNuit * (.06 + .34 * c)); radiance *= clamp(c * 3.2, .04, 1.); }`);
+          { float c = dot(vCuit, vec3(.333)), fond = c + .05 * (1. - exp(-c * 9.)) + .024; // un appareil photo relève un peu les ombres
+            vec3 teinte = mix(vec3(1.), vCuit / max(c, .001), .4); // les parois ne bleuissent qu'un peu sous la lumière du ciel
+            iblIrradiance = vec3(0.); irradiance = PI * (teinte * fond * uCiel * ${dehors ? 'uDehors' : '1.'} + uRebond * (c + .03) + vec3(1., .62, .34) * uNuit * (.06 + .34 * c)); radiance *= clamp(c * 3.2, .04, 1.) * ${reflets.toFixed(2)}; }`);
       if (panneau) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          { vec3 e = diffuseColor.rgb; totalEmissiveRadiance += e * smoothstep(.22, .6, max(e.r, max(e.g, e.b))) * vec3(1., .72, .42) * uNuit * 1.1; }`);
+          { vec3 e = diffuseColor.rgb; totalEmissiveRadiance += e * smoothstep(.4, .7, max(e.r, max(e.g, e.b))) * vec3(1., .66, .33) * uNuit * 2.4; }`);
     };
-    m.customProgramCacheKey = () => `cockpit${tissu}|${relief}|${panneau}|${dehors}`;
+    m.customProgramCacheKey = () => `cockpit${tissu}|${relief}|${reflets}|${panneau}|${dehors}`;
     return m;
   }
   const RELIEFS = { mur: 0.22, plaque: 0.12, tableau: 0.16, casquette: 0.22, console: 0.2, cuir: 0.16, caoutchouc: 0.3, sol: 0.7, bas: 0.3, housse: 0.4, coqueSiege: 0.16, noir: 0.12, mat: 0.2 };
@@ -290,9 +292,9 @@ window.COCKPIT = (function () {
       if (nom === 'bulle') { o.material = verre; o.renderOrder = 10; jetables.push(g); continue; } // verrière d'une seule pièce
       let m;
       if (P) {
-        const t = new THREE.CanvasTexture(peint(P, taille)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; jetables.push(t);
+        const t = new THREE.CanvasTexture(peint(P, !petit && /^(plafond|pedAr|pedAv)$/.test(nom.slice(2)) ? taille * 1.5 : taille)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; jetables.push(t);
         m = matiere(THREE, U, { map: t, roughness: 0.55, metalness: 0 }, { panneau: true });
-      } else m = matiere(THREE, U, { color: o.material.color, roughness: o.material.roughness, metalness: o.material.metalness }, { tissu: TISSUS[nom] ? 1 : 0, relief: TISSUS[nom] || RELIEFS[nom] || 0, dehors: nom.startsWith('ext') });
+      } else m = matiere(THREE, U, { color: o.material.color, roughness: o.material.roughness, metalness: o.material.metalness }, { tissu: TISSUS[nom] ? 1 : 0, relief: TISSUS[nom] || RELIEFS[nom] || 0, reflets: TISSUS[nom] || /^(casquette|sol|bas|mat|caoutchouc|housse)$/.test(nom) ? 0.25 : 1, dehors: nom.startsWith('ext') });
       o.material = m; mats.push(m); jetables.push(g, m);
       o.castShadow = !/^(mur|joint|sol|P:)/.test(nom); o.receiveShadow = !nom.startsWith('ext');
     }
@@ -344,7 +346,7 @@ window.COCKPIT = (function () {
         const j = 1 - nuit, entre = vitres.length ? vitres.reduce((s, v) => s + Math.max(0, -v.n.dot(dir)) * v.aire, 0) : 1.2;
         U.uSol.value.copy(dir); U.uNuit.value = nuit; U.uCiel.value.set('#f4f8ff').multiplyScalar((E.ouvert ? 1.3 : 4.9) * (E.lum || 1) * j * force + (E.ouvert ? 0.06 : 0.26) * nuit); if (helice) helice.material.uniforms.k.value = j + 0.15; U.uRebond.value.set(couleur).multiplyScalar(1.1 * entre * j * force);
         soleil.color.set(couleur); soleil.intensity = 9 * j * force; soleil.position.copy(dir).multiplyScalar(4.5); soleil.visible = j > 0.02;
-        for (const i of Object.values(images)) if (i.mat.isMeshStandardMaterial) i.mat.emissiveIntensity = 1.25 * j + 0.75 * nuit; else i.mat.color.setScalar(1 - 0.45 * nuit); verre.envMapIntensity = 0.9 * j + 0.5 * nuit;
+        for (const i of Object.values(images)) if (i.mat.isMeshStandardMaterial) i.mat.emissiveIntensity = 1.6 * j + 1.15 * nuit; else i.mat.color.setScalar(1 - 0.45 * nuit); verre.envMapIntensity = 0.4 * j + 0.5 * nuit;
         for (const m of mats) m.envMapIntensity = 0.9 * j + 0.12 * nuit;
         if (dernier.distanceToSquared(dir) > 1e-5) { dernier.copy(dir); soleil.shadow.needsUpdate = true; }
       },

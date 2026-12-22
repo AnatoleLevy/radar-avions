@@ -541,7 +541,7 @@ window.Suivi3D = (function () {
   // Quel intérieur pour quel modèle ? Tous les autres ont un poste d'avion de ligne
   const GENRES = new Map(Object.entries({
     chasse: 'fighter fighter2 delta f15 f22 f35 mirage2000 typhoon a10 t38 jetecole alphajet trainer glider u2 h64',
-    leger: 'light pa28 legerbas be36 da40 da42 bipiston pa44 tbm pc12 c208', helico: 'heli ecureuil r44 a139 h60 h47', aucun: 'drone vehicle',
+    leger: 'light pa28 legerbas be36 da40 da42 bipiston pa44 tbm pc12 c208', helico: 'heli h145 dauphin ecureuil b407 r44 a139 nh90 h60 h47', aucun: 'drone vehicle',
   }).flatMap(([g, noms]) => noms.split(' ').map((n) => [n, g])));
 
   // Place de l'œil : mesurée sur le modèle 3D (vitres du cockpit, largeur du fuselage, rangée de hublots)
@@ -584,9 +584,9 @@ window.Suivi3D = (function () {
     return seats;
   }
   // Les avions de ligne ont deux postes : manche en forme de volant (Boeing et autres), minimanche sur le côté (Airbus)
-  const VOLANT = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|phenom|learjet|gulf|glob|crj|rearjet)/;
+  const VOLANT = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|c56x|h25b|lj35|phenom|learjet|gulf|glob|crj|rearjet)/;
   const postOf = ({ genre, name }) => (genre === 'ligne' ? (/^b74/.test(name) ? 'jumbo' : VOLANT.test(name) ? 'boeing' : 'airbus') : name === 'glider' ? 'planeur' : genre);
-  const POSTES = 3; // à augmenter quand les fichiers « cabine-… » changent (voir MODELES)
+  const POSTES = 5; // à augmenter quand les fichiers « cabine-… » changent (voir MODELES)
   async function buildPost() {
     const my = session, { THREE, L3, seats } = view, post = postOf(seats);
     const [gltf] = await Promise.all([new L3.GLTFLoader().loadAsync(`modeles/cabine-${post}.glb?v=${POSTES}`), loadCockpit()]);
@@ -624,7 +624,9 @@ window.Suivi3D = (function () {
   }
   function lookBy(dyaw, dpitch) {
     const { bornes } = roomFor(look.mode), mid = look.mode === 'hublot' ? 90 * look.side : 0;
-    look.yawTo = clamp(look.yawTo + dyaw, mid - bornes[0], mid + bornes[0]);
+    // Au hublot, on tourne la tête moins loin vers l'arrière : son propre siège cacherait tout
+    const [avant, , , arriere = avant] = bornes, [de, a] = mid < 0 ? [arriere, avant] : [avant, arriere];
+    look.yawTo = clamp(look.yawTo + dyaw, mid - de, mid + a);
     look.pitchTo = clamp(look.pitchTo + dpitch, bornes[1], bornes[2]);
   }
   const fovRange = () => [look.base * 1.25, look.base * 0.3]; // du plus large au plus serré
@@ -762,16 +764,16 @@ window.Suivi3D = (function () {
     wide: 'A306 A30B A310 A333', a332: 'A332', a339: 'A338 A339', quad4: 'A342 A343', a346: 'A345 A346', a350: 'A359', a35k: 'A35K',
     e170: 'E170 E75S E75L', e190: 'E190 E195 E290 SU95 AJ27', e295: 'E295', rearjet: 'CRJ7 CRJ9 CRJX F70 F100', crj2: 'CRJ1 CRJ2', e145: 'E135 E145 E45X',
     kc135: 'K35R K35E K35T R135 C135', e3: 'E3TF E3CF', b707: 'E6 B703 B707 E8', a400: 'A400', p3: 'P3 L188', cargo4: 'C17 C5M', b146: 'B461 B462 B463 RJ70 RJ85 RJ1H', turboprop4: 'C130 C30J',
-    h60: 'H60 S70 NH90 AS32 PUMA SA33 EH10 H53 H53S MI8 MI17', h47: 'H47 CH47', h64: 'H64 TIGR', v22: 'V22', drone: 'Q4 Q9 HRON BTB2',
+    h60: 'H60 S70', nh90: 'NH90 AS32 PUMA SA33 EH10 H53 H53S MI8 MI17 EC25 S92', h47: 'H47 CH47', h64: 'H64 TIGR', v22: 'V22', drone: 'Q4 Q9 HRON BTB2',
     typhoon: 'EUFI', f35: 'F35', f22: 'F22', delta: 'RFAL GRIF J39 SB39', mirage2000: 'MIR2 M2000 MIR4', fighter: 'F16', a10: 'A10', f15: 'F15 F14 SU27 SU30 SU35 MG29', fighter2: 'F18 F18H F18S FA18', t38: 'T38 F5', alphajet: 'ALPH AJET', jetecole: 'HAWK T45 M346 M345 L39 L159 K8 MB339 TOR TORN',
     light: 'C150 C152 C162 C170 C172 C72R C175 C177 C77R C180 C182 C82R C82S C82T C185 C205 C206 T206 C207 C210 T210 P210 GLST PA18 PA22 J3',
     pa28: 'P28A P28B P28R P28T P28U P28S PA28 PA32 P32R P32T AA1 AA5 DR40 DR30 R200 R300 BE23 BE24 BE19 TOBA TB20 TB10 TB9 TAMP TRIN G115 PA38 PIAT', legerbas: 'SR20 SR22 S22T COL3 COL4 LNC4 EVOT', be36: 'BE33 BE35 BE36 BT36 M20P M20T M20J PA24 PA46 P46T G36 T34P',
     da40: 'DA40 DV20 DA20 AQUI AT3 DA50 SIRA PISI', da42: 'DA42 DA62', bipiston: 'BE55 BE58 BE60 BE76 BE95 C303 C310 C320 C335 C336 C337 C340 C402 C404 C414 C421 PA23 PA27 PA30 PA31 PA34 PA39 AEST P68 AC50 AC56', pa44: 'PA44',
     tbm: 'TBM7 TBM8 TBM9 TBM KODI EPIC E1000', pc12: 'PC12', c208: 'C208 PC6T PC6P K100 DHC2 DHC3 GA8', twinotter: 'DHC6 BN2P BN2T D228 L410 C212 M28 Y12', bimoteur: 'BE10 BE20 BE30 B350 BE9L BE9T BE99 B190 C425 C441 PAY1 PAY2 PAY3 PAY4 P180 SW2 SW3 SW4 E110 E121 AC90 MU2 JS31 JS32 JS41',
-    citation: 'C25A C25B C25C C25M C500 C501 C510 C525 C526 C550 C551 C560 S550 BE40 MU30 PRM1 EA50 SBR1 WW24', phenom: 'E50P E55P HDJT PC24 SF50', learjet: 'LJ23 LJ24 LJ25 LJ31 LJ35 LJ40 LJ45 LJ55 LJ60 LJ70 LJ75',
-    bizjet: 'C55B C56X C650 C680 C68A C700 C750 CL30 CL35 H25A H25B H25C E545 E550 G150 G200 G280 GALX ASTR', gulfstream: 'GLF2 GLF3 GLF4 GLF5 GLF6 GA4C GA5C GA6C GA7C GA8C', global: 'GLEX GL5T GL6T GL7T GL8T', cl60: 'CL60 CL64', falcon3: 'F900 FA50 FA7X FA8X', falcon2: 'F2TH FA10 FA20 FA5X FA6X',
-    heli: 'EC20 EC35 EC45 EC55 EC30 AS65 H160 EC65 B429 A119 GAZL G2CA', ecureuil: 'AS50 AS55 B06 B06T B407 B427 B505 H500 MD52 MD60 EXPL ALO2 ALO3 LAMA SA34 R66', r44: 'R22 R44 EN28 EN48 S300 B47G H269',
-    a139: 'A139 A169 A189 A109 S76 S92 EC75 EC25 B412 B212 B222 B230 UH1 H1 LYNX WILD',
+    citation: 'C25A C25B C25C C25M C510 C525 C526 BE40 MU30 PRM1 EA50', c56x: 'C500 C501 C550 C551 C55B C560 C56X S550 C680 SBR1 WW24', h25b: 'H25A H25B H25C ASTR G100 G150', phenom: 'E50P E55P HDJT PC24 SF50', lj35: 'LJ23 LJ24 LJ25 LJ28 LJ35', learjet: 'LJ31 LJ40 LJ45 LJ55 LJ60 LJ70 LJ75',
+    bizjet: 'C650 C68A C700 C750 CL30 CL35 E545 E550 G200 G280 GALX', gulfstream: 'GLF2 GLF3 GLF4 GLF5 GLF6 GA4C GA5C GA6C GA7C GA8C', global: 'GLEX GL5T GL6T GL7T GL8T', cl60: 'CL60 CL64', falcon3: 'F900 FA50 FA7X FA8X', falcon2: 'F2TH FA10 FA20 FA5X FA6X',
+    heli: 'EC20 EC35 EC30 GAZL G2CA', h145: 'EC45 BK17 B105 B429 EXPL', dauphin: 'AS65 EC55 H160 EC65', ecureuil: 'AS50 AS55 ALO2 ALO3 LAMA SA34', b407: 'B06 B06T B407 B427 B505 A119 H500 MD52 MD60', r44: 'R22 R44 R66 EN28 EN48 S300 B47G H269',
+    a139: 'A139 A169 A189 A109 S76 EC75 B412 B212 B222 B230 UH1 H1 LYNX WILD',
     turboprop: 'AT72 AT73 AT75 AT76', at45: 'AT43 AT44 AT45 AT46', dh8d: 'DH8A DH8B DH8C DH8D',
   }).flatMap(([nom, types]) => types.split(' ').map((t) => [t, nom])));
   function modelFor(p) {
@@ -780,7 +782,7 @@ window.Suivi3D = (function () {
     const v = t && VARIANTS.find(([shape, , re]) => shape === p.shape && re.test(t));
     return v ? v[1] : SHAPES.all.includes(p.shape) ? p.shape : 'narrow';
   }
-  const MODELES = 17; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 18; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
   function loadModel(L3, name) {
     if (!models.has(name)) {
@@ -1290,6 +1292,10 @@ window.Suivi3D = (function () {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     renderer.resetState();
     renderer.setViewport(0, 0, w, hgt);
+    if (IN && look.mode === 'hublot') { // le soleil entre par le hublot : sa direction dans le repère de la cabine, vue en miroir à droite
+      const dir = view.sun.position.clone().normalize(), [l, u, f] = planeAxes(THREE);
+      view.rooms.hublot.eclaire(new THREE.Vector3(l.dot(dir) * look.side, u.dot(dir), f.dot(dir)), view.sun.color, view.night ? 1 : 0);
+    }
     renderer.render(scene, camera);
     if (IN && look.mode === 'cockpit') drawPost(gl, w, hgt);
   }
@@ -1307,7 +1313,7 @@ window.Suivi3D = (function () {
     const dir = sun.position.clone().normalize(), axes = planeAxes(THREE);
     room.eclaire(new THREE.Vector3(...axes.map((a) => a.dot(dir))), sun.color, view.night ? 1 : 0);
     const { toneMapping } = renderer;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = THREE.AgXToneMapping; // rendu proche d'une photo : couleurs douces, soleil jamais brûlé
     renderer.clearDepth();
     renderer.render(room.scene, cam3);
     renderer.toneMapping = toneMapping;
@@ -1493,6 +1499,7 @@ window.Suivi3D = (function () {
 
   const lengthTxt = (m) => (metric() ? (m < 1000 ? `${nf0.format(m)} m` : `${nf1.format(m / 1000)} km`) : (m < 1852 ? `${nf0.format(m / FT_TO_M)} ft` : `${nf1.format(m / 1852)} NM`));
   function syncControls() {
+    if (!view) return; // clic pendant la fermeture de la vue
     for (const b of ui.ctl.querySelectorAll('.v3d-seg button')) {
       const { v } = b.dataset;
       const on = { mode: () => look.mode === v, seat: () => look.side === Number(v), side: () => !focus.on && Math.abs(turn(cam.azTo, SIDES[v])) < 2, ground: () => opts.ground === v }[b.parentElement.dataset.set]();

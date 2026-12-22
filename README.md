@@ -290,13 +290,16 @@ Bon à savoir :
   montée sont transmis par l'avion. L'inclinaison en virage est transmise par certains avions, sinon
   calculée. Le train d'atterrissage sorti ou rentré est une déduction : aucune donnée ne le dit.
 - **L'intérieur des avions est un modèle type**, pas la copie exacte de chaque avion. Il y a sept cockpits : Airbus
-  (petit manche sur le côté), Boeing (volant), Boeing 747 (vitres larges et basses, quatre manettes de gaz), petit avion à hélice, hélicoptère, chasseur et planeur. Un ATR ou un jet
+  (petit manche sur le côté), Boeing (volant), Boeing 747 (tableau brun et parois beiges, vitres larges et basses, quatre manettes de gaz), petit avion à hélice, hélicoptère, chasseur et planeur. Un ATR ou un jet
   privé, par exemple, reçoit celui qui ressemble à Boeing.
 - **Dans le cockpit, les écrans et les cadrans marchent vraiment** : vitesse par rapport au sol, altitude, cap, montée et
   inclinaison de l'avion, trajet suivi et aéroports autour. L'assiette (nez vers le haut ou vers le bas) est déduite de la
   montée. Ce que l'avion ne transmet pas reste éteint, à zéro ou marqué « --- » : essence, régime du moteur, radios…
   Le soleil éclaire la cabine du vrai côté, selon l'heure et le cap. La nuit (thème sombre avec le fond « Plan »),
   les inscriptions s'allument.
+- **Au hublot aussi, la lumière est la vraie** : le soleil entre du bon côté selon l'heure et le cap, et sa tache tombe sur
+  la paroi ou la tablette de devant. En altitude, un peu de givre se forme autour du petit trou de la vitre. La nuit, la
+  cabine se reflète dans le hublot. Les sièges et leurs couleurs sont inventés : ce ne sont pas ceux de la compagnie.
 - **Pas de hublot partout** : les avions-cargos, les chasseurs et la plupart des avions militaires n'ont pas
   de vue par le hublot, et les drones n'ont ni cockpit ni hublot : personne n'est à bord.
 - **Les moteurs tournent** : réacteurs, hélices et rotors. C'est une animation, pas une donnée : le régime est
@@ -306,10 +309,10 @@ Bon à savoir :
   8 500 m. La température est celle que l'avion transmet, sinon la température habituelle à son altitude. L'humidité,
   qui compte aussi, n'est pas connue : en vrai, la traînée peut être plus longue, plus courte ou absente. Elle suit le
   trajet enregistré ; s'il n'est pas encore connu, elle est dessinée tout droit sur 3 km au plus.
-- **Les avions ressemblent aux vrais** : 99 formes (A320, A350, 737, 777, 787, ATR, une dizaine de jets privés,
-  petits avions à hélice, hélicoptères, militaires…), à leur taille réelle si elle est connue. Un type rare reçoit la forme la plus proche.
-  Les nez, les vitres du cockpit, les trains d'atterrissage et les attaches de moteur ont été refaits en comparant
-  les principaux modèles à des photos. Les avions de ligne et les jets ont de vraies vitres plates (bombées sur le 787, l'A220 et l'A350),
+- **Les avions ressemblent aux vrais** : 108 formes (A320, A350, 737, 777, 787, ATR, douze jets privés, quatorze
+  petits avions, douze hélicoptères, militaires…), à leur taille réelle si elle est connue. Un type rare reçoit la forme la plus proche.
+  La plupart des formes sont mesurées sur des plans ou comparées à des photos libres, surtout de Wikimedia Commons.
+  Ce sont des dessins faits pour ce site : de petits détails (antennes, trappes, écussons) manquent ou sont simplifiés. Les avions de ligne et les jets ont de vraies vitres plates (bombées sur le 787, l'A220 et l'A350),
   avec leur cadre de métal ou leur contour noir, et des essuie-glaces.
 - **Avions militaires et présidentiels** : des formes militaires à part (A-10, F-15, ravitailleur KC-135, avion-radar E-3, A400M, P-3, Black Hawk,
   Chinook, Apache, Osprey, Typhoon, F-35, T-38, Hawk, drone…). Le gris ou le vert, la cocarde, le drapeau et le nom de l'armée
