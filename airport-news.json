@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23T15:49:00+01:00",
+  "updated": "2026-12-23T20:03:48+01:00",
   "airports": {
     "EBBR": [
       {
@@ -197,7 +197,7 @@
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/qantaslink-pilot-strike-cancels-a220-flights-across-australia-2026-12-21/",
         "severity": 1,
-        "start": "2026-12-21T00:00:00+11:00",
+        "start": "2026-12-20T00:00:00+11:00",
         "end": "2026-12-27T23:59:00+11:00"
       }
     ],
