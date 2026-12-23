@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23T20:03:48+01:00",
+  "updated": "2026-12-24T00:03:53+01:00",
   "airports": {
     "EBBR": [
       {
@@ -13,26 +13,16 @@
         "end": "2027-01-09T00:00:00+01:00"
       }
     ],
-    "LEBL": [
-      {
-        "date": "2026-12-22T12:00:00+01:00",
-        "title": "Barcelone : la grève aux contrôles de sûreté est suspendue",
-        "summary": "Un accord de principe a été trouvé le 22 décembre au soir entre les syndicats et l'entreprise I-SEC. Les arrêts de travail sont suspendus jusqu'au 31 décembre.",
-        "source": "Ara",
-        "url": "https://en.ara.cat/economy/strike-at-barcelona-airport-called-off-until-december-31-due-to-an-agreement-in-principle-between-the-company-and-unions_1_5951914.html",
-        "severity": 1
-      }
-    ],
     "OERK": [
       {
         "date": "2026-12-23T14:15:00+11:00",
         "title": "Riyad : trafic toujours très perturbé, nombreuses compagnies absentes",
-        "summary": "L'aéroport est ouvert mais très perturbé après des attaques de missiles et de drones. Etihad et Air India suspendent leurs vols jusqu'au 31 décembre, Air France jusqu'au 4 janvier, KLM jusqu'au 10 janvier ; Emirates n'a pas de date de reprise.",
+        "summary": "L'aéroport est ouvert mais très perturbé après des attaques de missiles et de drones. Air India et Etihad sont absentes jusqu'au 31 décembre, Air France jusqu'au 4 janvier, KLM jusqu'au 10 et British Airways jusqu'au 11 ; Emirates n'a pas de date de reprise.",
         "source": "IBTimes Australia",
         "url": "https://www.ibtimes.com.au/middle-east-airports-christmas-travel-disruptions-1881634",
         "severity": 2,
         "start": "2026-10-08T00:00:00+03:00",
-        "end": "2026-12-31T23:59:00+03:00"
+        "end": "2027-01-11T23:59:00+03:00"
       }
     ],
     "EHAM": [
