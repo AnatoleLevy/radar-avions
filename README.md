@@ -244,14 +244,38 @@ Autres commandes possibles dans le dossier de l'application :
 - Seule la **zone visible** de la carte est interrogée, toutes les 6 secondes.
 - **Vue large** : les sources limitent chaque recherche à un cercle d'environ 460 km.
   Quand l'écran montre plus grand, la carte est découpée en zones qui se chevauchent,
-  interrogées **une par une** (jamais plus d'une demande par seconde), en partant du centre.
-  Le bouton de la source affiche l'avancement (« zones 12/60 »). Une zone vide (océan,
-  désert, région sans antennes) n'est revérifiée que toutes les 5 minutes. Plus on dézoome,
+  interrogées **une par une** (jamais plus d'une demande par seconde). Les zones proches d'une
+  terre passent d'abord, en partant du centre, puis le large, puis le plein océan.
+  Le bouton de la source affiche l'avancement (« zones 12/60 »). Une zone vide (désert, région
+  sans antennes) n'est revérifiée que toutes les 5 minutes, et le plein océan toutes les
+  20 minutes. Plus on dézoome,
   plus un tour complet est long : environ 1 à 2 minutes pour l'Europe, et environ
   30 minutes pour le monde entier (près de 1 500 zones).
 - **Régions mal couvertes** : les sources gratuites dépendent d'antennes de bénévoles. Il y en
   a très peu en Arabie saoudite, en Iran, en Afrique ou sur les océans : peu ou pas d'avions y
-  apparaissent, même quand il y en a beaucoup en réalité. Le site n'invente jamais de position.
+  apparaissent, même quand il y en a beaucoup en réalité.
+- **Atlantique : positions estimées.** Aucune antenne gratuite ne capte les avions en plein océan
+  (essayé le 22/12/2026 : adsb.fi, adsb.lol et OpenSky y voient 0 avion ; les grands sites payants
+  utilisent des satellites). Le site retient donc la dernière position de chaque avion qui quitte les
+  côtes, puis prolonge sa route.
+  - Ces avions sont des **silhouettes grises et creuses**, avec la mention « Position estimée » dans la
+    fiche, et un trait en pointillés depuis leur dernière vraie position. Ils sont comptés à part (ligne
+    « Estimés » du cadre « Dans la zone »). Dès qu'une antenne capte l'avion, sa vraie position reprend la place.
+  - Le calcul garde le dernier cap reçu pendant un quart d'heure, puis vise la destination habituelle du
+    vol. Si elle est inconnue, il continue tout droit pendant 3 heures au plus.
+    La vitesse est la dernière reçue, puis elle glisse vers une vitesse moyenne.
+  - **Ce n'est pas exact.** L'écart grandit avec le temps passé sans nouvelle : environ 35 km par heure,
+    donc 200 km après 6 heures, et parfois plus de 500 km (route périmée, vent, détour). C'est mesuré sur
+    une quinzaine de vraies traversées vers l'Amérique, le 22/12/2026. Le sens Amérique vers Europe n'a
+    pas encore pu être vérifié. Sur de courts silences (4 à 11 minutes), 11 positions sur 13 étaient justes à
+    5 km près. La fiche de l'avion donne l'écart probable.
+  - Il faut que le site ait vu l'avion partir. Juste après un démarrage, l'océan est donc vide. Les
+    premiers apparaissent au bout de 5 à 10 minutes, et il faut quelques heures pour le
+    remplir. En ligne, le site s'endort après 15 minutes sans visite et oublie tout.
+  - Le serveur surveille pour cela 17 points le long des côtes, toutes les 10 minutes environ (toutes les
+    4 minutes au début), sans dépasser une demande par seconde. Il s'arrête 6 heures après la dernière visite.
+  - Pas de vue 3D ni de lien de partage pour ces avions. Pour les cacher : réglages,
+    « Positions estimées (Atlantique) ».
 - Si l'onglet est caché, les mises à jour s'arrêtent pour économiser les requêtes.
 
 - **Actualités des grands aéroports** : une tâche planifiée de l'application Claude cherche
@@ -326,6 +350,8 @@ Bon à savoir :
   des couleurs inventées, choisies à partir de leur immatriculation : ce n'est pas leur vraie peinture.
 - **Compagnies régionales américaines** (SkyWest, Republic…) : elles volent aux couleurs de Delta, United, American
   ou Alaska. Le site regarde pour qui vole l'avion d'après sa photo ; sans photo, il garde parfois leur propre logo.
+- **Le nom de la compagnie n'est jamais posé sur les hublots** : il tient dans la bande libre au-dessus, même quand la vraie
+  compagnie l'écrit en plus grand. Les avions-cargos, sans hublots, gardent leur grand nom.
 - **Les livrées spéciales** : une centaine de vrais avions décorés (100 ans de Lufthansa, tortues d'ANA, drapeaux de Southwest,
   peintures rétro, SkyTeam, Star Alliance, oneworld…) sont reconnus à leur immatriculation et peints avec leur vrai motif,
   redessiné à la main et simplifié d'après des photos. Le nom de la livrée s'affiche à côté du type de l'avion.
@@ -584,6 +610,7 @@ public/app.js        le programme de la carte (avions, panneau, filtres…)
 public/config.js     TES RÉGLAGES (zone de départ, fréquence…)
 public/airlines.js   les compagnies : préfixe → nom, et préfixe → code pour le logo
 public/shapes.js     les silhouettes d'avions et quel type reçoit quelle forme
+public/ocean.js      le calcul des positions estimées au-dessus de l'Atlantique
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
 public/airports.json    les grands aéroports du monde (OurAirports, domaine public)
 public/airports-atc.json   les aéroports à écouter (ATC) : fréquences et liens, à compléter librement

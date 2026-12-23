@@ -146,6 +146,12 @@ window.SPECIALES = (() => {
       if (!im || !fuselage(d)) return;
       const h = t * d.G.R; d.pose(im, f * d.G.L, (d.G.hub.length ? d.G.yh : 0) + k * d.G.R, (h * im.width) / im.height, h, sens, angle);
     };
+    // Chiffre ou texte rangé dans la bande libre au-dessus des hublots, centré en f, de taille t (en rayons) au plus
+    const auDessus = (d, im, f, t) => {
+      if (!im || !fuselage(d)) return;
+      const { G } = d, y0 = (G.hub.length ? G.yh + G.dh : G.R * 0.1) + 0.06, y1 = G.y2 && G.hub.some((r) => r[2] > G.y2 && r[1] > (f - 0.06) * G.L) ? G.y2 : G.H * 0.88;
+      const h = Math.min(t * G.R, y1 - y0); d.pose(im, f * G.L, (y0 + y1) / 2, (h * im.width) / im.height, h);
+    };
     // Nom au-dessus (ou sur toute la hauteur) du fuselage, entre de et a : même règle que les autres livrées
     const nom = (d, im, o) => titre(d, im, o);
     // Ruban : trait épais qui passe par des points du fuselage ou de la dérive (courbe de Bézier)
@@ -172,9 +178,8 @@ window.SPECIALES = (() => {
         d.fus(W, [[0.13, 0.62], [0.2, 0.8], [0.3, 0.74], [0.37, 0.6], [0.44, 0.72], [0.52, 1.1], [0.55, 2], [0.71, 2], [0.7, 0.9], [0.675, 0.1], [0.63, -0.8], [0.6, -2], [0.39, -2], [0.355, -0.8], [0.3, -0.1], [0.22, 0.4]], 0.09);
         d.emb(d.logo(0, 0.175, W), 0.52, 0.5, 0.52);
         pose(d, d.logo(0.28, 1, W) || mot('Lufthansa', W), 0.155, -0.52, 0.2);
-        const k = d.G.yh < 0 ? 0.42 : 0.02; // 747 : au-dessus de l'aile
-        if (d.cote === 'g') pose(d, mot('100', '#e8ecf3', { gras: 700 }), 0.74, k, 0.86);
-        else { pose(d, mot('1926', '#e8ecf3', { gras: 700 }), 0.755, k, 0.6); pose(d, mot('2026', '#b4bccb', { gras: 700 }), 0.625, k, 0.6); }
+        if (d.cote === 'g') auDessus(d, mot('100', '#e8ecf3', { gras: 700 }), 0.75, 0.86);
+        else { auDessus(d, mot('1926', '#e8ecf3', { gras: 700 }), 0.755, 0.6); auDessus(d, mot('2026', '#b4bccb', { gras: 700 }), 0.645, 0.6); }
       },
     };
     D.LHRETRO = { // peinture des années 1960
@@ -388,7 +393,7 @@ window.SPECIALES = (() => {
     D.KLM100 = {
       moteur: W, ailette: W, imm: W, base: '#0e9bd8',
       p(d) {
-        LIV.KLM.p(d); pose(d, image(560, 240, (x) => trait(x, W, 26, 'M18 66L70 24V218', 'M314 120A92 100 0 1 1 130 120A92 100 0 1 1 314 120Z', 'M530 120A92 100 0 1 1 346 120A92 100 0 1 1 530 120Z')), 0.215, 0.1, 1.12); pose(d, d.logo(0, 0.36, W), 0.206, 0.1, 0.42);
+        LIV.KLM.p(d); auDessus(d, image(560, 240, (x) => trait(x, W, 26, 'M18 66L70 24V218', 'M314 120A92 100 0 1 1 130 120A92 100 0 1 1 314 120Z', 'M530 120A92 100 0 1 1 346 120A92 100 0 1 1 530 120Z')), 0.2, 0.6); auDessus(d, d.logo(0, 0.36, W), 0.255, 0.42);
         if (fuselage(d)) for (const [c, k] of [['#c8202f', 0], [W, -0.09], ['#0b3d7f', -0.18]]) ruban(d, ([f, h]) => { const [s, y] = d.G.C([f, h]); return [s, y + k * d.G.R]; }, c, d.G.R * 0.085, [[0.145, -0.02], [0.19, -0.26], [0.235, 0.22], [0.285, -0.02]], 'butt');
       },
     };
@@ -511,7 +516,7 @@ window.SPECIALES = (() => {
       p(d) {
         const B = '#16326e'; LIV.ASA.p(d); d.fus('#f1ede4', [[-0.1, -2], [LOIN, -2], [LOIN, 2], [-0.1, 2]]);
         d.fus(B, [[0.24, -2], [0.34, -0.6], [0.5, 0.25], [0.6, 0.62], [0.78, 2], [LOIN, 2], [LOIN, -2]], 0.06); for (const [c, o] of [['#c8202f', 0.03], [W, 0.018]]) { const l = [[0.24, -2], [0.34, -0.6], [0.5, 0.25], [0.6, 0.62], [0.78, 2]]; d.fus(c, [...l.map(([f, h]) => [f - o, h]), ...[...l].reverse().map(([f, h]) => [f - o + 0.012, h])]); }
-        nom(d, mot('HONORING THOSE WHO SERVE', B, { gras: 700, police: SERIF, esp: 0.03 }), { pos: 'haut', k: 0.4, a: 0.42 }); pose(d, d.logo(0, 1, '#b9ab8f'), 0.25, -0.3, 0.42);
+        nom(d, mot('HONORING THOSE WHO SERVE', B, { gras: 700, police: SERIF, esp: 0.03 }), { pos: 'haut', k: 0.4, a: 0.42 }); pose(d, d.logo(0, 1, '#b9ab8f'), 0.25, -0.52, 0.42);
         if (fuselage(d)) { const c = d.G.C([0.095, -0.15]), r = d.G.R * 0.16; d.rond(B, c, r); etoile(d.x, W, ...c, r * 0.8); }
       },
     };
@@ -550,7 +555,7 @@ window.SPECIALES = (() => {
       p(d) {
         const J = '#f6d02f'; d.fond('#1550d0'); d.fus(J, [[0.3, -2], [0.42, -0.86], [0.66, -0.52], [0.86, -0.12], [LOIN, 0.1], [LOIN, -2]]); d.fus('#1550d0', [[0.9, 2], [0.93, 0.35], [LOIN, 0.4], [LOIN, 2]]); d.derive('#1550d0');
         if (d.zone === 'derive') { const e = hd(d) * 0.15; ruban(d, d.G.F, J, e, [[-0.5, -0.05], [0.2, 0.0], [0.95, 0.35], [0.86, 0.68], [0.76, 0.95], [0.34, 0.9], [0.26, 0.62], [0.2, 0.35], [0.7, 0.05], [1.4, -0.05]], 'butt'); } jb(d);
-        pose(d, mot('250', W, { gras: 900 }), 0.7, -0.2, 0.46); for (let i = 0; i < 4; i++) d.fus(i % 2 ? W : '#e2303a', [[0.622 + i * 0.004, hub(d, -0.02 - i * 0.11)], [0.66, hub(d, -0.02 - i * 0.11)], [0.66, hub(d, -0.12 - i * 0.11)], [0.626 + i * 0.004, hub(d, -0.12 - i * 0.11)]]);
+        auDessus(d, mot('250', W, { gras: 900 }), 0.7, 0.4); for (let i = 0; i < 4; i++) d.fus(i % 2 ? W : '#e2303a', [[0.632 + i * 0.004, hub(d, 0.56 - i * 0.09)], [0.665, hub(d, 0.56 - i * 0.09)], [0.665, hub(d, 0.48 - i * 0.09)], [0.636 + i * 0.004, hub(d, 0.48 - i * 0.09)]]);
       },
     };
     // --- Air Canada : l'ancien nom, Trans-Canada Air Lines ---
@@ -684,7 +689,7 @@ window.SPECIALES = (() => {
       p(d) {
         const B = '#122a66', V = '#1fa04a', J = '#f7d21f'; d.fond(B); d.fus(V, [[0.17, 2], [0.13, 0.4], [0.17, -0.5], [0.24, -2], [0.72, -2], [0.78, -0.3], [0.8, 0.5], [0.78, 2]]);
         d.fus(J, [[0.15, -0.1], [0.34, 1.7], [0.44, 1.7], [0.62, 0], [0.44, -1.7], [0.34, -1.7]]);
-        if (fuselage(d)) { const { x, G } = d, c = [G.L * 0.385, 0], r = G.R * 1.32; x.save(); x.beginPath(); x.arc(...c, r, 0, 7); x.clip(); x.fillStyle = B; x.fillRect(0, -20, G.L, 40); x.strokeStyle = W; x.lineWidth = G.R * 0.3; x.beginPath(); x.ellipse(c[0], c[1] - G.R * 1.05, r * 1.5, G.R * 1.4, 0, 0.3, 2.84); x.stroke(); x.restore(); pose(d, mot('ORDEM E PROGRESSO', V, { gras: 800, esp: 0.06 }), 0.385, 0.03, 0.15); for (const [a, b] of [[-0.6, -0.5], [-0.2, -0.72], [0.25, -0.55], [0.6, -0.4], [0.05, -0.35], [0.4, 0.85], [-0.7, -0.15]]) etoile(x, W, c[0] + a * r * 0.8, c[1] + b * r * 0.8, G.R * 0.07); }
+        if (fuselage(d)) { const { x, G } = d, c = [G.L * 0.385, 0], r = G.R * 1.32; x.save(); x.beginPath(); x.arc(...c, r, 0, 7); x.clip(); x.fillStyle = B; x.fillRect(0, -20, G.L, 40); x.strokeStyle = W; x.lineWidth = G.R * 0.3; x.beginPath(); x.ellipse(c[0], c[1] - G.R * 1.05, r * 1.5, G.R * 1.4, 0, 0.3, 2.84); x.stroke(); x.restore(); for (const [a, b] of [[-0.6, -0.5], [-0.2, -0.72], [0.25, -0.55], [0.6, -0.4], [0.05, -0.35], [0.4, 0.85], [-0.7, -0.15]]) etoile(x, W, c[0] + a * r * 0.8, c[1] + b * r * 0.8, G.R * 0.07); }
         d.derive(B); const K = ['#4aa3df', '#1fa04a', '#f7d21f', '#8ccbeb', '#2b6fc0', '#9ccf5a']; for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) if (!((i === 0 || i === 3) && (j === 0 || j === 4)) && (i * 3 + j) % 7) d.haut(K[(i * 2 + j * 3) % 6], [[0.26 + i * 0.14, 0.36 + j * 0.085], [0.39 + i * 0.14, 0.36 + j * 0.085], [0.39 + i * 0.14, 0.44 + j * 0.085], [0.26 + i * 0.14, 0.44 + j * 0.085]]);
         pose(d, d.logo(0, 0.64, W) || mot('Azul', W, { gras: 700 }), 0.1, -0.42, 0.34);
       },

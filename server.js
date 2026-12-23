@@ -11,6 +11,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const OCEAN = require('./public/ocean.js'); // positions estimées au-dessus de l'Atlantique
 
 // Adresse du site : http://radar-avions.localhost (le nom en « .localhost »
 // désigne toujours cet ordinateur, sans rien installer). Pour le changer :
@@ -132,6 +133,7 @@ function recordPositions(list, fetchedAt) {
     if (!ac.hex || typeof ac.lat !== 'number' || typeof ac.lon !== 'number') continue;
     const age = Number(ac.seen_pos) || 0;
     if (age > 60) continue;
+    noteOcean(ac, fetchedAt - age * 1000);
     const hex = ac.hex.toLowerCase();
     const t = Math.round(fetchedAt / 1000 - age);
     const ground = ac.alt_baro === 'ground' ? 1 : 0;
@@ -561,6 +563,7 @@ async function fetchWithFallback(key, lat, lon, dist, hex, sqk, mil) {
           return fetchSource(source, lat, lon, dist, hex, sqk, mil);
         });
         recordPositions(r.aircraft, Date.now());
+        if (dist) oceanAbsents(r.aircraft, Number(lat), Number(lon), dist);
         Object.assign(st, { downUntil: 0, fails: 0, lastError: null, lastOk: Date.now() });
         attempts.push({ source: source.name, ok: true });
         const value = {
@@ -604,6 +607,144 @@ async function fetchWithFallback(key, lat, lon, dist, hex, sqk, mil) {
     attempts: SOURCES.map((s) => ({ source: s.name, ok: false, error: sourceState[s.id].lastError || 'en attente' })),
   };
 }
+
+// ---------------------------------------------------------------------
+// Traversées de l'Atlantique : positions estimées (calcul dans public/ocean.js)
+// Aucune source gratuite ne voit le plein océan. Le serveur surveille donc les côtes, retient
+// la dernière position des avions qui partent au large, et la page prolonge leur route.
+// ---------------------------------------------------------------------
+// Chaque point est revu toutes les 10 minutes ; toutes les 4 minutes au début, pour remplir l'océan plus vite
+const guetTourMs = () => (process.uptime() < 45 * 60 ? 4 : 10) * 60000;
+const GUET_VEILLE_MS = 6 * 3600 * 1000; // la surveillance s'arrête 6 h après la dernière visite
+const GUETS = [[53.5, -12], [48.5, -54], [49, -9], [44.5, -60], [41.5, -68], [58.5, -9], [37, -72.5], [39, -12], [44, -11], [54, -57],
+  [63.5, -20], [31, -16], [17, -60], [28, -77], [15.5, -19], [-5, -34], [8, -57]].map(([lat, lon]) => ({ lat, lon, at: 0 }));
+const oceanVus = new Map();    // hex -> dernière position utile
+const oceanRoutes = new Map(); // indicatif -> { at, orig, dest } (dest absent : route inconnue)
+const oceanFile = new Set();   // indicatifs dont la route reste à chercher
+let oceanAntennes = [];
+try { oceanAntennes = OCEAN.antennes(JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'airports.json'), 'utf8')).airports); } catch { /* sans la liste, pas d'estimation */ }
+let derniereVisite = 0;
+let guetEnCours = false, guetAt = 0, guetPause = 0;
+
+// Appelé pour chaque avion reçu : garde ceux qui volent en croisière près de l'Atlantique
+function noteOcean(ac, at) {
+  if (ac.lon < -100 || ac.lon > 15 || ac.lat < -36 || ac.lat > 70) return;
+  const hex = ac.hex.toLowerCase(), vu = oceanVus.get(hex);
+  if (vu && vu.at >= at) return;
+  const loin = OCEAN.dansOcean(ac.lat, ac.lon);
+  const utile = typeof ac.alt_baro === 'number' && ac.alt_baro >= 24000 && ac.gs >= 250 && typeof ac.track === 'number' && hex[0] !== '~'
+    && (loin || GUETS.some((g) => Math.abs(g.lat - ac.lat) < 5 && OCEAN.chemin(g.lat, g.lon, ac.lat, ac.lon).nm < MAX_DIST_NM));
+  if (!utile) { if (vu) oceanVus.delete(hex); return; }
+  const v = { hex, flight: String(ac.flight || '').trim(), r: ac.r, t: ac.t, desc: ac.desc, category: ac.category, dbFlags: ac.dbFlags,
+    lat: ac.lat, lon: ac.lon, alt: ac.alt_baro, gs: ac.gs, track: ac.track, monte: Math.abs(ac.baro_rate || 0) > 500, at: Math.round(at), loin, cherche: false, absent: 0 };
+  oceanVus.set(hex, v);
+  // Il se dirige vers le large : on cherche sa destination habituelle
+  if (/^[A-Z]{3}\d/.test(v.flight) && !oceanRoutes.has(v.flight)) {
+    const [la, lo] = OCEAN.avance(v.lat, v.lon, v.track, 300);
+    if (loin || OCEAN.dansOcean(la, lo)) { oceanFile.add(v.flight); chercheRoutes(); }
+  }
+}
+
+// Une zone vient d'être relue : un avion estimé tout près d'une antenne, mais absent, a atterri ou changé de route
+function oceanAbsents(list, lat, lon, dist) {
+  const recus = new Set(list.map((ac) => String(ac.hex || '').toLowerCase())), now = Date.now();
+  for (const [hex, v] of oceanVus) {
+    if (recus.has(hex) || now - v.at < 120000) continue;
+    const e = OCEAN.estime(avecRoute(v), now);
+    if (!e) continue; // oubliOcean s'en charge
+    if (OCEAN.chemin(lat, lon, e.lat, e.lon).nm > dist * 0.95) continue;
+    v.cherche = true; // on a regardé là où il devrait être, sans le trouver
+    if (OCEAN.antenneKm(oceanAntennes, e.lat, e.lon) < 200 && ++v.absent > 1) oceanVus.delete(hex);
+  }
+}
+
+// Après une heure sans nouvelle, oublie ceux qui devraient être arrivés, ou qui ne survolent pas l'océan
+function oubliOcean() {
+  const now = Date.now();
+  for (const [hex, v] of oceanVus) {
+    if (now - v.at < 3600000) continue;
+    const e = OCEAN.estime(avecRoute(v), now);
+    if (!e || (!OCEAN.dansOcean(e.lat, e.lon) && OCEAN.antenneKm(oceanAntennes, e.lat, e.lon) < 400)) oceanVus.delete(hex);
+  }
+  for (const [cs, q] of oceanRoutes) if (now - q.at > INFO_TTL_MS) oceanRoutes.delete(cs);
+}
+
+function avecRoute(v) {
+  const r = oceanRoutes.get(v.flight);
+  return { ...v, dest: r && r.dest && OCEAN.routeCredible(v, r.orig, r.dest) ? r.dest : null };
+}
+
+// Routes habituelles (adsbdb.com), une par une ; chaque réponse est gardée 24 h
+let routesEnCours = false;
+async function chercheRoutes() {
+  if (routesEnCours) return;
+  routesEnCours = true;
+  try {
+    while (oceanFile.size) {
+      const cs = oceanFile.values().next().value;
+      oceanFile.delete(cs);
+      try {
+        const res = await politeFetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`);
+        const f = (await res.json().catch(() => null))?.response?.flightroute;
+        const ap = (a) => ({ lat: Number(a.latitude), lon: Number(a.longitude), code: a.iata_code || a.icao_code, ville: a.municipality || a.name });
+        if (f && f.origin && f.destination) oceanRoutes.set(cs, { at: Date.now(), orig: ap(f.origin), dest: ap(f.destination) });
+        else if (res.ok || res.status === 404) oceanRoutes.set(cs, { at: Date.now() });
+        else await new Promise((ok) => setTimeout(ok, 10000)); // service occupé : on souffle un peu
+      } catch { /* le prochain passage de l'avion relancera la recherche */ }
+    }
+  } finally { routesEnCours = false; }
+}
+
+// Avions actuellement au large, avec de quoi calculer leur position (résultat gardé 15 s pour tous les visiteurs)
+let oceanPret = { at: 0, aircraft: [] };
+function getOcean() {
+  const now = Date.now(), aircraft = [];
+  const reponse = () => ({ ok: true, now, aircraft: oceanPret.aircraft, guets: GUETS.filter((g) => g.at).length, surveilles: GUETS.length });
+  if (now - oceanPret.at < 15000) return reponse();
+  for (const [hex, v] of oceanVus) {
+    const age = now - v.at;
+    if (age > OCEAN.MAX_H * 3600000) { oceanVus.delete(hex); continue; }
+    if (age < OCEAN.SILENCE_S * 1000) continue;
+    const q = avecRoute(v);
+    if (!q.dest && !v.loin) continue; // sans destination, seulement s'il était déjà au large
+    const e = OCEAN.estime(q, now);
+    if (!e || !OCEAN.dansOcean(e.lat, e.lon) || OCEAN.antenneKm(oceanAntennes, e.lat, e.lon) < OCEAN.MONTRE_KM) continue;
+    // Zone surveillée : il est peut-être capté, mais pas encore relu. On attend de l'avoir cherché sans le trouver.
+    if (!v.cherche && GUETS.some((g) => OCEAN.chemin(g.lat, g.lon, e.lat, e.lon).nm < MAX_DIST_NM * 0.95)) continue;
+    const { loin, absent, cherche, ...reste } = q;
+    aircraft.push(reste);
+  }
+  oceanPret = { at: now, aircraft };
+  return reponse();
+}
+
+// Surveillance des côtes : une demande à la fois, quand les visiteurs n'attendent rien
+async function guette() {
+  const now = Date.now();
+  if (guetEnCours || !oceanAntennes.length || now - derniereVisite > GUET_VEILLE_MS || now < guetPause) return;
+  const source = SOURCES.find((s) => sourceState[s.id].downUntil <= now); // adsb.fi, ou le secours s'il refuse
+  if (!source) return;
+  const g = GUETS.reduce((a, b) => (b.at < a.at ? b : a));
+  const tour = guetTourMs();
+  if (now - g.at < tour) return;
+  // La file est occupée par un visiteur : on passe quand même toutes les 15 s si le point a trop attendu
+  if (now - lastUpstreamAt < 2500 && (now - g.at < tour * 1.5 || now - guetAt < 15000)) return;
+  guetEnCours = true;
+  guetAt = now;
+  oubliOcean();
+  try {
+    const r = await throttled(() => fetchSource(source, g.lat, g.lon, MAX_DIST_NM));
+    recordPositions(r.aircraft, Date.now());
+    oceanAbsents(r.aircraft, g.lat, g.lon, MAX_DIST_NM);
+    g.at = Date.now();
+    Object.assign(sourceState[source.id], { downUntil: 0, fails: 0, lastError: null, lastOk: Date.now() });
+  } catch (err) { // source occupée : on la laisse souffler, et les visiteurs passent d'abord
+    pauseSource(sourceState[source.id], err);
+    guetPause = Date.now() + 15000;
+  }
+  finally { guetEnCours = false; }
+}
+setInterval(guette, 4000).unref();
 
 // ---------------------------------------------------------------------
 // Serveur web
@@ -670,6 +811,10 @@ const server = http.createServer(async (req, res) => {
       return loginPage(res, false);
     }
   }
+
+  if (url.pathname.startsWith('/api/')) derniereVisite = Date.now();
+  // Avions au milieu de l'Atlantique (positions estimées) : /api/ocean
+  if (url.pathname === '/api/ocean') return sendJson(res, 200, getOcean());
 
   if (url.pathname === '/api/aircraft') {
     const lat = Number(url.searchParams.get('lat'));

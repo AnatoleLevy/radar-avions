@@ -201,16 +201,19 @@ window.LIVREES = (() => {
 
   // Nom de la compagnie sur le fuselage. pos : « haut » au-dessus des hublots, « plein » en grand sur toute la
   // hauteur, « bas » sous les hublots. de, a : place disponible, en fraction de la longueur.
+  // Un nom ne passe jamais sur les hublots : si l'avion en a, « plein » se range dans la bande libre au-dessus,
+  // à sa taille normale si elle suffit, sinon aussi grand que la bande le permet.
   function titre(d, im, o = {}) {
     if (!im || d.zone !== 'fuselage') return;
     const { G } = d, { H, B, yh, dh, L } = G;
-    const plafond = o.pos !== 'plein' && G.y2 ? G.y2 : H * 0.84;
-    const [y0, y1] = o.pos === 'plein' ? [B * 0.62, H * 0.8] : o.pos === 'bas' ? [B * 0.6, yh - dh - 0.05] : [yh + dh + 0.06, plafond];
+    const plein = o.pos === 'plein', range = plein && d.vitres;
+    const plafond = (!plein || range) && G.y2 ? G.y2 : H * (range ? 0.88 : 0.84);
+    const [y0, y1] = plein && !range ? [B * 0.62, H * 0.8] : o.pos === 'bas' ? [B * 0.6, yh - dh - 0.05] : [yh + dh + 0.06, plafond];
     const s0 = o.de != null ? o.de * L : G.avant + 0.45, s1 = o.a != null ? o.a * L : Math.max(G.aile + 1.5, s0 + L * 0.2);
-    const hm = (y1 - y0) * (o.k ?? 1), k = Math.min(hm / im.height, (s1 - s0) / im.width);
+    const hm = range ? Math.min(y1 - y0, (H * 0.8 - B * 0.62) * (o.k ?? 1)) : (y1 - y0) * (o.k ?? 1), k = Math.min(hm / im.height, (s1 - s0) / im.width);
     const w = im.width * k, h = im.height * k;
     const s = o.cale === 'fin' ? s1 - w / 2 : o.cale === 'milieu' ? (s0 + s1) / 2 : s0 + w / 2;
-    d.pose(im, s, (y0 + y1) / 2 + (o.dy || 0), w, h, 'lu');
+    d.pose(im, s, (y0 + y1) / 2 + (range ? 0 : o.dy || 0), w, h, 'lu');
   }
 
   // -------------------------------------------------------------------
@@ -463,7 +466,7 @@ window.LIVREES = (() => {
         // Le motif se lit de gauche à droite des deux côtés, comme le logo : vert puis rouge
         const g = d.cote === 'g', U = (r) => (g ? r : 1 - r), f = (r) => (g ? 0.085 + r * 0.14 : 0.225 - r * 0.14);
         d.fus('#79b51c', [[f(0), -1.1], [f(0.06), 1.1], [f(0.46), 1.1], [f(0.4), -1.1]]); d.fus('#d9262c', [[f(0.4), -1.1], [f(0.46), 1.1], [f(1), 1.1], [f(0.94), -1.1]]);
-        if (d.zone === 'fuselage') { const { G } = d, m = mot('TAP', W, { gras: 800 }), h = G.R * 0.42; d.pose(m, G.L * 0.158, G.yh - h * 0.1, (h * m.width) / m.height, h); }
+        if (d.zone === 'fuselage') { const { G } = d, m = mot('TAP', W, { gras: 800 }), libre = (G.y2 || G.H * 0.88) - G.yh - G.dh - 0.06, h = d.vitres ? Math.min(G.R * 0.42, libre) : G.R * 0.42; d.pose(m, G.L * 0.158, d.vitres ? G.yh + G.dh + 0.06 + libre / 2 : G.yh, (h * m.width) / m.height, h); }
         d.haut('#d9262c', [[U(0.36), -0.3], [U(0.36), 1.3], [U(0.7), 1.3], [U(0.7), -0.3]]);
         d.haut('#d9262c', [[U(0.68), 0.74], [U(1.5), 0.7], [U(1.5), 0.4], [U(0.68), 0.44]]);
         d.haut('#79b51c', [[U(-0.6), -0.3], [U(-0.6), 1.3], [U(0.36), 1.3], [U(0.36), -0.3]]);
@@ -1437,6 +1440,7 @@ window.LIVREES = (() => {
         const [s0, y0, s1, y1] = boites[nom];
         moities(C[nom], [s0, y1, s1, y0], (x, cote) => {
           const d = pinceau(x, G, nom, cote, img);
+          d.vitres = G.hub.length > 0 && !o.cargo && !o.aveugle; // des hublots seront dessinés
           o.p(d);
           if (nom === 'derive') return detailsDerive(d);
           if (o.t) {

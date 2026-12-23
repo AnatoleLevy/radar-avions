@@ -47,6 +47,8 @@ const settings = {
   airports: localStorage.getItem('radar-airports') !== '0',
   // Calque des aéroports dont on peut écouter la radio (masqué par défaut)
   atc: localStorage.getItem('radar-atc') === '1',
+  // Avions au milieu de l'Atlantique, à une position estimée (affichés par défaut)
+  ocean: localStorage.getItem('radar-ocean') !== '0',
 };
 
 // ---------------------------------------------------------------------
@@ -403,6 +405,16 @@ function alertExplanationHtml(p) {
   </div>`;
 }
 
+const hhmm = (ms) => new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const dureeTxt = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+// Écart probable avec l'avion réel (km), d'après de vraies traversées du 22/12/2026 : environ 35 km par heure
+// sans nouvelle quand la destination est connue ; sans elle, l'avion peut tourner et l'écart grandit plus vite.
+const estErreur = (v) => Math.max(20, Math.round(((Date.now() - v.at) / 3600000) * (v.dest ? 35 : 100) / 10) * 10);
+function estHtml(v) {
+  return `<div class="fp-approx"><div class="fa-title">Position estimée</div>
+    <p>Cet avion vole au large, là où les antennes gratuites ne captent presque rien. Dernière position reçue à ${hhmm(v.at)}, il y a ${dureeTxt(Date.now() - v.at)}.</p>
+    <p>Depuis, le site prolonge sa route ${v.dest ? `vers ${esc(v.dest.ville || v.dest.code)}, sa destination habituelle` : 'tout droit, car sa destination est inconnue'}. Écart probable avec l'avion réel : environ ${estErreur(v)} km, parfois bien plus.</p></div>`;
+}
 function approxHtml(ac) {
   const how = ac.approx === 'last'
     ? `C'est sa dernière position GPS connue, vieille d'environ ${Math.max(1, Math.round((ac.approxAge || 0) / 60))} min : il a pu parcourir plus de 100 km depuis.`
@@ -445,6 +457,7 @@ const MIL_OPS = new Set(['CTM', 'FAF', 'RCH', 'RRR', 'GAF', 'IAM', 'BAF', 'CFC',
 const BIZ_OPS = new Set(['NJE', 'EJA', 'VJT', 'AHO', 'SYB', 'TAG', 'LXJ']);
 const AIRLINER_SHAPES = new Set(['narrow', 'wide', 'jumbo4', 'b747', 'b777', 'a350', 'quad4', 'tri', 'rearjet', 'turboprop']);
 
+const tipEnd = (ac) => (ac.approx === 'est' ? 'position estimée' : altShort(altFt(ac), isGround(ac)));
 const airlineCode = (ac) => { const m = /^([A-Z]{3})\d/.exec(callsignOf(ac)); return m ? m[1] : null; };
 
 function categoryOf(ac) {
@@ -531,7 +544,7 @@ function createMarker(p) {
   p.marker.on('click', (e) => { L.DomEvent.stopPropagation(e); select(p.hex); });
   p.marker.bindTooltip(() => {
     const ac = p.ac;
-    return `<b>${esc(callsignOf(ac) || ac.r || ac.hex.toUpperCase())}</b><span>${esc(ac.t || '')} ${altShort(altFt(ac), isGround(ac))}</span>`;
+    return `<b>${esc(callsignOf(ac) || ac.r || ac.hex.toUpperCase())}</b><span>${esc(ac.t || '')} ${tipEnd(ac)}</span>`;
   }, { direction: 'top', offset: [0, -SHAPES.size(p.shape) / 2], className: 'plane-tip' });
   p.shown = false; // passe les filtres (visible)
   p.dom = false;   // icône HTML présente sur la carte (sinon dessinée sur le canvas)
@@ -552,9 +565,11 @@ map.getPane('planeCanvas').style.pointerEvents = 'none';
 
 // Image toute prête d'un avion (forme + couleur), réutilisée pour tous les avions pareils
 const spriteCache = new Map();
-function planeSprite(shape, color) {
+// creux : silhouette vide, pour les positions estimées
+const HOLLOW_FILL = () => (document.documentElement.dataset.theme === 'light' ? '#ffffff' : '#15181c');
+function planeSprite(shape, color, creux = false) {
   const dpr = window.devicePixelRatio || 1;
-  const key = `${shape}|${color}|${dpr}`;
+  const key = `${shape}|${color}|${dpr}|${creux ? HOLLOW_FILL() : ''}`;
   let c = spriteCache.get(key);
   if (c) return c;
   if (spriteCache.size > 800) spriteCache.clear();
@@ -571,12 +586,12 @@ function planeSprite(shape, color) {
   x.shadowColor = 'rgba(0,0,0,.45)';
   x.shadowOffsetY = dpr;
   x.shadowBlur = dpr;
-  x.fillStyle = x.strokeStyle = '#0e1013';
-  x.lineWidth = 2.8;
+  x.fillStyle = x.strokeStyle = creux ? color : '#0e1013';
+  x.lineWidth = creux ? 5 : 2.8;
   x.lineJoin = 'round';
   for (const p of paths) { x.fill(p); x.stroke(p); }
   x.shadowColor = 'transparent';
-  x.fillStyle = color;
+  x.fillStyle = creux ? HOLLOW_FILL() : color;
   for (const p of paths) x.fill(p);
   spriteCache.set(key, c);
   return c;
@@ -649,15 +664,15 @@ const PlaneCanvas = L.Layer.extend({
       const x = pt.x - o.x, y = pt.y - o.y;
       if (x < -30 || y < -30 || x > this._w + 30 || y > this._h + 30) continue;
       const color = markerColor(p);
-      const spr = planeSprite(p.shape, color);
+      const spr = planeSprite(p.shape, color, isEst(p.ac));
       const sc = isGround(p.ac) ? 0.85 : 1;
       const rad = (headingOf(p.ac) * Math.PI) / 180;
       const cos = Math.cos(rad) * sc * dpr, sin = Math.sin(rad) * sc * dpr;
-      ctx.globalAlpha = (p.lost ? 0.4 : p.ac.approx ? 0.75 : 1) * fade;
+      ctx.globalAlpha = (p.lost ? 0.4 : p.ac.approx && !isEst(p.ac) ? 0.75 : 1) * fade;
       ctx.setTransform(cos, sin, -sin, cos, x * dpr, y * dpr);
       ctx.drawImage(spr, -spr.box / 2, -spr.box / 2, spr.box, spr.box);
       const r = (SHAPES.size(p.shape) / 2) * sc;
-      if (p.ac.approx) { // position approximative : cercle en pointillés
+      if (p.ac.approx && !isEst(p.ac)) { // position approximative : cercle en pointillés
         ctx.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr);
         ctx.setLineDash([3, 3]);
         ctx.strokeStyle = color;
@@ -699,7 +714,7 @@ map.on('mousemove', (e) => {
   const ac = p.ac;
   canvasTip.options.offset = [0, -SHAPES.size(p.shape) / 2];
   canvasTip.setLatLng([p.dispLat, p.dispLon])
-    .setContent(`<b>${esc(callsignOf(ac) || ac.r || ac.hex.toUpperCase())}</b><span>${esc(ac.t || '')} ${altShort(altFt(ac), isGround(ac))}</span>`)
+    .setContent(`<b>${esc(callsignOf(ac) || ac.r || ac.hex.toUpperCase())}</b><span>${esc(ac.t || '')} ${tipEnd(ac)}</span>`)
     .addTo(map);
 });
 map.on('mouseout zoomstart', () => { hoverPlane = null; canvasTip.remove(); els.map.classList.remove('plane-hover'); });
@@ -712,9 +727,13 @@ map.on('click', (e) => {
   select(p.hex);
 });
 
+// Position estimée au-dessus de l'océan : silhouette creuse grise, dans tous les modes de couleur
+const isEst = (ac) => ac.approx === 'est';
+const EST_COLOR = () => (document.documentElement.dataset.theme === 'light' ? '#6b7785' : '#b4bfcc');
 function markerColor(p) {
   const ac = p.ac;
   if (hasAlert(ac)) return ALERT_COLOR; // l'urgence passe avant tout, dans tous les modes
+  if (isEst(ac) && p.hex !== selectedHex) return EST_COLOR();
   if (settings.colorMode === 'altitude') return altColor(altFt(ac), isGround(ac));
   if (settings.colorMode === 'category') return CATS[categoryOf(ac)].color;
   if (p.hex === selectedHex) return selectColor();
@@ -743,7 +762,7 @@ function styleMarker(p) {
   if (p.zOffset !== z) { p.zOffset = z; p.marker.setZIndexOffset(z); }
   const color = markerColor(p);
   const rot = Math.round(headingOf(ac));
-  const cls = ['plane', ac.approx && 'approx', isGround(ac) && 'ground', p.hex === selectedHex && 'selected', settings.colorMode !== 'uniform' && 'alt-mode', hasAlert(ac) && 'emergency', p.lost && 'lost'].filter(Boolean).join(' ');
+  const cls = ['plane', ac.approx && 'approx', isEst(ac) && 'estimated', isGround(ac) && 'ground', p.hex === selectedHex && 'selected', settings.colorMode !== 'uniform' && 'alt-mode', hasAlert(ac) && 'emergency', p.lost && 'lost'].filter(Boolean).join(' ');
   const key = `${color}|${rot}|${cls}`;
   if (key === p.styleKey) return;
   p.styleKey = key;
@@ -821,15 +840,17 @@ async function refresh() {
 // ---------------------------------------------------------------------
 // Vue large : la carte est découpée en zones de 250 NM (le maximum des sources),
 // interrogées l'une après l'autre (jamais plus d'une demande par seconde).
-// Les zones les plus proches du centre d'abord ; une zone vide (océan, désert,
-// région sans antennes) n'est revérifiée que toutes les 5 minutes.
+// Les zones proches d'une terre d'abord, puis le large, puis le plein océan (là où les
+// antennes ne captent presque rien) ; à égalité, la plus proche du centre. Une zone vide
+// n'est revérifiée que toutes les 5 minutes, ou toutes les 20 minutes en plein océan.
 // ---------------------------------------------------------------------
 const ZONE_GAP_MS = 1300;
 const ZONE_R_KM = MAX_DIST_NM * 1.852 * 0.99; // petite marge pour ne laisser aucun trou
 const ZONE_DLAT = ZONE_R_KM / 111.2;           // hauteur d'une bande de zones (en degrés)
 const ZONE_EMPTY_RETRY_MS = 5 * 60000;
+const ZONE_OCEAN_RETRY_MS = 20 * 60000;
 const zones = new Map(); // "ligne:colonne" -> { lat, lon, at, count }
-let zoneCycle = { visible: 0, done: 0, shownToast: false };
+let zoneCycle = { visible: 0, done: 0, ocean: 0, shownToast: false };
 
 // Chaque zone couvre un rectangle de R de haut et √3·R de large : son cercle de rayon R
 // (250 NM) contient tout le rectangle, donc toute la carte est couverte.
@@ -861,17 +882,38 @@ function visibleZones(b) {
   return out;
 }
 
+// Distance d'un point à l'aéroport le plus proche (km) : dit si l'on est près d'une terre
+function landKm(lat, lon) {
+  const k = Math.cos((lat * Math.PI) / 180);
+  let best = Infinity;
+  for (const a of airportList) {
+    const dy = a[5] - lat, dx = (((a[6] - lon + 540) % 360) - 180) * k, d = dx * dx + dy * dy;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best) * 111.2;
+}
+// 0 : un aéroport dans la zone ; 1 : au large, encore à portée d'antennes ; 2 : plein océan
+function zoneRank(z) {
+  if (z.rank === undefined) {
+    if (!airportList.length) return 0; // liste pas encore chargée
+    const km = landKm(z.lat, z.lon);
+    z.rank = km < ZONE_R_KM ? 0 : km < ZONE_R_KM * 1.8 ? 1 : 2;
+  }
+  return z.rank;
+}
+
 function nextZone(b, c) {
   const list = visibleZones(b);
   const now = Date.now();
   const dist = (z) => (z.lat - c.lat) ** 2 + ((z.viewLon - c.lng) * Math.cos((c.lat * Math.PI) / 180)) ** 2;
   zoneCycle.visible = list.length;
   zoneCycle.done = list.filter((z) => z.at).length;
-  // 1) zones jamais chargées, en partant du centre
+  zoneCycle.ocean = list.filter((z) => zoneRank(z) === 2).length;
+  // 1) zones jamais chargées : les terres d'abord, en partant du centre
   const fresh = list.filter((z) => !z.at);
-  if (fresh.length) return fresh.reduce((a, z) => (dist(z) < dist(a) ? z : a));
-  // 2) sinon la zone la moins récemment mise à jour (une zone vide attend 5 min de plus)
-  const due = (z) => z.at + (z.count === 0 ? ZONE_EMPTY_RETRY_MS : 0);
+  if (fresh.length) return fresh.reduce((a, z) => (zoneRank(z) - zoneRank(a) || dist(z) - dist(a)) < 0 ? z : a);
+  // 2) sinon la zone la moins récemment mise à jour (une zone vide attend plus longtemps)
+  const due = (z) => z.at + (z.count !== 0 ? 0 : zoneRank(z) === 2 ? ZONE_OCEAN_RETRY_MS : ZONE_EMPTY_RETRY_MS);
   const best = list.reduce((a, z) => (due(z) < due(a) ? z : a));
   // Que des zones vides revues récemment : on repasse quand même sur la plus ancienne
   return due(best) <= now ? best : list.reduce((a, z) => (z.at < a.at ? z : a));
@@ -879,6 +921,7 @@ function nextZone(b, c) {
 
 // Retire un avion qui n'est plus reçu (sauf cas particuliers)
 function dropMissing(hex, p) {
+  if (isEst(p.ac)) return; // position estimée : c'est applyOcean qui décide
   if (isWatchedAlert(hex)) return; // urgence : la surveillance mondiale le garde affiché
   // Avion silencieux ajouté depuis la liste militaire (absent de la recherche par zone)
   if (approxSeen.has(hex) && Date.now() - approxSeen.get(hex) < FEATURED_POLL_MS * 2.5 && p.ac.approx) return;
@@ -892,12 +935,16 @@ function dropMissing(hex, p) {
     fetchSelected(hex);
     return;
   }
+  removePlane(hex, p);
+}
+function removePlane(hex, p) {
   if (hex === selectedHex) deselect();
   p.marker.remove();
   planes.delete(hex);
   lastAreaSeen.delete(hex);
 }
 
+const OCEAN_NOTE = 'En plein océan, aucune antenne gratuite ne capte les avions\u00a0: les silhouettes grises et creuses ont une position estimée.';
 const ZONE_STALE_MS = 10 * 60000;
 function applyZoneData(zone, data, b) {
   lastData = data;
@@ -933,9 +980,12 @@ function applyZoneData(zone, data, b) {
   else setStatus('ok', `${data.source}${progress}`, data.attempts);
   if (progress && !zoneCycle.shownToast) {
     zoneCycle.shownToast = true;
-    const sec = Math.round(((zoneCycle.visible - zoneCycle.done) * ZONE_GAP_MS) / 1000);
-    showToast('info', 'Vue large : les avions arrivent zone par zone.',
-      `${zoneCycle.visible} zones à interroger, une à la fois (environ ${sec < 90 ? sec + ' s' : Math.round(sec / 60) + ' min'}). Zoome pour des mises à jour plus rapides.`);
+    const large = zoneCycle.ocean >= zoneCycle.visible / 4; // une bonne part de la vue est en plein océan
+    const sec = Math.round(((zoneCycle.visible - zoneCycle.done - (large ? zoneCycle.ocean : 0)) * ZONE_GAP_MS) / 1000);
+    const duree = sec < 90 ? `${Math.max(5, sec)} s` : `${Math.round(sec / 60)} min`;
+    showToast('info', large ? 'Les avions arrivent zone par zone, les côtes d\'abord.' : 'Vue large : les avions arrivent zone par zone.',
+      large ? `Environ ${duree} pour les côtes. ${OCEAN_NOTE}`
+        : `${zoneCycle.visible} zones à interroger, une à la fois (environ ${duree}). Zoome pour des mises à jour plus rapides.`);
   } else if (!progress && zoneCycle.shownToast) {
     zoneCycle.shownToast = false;
     hideToast();
@@ -1033,7 +1083,10 @@ function ingest(ac, fetchedAt) {
     planes.set(hex, p);
     createMarker(p);
   }
+  if (isEst(p.ac) && !isEst(ac)) p.posTime = 0; // recapté : la vraie position remplace toujours l'estimation
+  const bascule = p.ac && isEst(p.ac) !== isEst(ac) && hex === selectedHex; // estimé puis capté, ou l'inverse
   p.ac = ac;
+  if (bascule) setTimeout(() => { if (selectedHex === hex) { renderStatic(); renderLive(); drawTrail(); } }, 0);
   // Heure à laquelle le code d'urgence est apparu (pour l'explication)
   if (hasAlert(ac)) { if (!alertSince.has(hex)) alertSince.set(hex, Date.now()); } else alertSince.delete(hex);
   p.lost = false;
@@ -1359,7 +1412,7 @@ function featuredFlights() {
   // Positions des avions civils rares : âge réel = celui de la liste (jusqu'à 20 min)
   for (const ac of notableList) if (Date.now() - notableAt < 25 * 60000) add(ac, notableAt);
   if (Date.now() - specialAt < 5 * 60000) for (const ac of specialList) add(ac, specialAt);
-  for (const p of planes.values()) add(p.ac, p.posTime || Date.now()); // données les plus récentes en dernier
+  for (const p of planes.values()) if (!isEst(p.ac)) add(p.ac, p.posTime || Date.now()); // données les plus récentes en dernier
   // Liste variée : au plus 2 avions du même type (sauf les urgences, toujours gardées)
   // et un mélange : 6 places pour les avions civils, 6 pour les militaires
   // (si un groupe en a moins, l'autre complète). Les urgences passent toujours.
@@ -1496,6 +1549,51 @@ if (featuredBtn) {
   });
 }
 
+// Avions au milieu de l'Atlantique : le serveur donne leur dernière position reçue, la page
+// calcule où ils devraient être (ocean.js). Un avion vraiment reçu passe toujours avant.
+const OCEAN_POLL_MS = 45000;
+let oceanTimer = null;
+let oceanAt = 0;
+async function pollOcean() {
+  clearTimeout(oceanTimer);
+  oceanTimer = setTimeout(pollOcean, OCEAN_POLL_MS);
+  const b = map.getBounds();
+  if (document.hidden || replay.active || Suivi3D.active() || !settings.ocean) return;
+  if (b.getNorth() < -36 || b.getSouth() > 68 || b.getEast() < -82 || b.getWest() > 20) return; // l'Atlantique n'est pas à l'écran
+  oceanAt = Date.now();
+  try {
+    const d = await (await fetch(`${API}/api/ocean`, { cache: 'no-store' })).json();
+    if (!d.ok || !Array.isArray(d.aircraft) || replay.active) return;
+    const decalage = Date.now() - d.now; // horloge de l'appareil en avance ou en retard sur le serveur
+    applyOcean(d.aircraft.map((v) => ({ ...v, at: v.at + decalage })));
+  } catch { /* serveur plus ancien ou occupé : la carte fonctionne sans */ }
+}
+function applyOcean(list) {
+  const now = Date.now(), vus = new Set();
+  for (const v of list) {
+    const p = planes.get(v.hex);
+    if (p && !isEst(p.ac) && (hasAlert(p.ac) || now - p.lastSeenAt < OCEAN.SILENCE_S * 1000)) continue;
+    const e = OCEAN.estime(v, now);
+    if (!e) continue;
+    vus.add(v.hex);
+    ingest({ hex: v.hex, flight: v.flight, r: v.r, t: v.t, desc: v.desc, category: v.category, dbFlags: v.dbFlags,
+      alt_baro: v.alt, gs: v.gs, track: e.cap, lat: e.lat, lon: e.lon, seen_pos: 0, approx: 'est', est: v }, now);
+  }
+  for (const [hex, p] of planes) if (isEst(p.ac) && !vus.has(hex)) removePlane(hex, p); // arrivé près d'une côte, ou oublié
+  applyFilters();
+  if (selectedHex && vus.has(selectedHex)) { renderLive(); drawTrail(); }
+}
+function setOcean(on) {
+  settings.ocean = on;
+  localStorage.setItem('radar-ocean', on ? '1' : '0');
+  document.getElementById('f-ocean').checked = on;
+  applyFilters();
+  if (on) pollOcean();
+}
+document.getElementById('f-ocean').checked = settings.ocean;
+document.getElementById('f-ocean').addEventListener('change', (e) => setOcean(e.target.checked));
+map.on('moveend', () => { if (Date.now() - oceanAt > 15000) { clearTimeout(oceanTimer); oceanTimer = setTimeout(pollOcean, 600); } });
+
 function applyData(data) {
   lastData = data;
   els.map.classList.remove('stale');
@@ -1515,7 +1613,8 @@ function applyData(data) {
   else setStatus('ok', data.source, data.attempts);
 
   zoneCycle.shownToast = false;
-  if (!data.aircraft.length) showToast('info', 'Aucun avion dans cette zone pour le moment.', 'Les sources gratuites dépendent d\'antennes de bénévoles : certaines régions (Arabie saoudite, Afrique, océans…) en ont très peu.');
+  if (!data.aircraft.length) showToast('info', 'Aucun avion capté dans cette zone pour le moment.', zoneRank({ lat: map.getCenter().lat, lon: L.Util.wrapNum(map.getCenter().lng, [-180, 180], true) }) ? OCEAN_NOTE
+    : 'Les sources gratuites dépendent d\'antennes de bénévoles : certaines régions (Arabie saoudite, Afrique, océans…) en ont très peu.');
   else hideToast();
 
   applyFilters();
@@ -1561,6 +1660,7 @@ function hideToast(force) {
 // ---------------------------------------------------------------------
 function targetPos(p, now) {
   const ac = p.ac;
+  if (isEst(ac)) { const e = OCEAN.estime(ac.est, now); return e ? [e.lat, e.lon] : [p.lat, p.lon]; }
   if (p.lost || isGround(ac) || !isNum(ac.gs) || ac.gs < 30 || !isNum(ac.track)) return [p.lat, p.lon];
   const sec = Math.min(90, Math.max(0, (now - p.posTime) / 1000)); // vue large : une zone peut attendre plus longtemps sa mise à jour
   const distNm = (ac.gs * sec) / 3600;
@@ -1599,7 +1699,8 @@ function frame(ts) {
   if (sel && liveTrailLine) {
     const t = sel.history.trail;
     // Position approximative : on ne relie pas le dernier point GPS à une position estimée
-    if (sel.ac.approx) liveTrailLine.setLatLngs([]);
+    if (isEst(sel.ac)) liveTrailLine.setLatLngs(estPath(sel));
+    else if (sel.ac.approx) liveTrailLine.setLatLngs([]);
     else if (t.length) liveTrailLine.setLatLngs([[t[t.length - 1][0], t[t.length - 1][1]], [sel.dispLat, sel.dispLon]]);
   }
   // Suivi : recentrage doux une fois par seconde
@@ -1614,6 +1715,7 @@ requestAnimationFrame(frame);
 // Filtres et compteur
 // ---------------------------------------------------------------------
 function passesFilters(p) {
+  if (isEst(p.ac) && !settings.ocean) return false;
   const ground = isGround(p.ac);
   if (ground && !filters.ground) return false;
   if (!ground && !filters.air) return false;
@@ -1712,14 +1814,16 @@ function updateStats(bounds) {
   const count = Object.fromEntries(Object.keys(CATS).map((c) => [c, 0]));
   let alerts = 0;
   let total = 0;
+  let est = 0; // positions estimées : comptées à part, jamais avec les avions reçus
   for (const p of planes.values()) {
     if (!bounds.contains([p.dispLat, p.dispLon])) continue;
+    if (isEst(p.ac)) { est++; continue; }
     total++;
     count[categoryOf(p.ac)]++;
     if (hasAlert(p.ac)) alerts++;
   }
   // On ne redessine que si quelque chose a changé
-  const key = `${total}|${alerts}|${Object.values(count).join(',')}|${[...filters.cats].join(',')}`;
+  const key = `${total}|${alerts}|${est}|${settings.ocean}|${Object.values(count).join(',')}|${[...filters.cats].join(',')}`;
   if (key === statsKey) return;
   statsKey = key;
   statsTotal.textContent = nf0.format(total);
@@ -1733,6 +1837,8 @@ function updateStats(bounds) {
       <span class="bar"><em style="width:${(count[id] / max) * 100}%;background:${c.color}"></em></span>
     </button>`;
   }).join('');
+  if (est || !settings.ocean) html += `<button type="button" class="stat-row${settings.ocean ? '' : ' off'}" data-stat="est" title="${settings.ocean ? 'Masquer' : 'Afficher'} : avions au milieu de l'Atlantique, position estimée">
+      <i class="hollow" style="color:${EST_COLOR()}"></i><span>Estimés</span><b>${est}</b><span class="bar"></span></button>`;
   statsRows.innerHTML = html;
 }
 
@@ -1742,6 +1848,7 @@ statsRows.addEventListener('click', (e) => {
   if (!b) return;
   const id = b.dataset.stat;
   if (id === 'alerts') { alertsBtn.click(); return; }
+  if (id === 'est') { setOcean(!settings.ocean); return; }
   if (filters.cats.has(id)) filters.cats.delete(id); else filters.cats.add(id);
   applyFilters();
 });
@@ -1757,14 +1864,16 @@ setStatsCollapsed(localStorage.getItem('radar-statsCollapsed') === '1');
 function updateCounter() {
   const b = map.getBounds();
   let n = 0;
-  for (const p of planes.values()) if (p.shown && b.contains([p.dispLat, p.dispLon])) n++;
+  for (const p of planes.values()) if (p.shown && !isEst(p.ac) && b.contains([p.dispLat, p.dispLon])) n++;
   els.counter.querySelector('b').textContent = nf0.format(n);
   els.counter.querySelector('span').textContent = n > 1 ? ' avions' : ' avion';
   updateAlerts();
   updateStats(b);
   // Étiquettes (logos) seulement quand la carte n'est pas trop chargée
   els.map.classList.toggle('labels-on', map.getZoom() >= 10 || n <= 25);
-  els.counter.title = `${n} avion(s) visible(s) sur la carte · ${planes.size} reçu(s) dans la zone interrogée`;
+  let recus = 0;
+  for (const p of planes.values()) if (!isEst(p.ac)) recus++;
+  els.counter.title = `${n} avion(s) visible(s) sur la carte · ${recus} reçu(s) dans la zone interrogée`;
 }
 
 function readFilterInputs() {
@@ -1797,6 +1906,7 @@ function renderClassFilters() {
   const catCount = Object.fromEntries(Object.keys(CATS).map((c) => [c, 0]));
   const airCount = new Map();
   for (const p of planes.values()) {
+    if (isEst(p.ac)) continue;
     const cat = categoryOf(p.ac);
     catCount[cat]++;
     const code = airlineCode(p.ac);
@@ -2034,7 +2144,8 @@ function setFollow(on) {
 }
 
 function start3D(p) {
-  const why = p.ac.approx ? 'Cet avion n\'émet pas sa position exacte'
+  const why = isEst(p.ac) ? 'Pas de vue 3D : la position de cet avion est estimée'
+    : p.ac.approx ? 'Cet avion n\'émet pas sa position exacte'
     : !Suivi3D.supported() ? 'Ce navigateur ne sait pas afficher la 3D' : null;
   if (why) return no3D(why);
   showToast('info', '<b>Chargement de la vue 3D…</b>');
@@ -2101,6 +2212,7 @@ function noteToast(type, title, detail, ms = 7000) {
 async function sharePlane() {
   const p = selectedHex && planes.get(selectedHex);
   if (!p) return;
+  if (isEst(p.ac)) return noteToast('warn', '<b>Pas de lien pour le moment.</b>', 'La position de cet avion est estimée. Le partage remarchera quand une antenne le captera.');
   const url = shareUrl(p);
   const name = shareName(p.ac);
   // Téléphone et tablette : la fenêtre de partage de l'appareil (WhatsApp, Messages, Instagram…)
@@ -2240,12 +2352,20 @@ function drawTrail() {
       : { color: altColor(b[2], b[3]), weight: 3, opacity: 0.95, interactive: false, lineCap: 'round' }
     ).addTo(trailLayer);
   }
-  if (t.length) {
+  if (isEst(p.ac)) {
+    liveTrailLine = L.polyline(estPath(p), { color: EST_COLOR(), weight: 2, opacity: 0.9, dashArray: '3 6', interactive: false, lineCap: 'round' }).addTo(trailLayer);
+  } else if (t.length) {
     const last = t[t.length - 1];
     liveTrailLine = L.polyline([[last[0], last[1]], [p.dispLat, p.dispLon]], {
       color: altColor(last[2], last[3]), weight: 3, opacity: 0.95, interactive: false, lineCap: 'round',
     }).addTo(trailLayer);
   }
+}
+// Chemin estimé, de la dernière position reçue jusqu'à maintenant
+function estPath(p) {
+  const v = p.ac.est, now = Date.now(), out = [];
+  for (let i = 0; i <= 12; i++) { const e = OCEAN.estime(v, v.at + ((now - v.at) * i) / 12); if (e) out.push([e.lat, e.lon]); }
+  return out;
 }
 
 // ---------------------------------------------------------------------
@@ -2270,6 +2390,7 @@ function renderStatic() {
   const cat = categoryOf(ac);
   if (cat !== 'airline') tags.push(`<span class="tag cat-tag"><i style="background:${CATS[cat].color}"></i>${esc(CATS[cat].label)}</span>`);
   if (hasAlert(ac)) tags.push('<span class="tag danger">Urgence</span>');
+  if (isEst(ac)) tags.push('<span class="tag est">Position estimée</span>');
 
   els.panelStatic.innerHTML = `
     <div class="fp-head">
@@ -2445,6 +2566,17 @@ function renderLive() {
   const vr = isNum(ac.baro_rate) ? ac.baro_rate : ac.geom_rate;
   const vrCls = !isNum(vr) ? '' : vr > 250 ? 'up' : vr < -250 ? 'down' : '';
   let html = '';
+  if (isEst(ac)) {
+    const v = ac.est;
+    els.panelLive.innerHTML = `${estHtml(v)}${routeHtml(p)}<div class="fp-grid">
+      ${tile('Dernière altitude', vAlt(v.alt))}
+      ${tile('Dernière vitesse', vSpeed(v.gs))}
+      ${tile('Cap estimé', vHeading(ac.track))}
+      ${tile('Dernier signal', [hhmm(v.at), `il y a ${dureeTxt(Date.now() - v.at)}`])}
+    </div>${section('aircraft', 'Appareil', aircraftHtml(p))}
+    <div class="fp-foot">Dernier signal reçu à ${hhmm(v.at)} · position calculée par le site</div>`;
+    return;
+  }
   if (ac.approx) html += approxHtml(ac);
   if (hasAlert(ac)) html += alertExplanationHtml(p);
   if (p.lost) {
@@ -2620,7 +2752,7 @@ function renderSearchResults() {
         const cs = callsignOf(ac);
         return `<button type="button" data-hex="${esc(p.hex)}">
           <span class="r-cs">${esc(cs || ac.r || ac.hex.toUpperCase())}</span>
-          <span class="r-alt">${altShort(altFt(ac), isGround(ac))}</span>
+          <span class="r-alt">${isEst(ac) ? 'estimé' : altShort(altFt(ac), isGround(ac))}</span>
           <span class="r-sub">${esc([ac.t, ac.r, airlineOf(cs)].filter(Boolean).join(' · '))}</span>
         </button>`;
       }).join('');
