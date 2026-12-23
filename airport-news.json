@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23T01:03:35+01:00",
+  "updated": "2026-12-23T06:17:18+01:00",
   "airports": {
     "EBBR": [
       {
@@ -73,11 +73,11 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-22T17:02:00+00:00",
+        "date": "2026-12-22T18:30:00+01:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "Les hôtesses et stewards d'easyJet au Portugal maintiennent leur appel à cinq jours de grève. Un service minimum est fixé : seule une partie des vols est garantie.",
-        "source": "Airspace Times",
-        "url": "https://airspacetimes.com/en/disruptions/easyjet-cabin-crew-strike-at-lisbon-porto-and-faro-30-dec3-jan-2026-12-30/",
+        "summary": "Les hôtesses et stewards d'easyJet au Portugal maintiennent cinq jours de grève : jusqu'à 105 vols concernés à Lisbonne. Un service minimum est fixé.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
         "start": "2026-12-30T00:00:00+00:00",
         "end": "2027-01-03T23:59:00+00:00"
@@ -119,11 +119,11 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-22T16:10:00+00:00",
+        "date": "2026-12-22T23:59:00+02:00",
         "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
-        "summary": "Fortes pluies et vents violents sont attendus. Plusieurs compagnies, dont United, permettent de changer sans frais certains vols vers ou depuis New York.",
-        "source": "Yahoo Travel",
-        "url": "https://travel.yahoo.com/advice/article/delta-united-american-and-other-airlines-issue-flight-waivers-ahead-of-the-christmas-week-storm-161049828.html",
+        "summary": "Fortes pluies et rafales jusqu'à environ 80 km/h sont attendues de mercredi soir au 24 décembre. Plusieurs compagnies permettent de changer certains billets sans frais.",
+        "source": "AeroTime",
+        "url": "https://www.aerotime.aero/articles/us-christmas-air-travel-winter-storms-faa-2026",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -131,11 +131,11 @@
     ],
     "KEWR": [
       {
-        "date": "2026-12-22T16:10:00+00:00",
+        "date": "2026-12-22T23:59:00+02:00",
         "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
-        "summary": "Fortes pluies et vents violents sont attendus. Plusieurs compagnies, dont United, permettent de changer sans frais certains vols vers ou depuis New York.",
-        "source": "Yahoo Travel",
-        "url": "https://travel.yahoo.com/advice/article/delta-united-american-and-other-airlines-issue-flight-waivers-ahead-of-the-christmas-week-storm-161049828.html",
+        "summary": "Fortes pluies et rafales jusqu'à environ 80 km/h sont attendues de mercredi soir au 24 décembre. Plusieurs compagnies permettent de changer certains billets sans frais.",
+        "source": "AeroTime",
+        "url": "https://www.aerotime.aero/articles/us-christmas-air-travel-winter-storms-faa-2026",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -143,11 +143,11 @@
     ],
     "KLGA": [
       {
-        "date": "2026-12-22T16:10:00+00:00",
+        "date": "2026-12-22T23:59:00+02:00",
         "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
-        "summary": "Fortes pluies et vents violents sont attendus. Plusieurs compagnies, dont United, permettent de changer sans frais certains vols vers ou depuis New York.",
-        "source": "Yahoo Travel",
-        "url": "https://travel.yahoo.com/advice/article/delta-united-american-and-other-airlines-issue-flight-waivers-ahead-of-the-christmas-week-storm-161049828.html",
+        "summary": "Fortes pluies et rafales jusqu'à environ 80 km/h sont attendues de mercredi soir au 24 décembre. Plusieurs compagnies permettent de changer certains billets sans frais.",
+        "source": "AeroTime",
+        "url": "https://www.aerotime.aero/articles/us-christmas-air-travel-winter-storms-faa-2026",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -167,11 +167,11 @@
     ],
     "KATL": [
       {
-        "date": "2026-12-22T12:00:00+00:00",
+        "date": "2026-12-22T23:59:00+02:00",
         "title": "Atlanta : tempête de Noël, vols perturbés possibles les 23 et 24 décembre",
-        "summary": "De fortes pluies et du vent sont attendus. Delta, très présente à Atlanta, permet de changer les billets de ces deux jours.",
-        "source": "Aerospace Global News",
-        "url": "https://aerospaceglobalnews.com/news/us-christmas-winter-storm-flights-airports-airlines-2026/",
+        "summary": "Des orages et des nuages bas sont attendus dès le matin du 23 décembre. Delta, très présente à Atlanta, permet de changer les billets de ces deux jours.",
+        "source": "AeroTime",
+        "url": "https://www.aerotime.aero/articles/us-christmas-air-travel-winter-storms-faa-2026",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -199,6 +199,16 @@
         "severity": 1,
         "start": "2026-12-21T00:00:00+11:00",
         "end": "2026-12-27T23:59:00+11:00"
+      }
+    ],
+    "VIDP": [
+      {
+        "date": "2026-12-23T09:42:14+05:30",
+        "title": "Delhi : vols perturbés par un épais brouillard",
+        "summary": "La mauvaise visibilité a perturbé les vols mercredi matin. IndiGo, Air India et l'aéroport conseillent de vérifier son vol avant de partir.",
+        "source": "News Karnataka",
+        "url": "https://newskarnataka.com/india/delhi-flights-hit-by-fog-airlines-issue-advisories/23122026/",
+        "severity": 1
       }
     ]
   }
