@@ -62,6 +62,11 @@ const ORBITE = (() => {
     const l = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, i = (23.439 - 0.00000036 * d) * RAD;
     return [Math.cos(l), Math.cos(i) * Math.sin(l), Math.sin(i) * Math.sin(l)];
   }
+  // Lieu où le Soleil est au zénith (degrés)
+  function zenith(ms) {
+    const s = soleil(ms);
+    return { lat: Math.asin(s[2]) / RAD, lon: reste((Math.atan2(s[1], s[0]) - terre(ms)) / RAD + 180, 360) - 180 };
+  }
   const point = (v, w) => v[0] * w[0] + v[1] * w[1] + v[2] * w[2];
   // La station est-elle éclairée, ou dans l'ombre de la Terre ?
   function eclairee(v, ms) {
@@ -128,7 +133,7 @@ const ORBITE = (() => {
     return Object.values(o).every(Number.isFinite) && o.n > 14.5 && o.n < 16.5 && o.e >= 0 && o.e < 0.05 && Math.abs(o.inc - 51.6) < 1 ? o : null;
   }
 
-  return { prepare, position, passages, lieu, lisCsv, lisTle, valide };
+  return { prepare, position, passages, lieu, zenith, lisCsv, lisTle, valide };
 })();
 if (typeof module === 'object' && module.exports) module.exports = ORBITE;
 
@@ -180,17 +185,18 @@ function issBouge() {
   if (!iss.orbite || document.hidden) return;
   const visible = (settings.iss || iss.ouvert) && !replay.active && !following;
   if (!visible) { if (iss.marqueur) { iss.marqueur.remove(); iss.marqueur = null; } if (iss.lignes) { iss.lignes.remove(); iss.lignes = null; } return; }
-  const x = issMaintenant(), ll = [x.lat, issLon(x.lon)];
-  if (!iss.marqueur) {
+  const x = issMaintenant(), ll = [x.lat, issLon(x.lon)], globe = globeOn(); // sur le globe, globe.js la dessine à sa vraie altitude
+  if (globe) { iss.marqueur?.remove(); iss.lignes?.remove(); iss.marqueur = iss.lignes = null; }
+  else if (!iss.marqueur) {
     iss.marqueur = L.marker(ll, {
       icon: L.divIcon({ className: 'iss-icon', html: `${ISS_SVG}<b>ISS</b>`, iconSize: [52, 34], iconAnchor: [26, 17] }),
       zIndexOffset: 5000, title: ISS_NOM, alt: ISS_NOM, keyboard: false,
     }).addTo(map);
     iss.marqueur.on('click', () => issOuvre(false));
   } else iss.marqueur.setLatLng(ll);
-  iss.marqueur.getElement()?.classList.toggle('choisie', iss.ouvert);
+  iss.marqueur?.getElement()?.classList.toggle('choisie', iss.ouvert);
   if (!iss.ouvert) { if (iss.lignes) { iss.lignes.remove(); iss.lignes = null; } return; }
-  if (!iss.lignes || Date.now() - iss.tracerAt > 5000) issTrace(ll);
+  if (!globe && (!iss.lignes || Date.now() - iss.tracerAt > 5000)) issTrace(ll);
   if (Date.now() - (iss.ficheAt || 0) > 1000) issFicheVivante(x);
   const c = map.getCenter();
   // Passée de l'autre côté de la ligne de changement de date : la carte revient sur le monde principal, où sont les avions
@@ -264,7 +270,8 @@ function issSuit(on) {
   const b = $('iss-suivi');
   if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('span').textContent = on ? 'Arrêter le suivi' : 'Suivre la station'; }
   if (!on) return;
-  const x = ORBITE.position(iss.orbite, issHeure() + 1300), z = map.getZoom(), zoom = z >= 3 && z <= 7 ? z : Math.max(map.getMinZoom(), 3.5);
+  const x = ORBITE.position(iss.orbite, issHeure() + 1300), z = map.getZoom();
+  const zoom = globeOn() ? Math.min(z, 3) : z >= 3 && z <= 7 ? z : Math.max(map.getMinZoom(), 3.5); // globe : d'assez loin pour voir son orbite
   iss.panAt = Date.now() + 1500;
   map.flyTo(centerAbovePanel(L.latLng(x.lat, issLon(x.lon)), zoom), zoom, { duration: 1.2 });
 }

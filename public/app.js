@@ -658,7 +658,7 @@ const PlaneCanvas = L.Layer.extend({
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this._c.width, this._c.height);
     this.hits = [];
-    if (!canvasMode || replay.active) return;
+    if (!canvasMode || replay.active || globeOn()) return;
     const fade = els.map.classList.contains('stale') ? 0.45 : 1;
     for (const p of planes.values()) {
       if (!p.shown || p.dom) continue;
@@ -731,6 +731,8 @@ map.on('click', (e) => {
 
 // Position estimée au-dessus de l'océan : silhouette creuse grise, dans tous les modes de couleur
 const isEst = (ac) => ac.approx === 'est';
+// La Terre en globe 3D (globe.js, chargé au premier clic) est-elle affichée par-dessus la carte ?
+const globeOn = () => Boolean(window.GLOBE?.actif());
 const EST_COLOR = () => (document.documentElement.dataset.theme === 'light' ? '#6b7785' : '#b4bfcc');
 function markerColor(p) {
   const ac = p.ac;
@@ -829,7 +831,7 @@ async function refresh() {
     failures = 0;
     if (errorShown) { errorShown = false; hideToast(); }
     if (zone) applyZoneData(zone, data, b);
-    else applyData(data);
+    else applyData(data, globeOn() && { c: L.latLng(qLat, lon), m: dist * 1852 * 0.98 });
   } catch (err) {
     failures++;
     handleError(err);
@@ -852,6 +854,7 @@ const ZONE_DLAT = ZONE_R_KM / 111.2;           // hauteur d'une bande de zones (
 const ZONE_EMPTY_RETRY_MS = 5 * 60000;
 const ZONE_OCEAN_RETRY_MS = 20 * 60000;
 const zones = new Map(); // "ligne:colonne" -> { lat, lon, at, count }
+let globeTour = false;
 let zoneCycle = { visible: 0, done: 0, ocean: 0, shownToast: false };
 
 // Chaque zone couvre un rectangle de R de haut et √3·R de large : son cercle de rayon R
@@ -877,6 +880,7 @@ function visibleZones(b) {
       const key = `${i}:${col}`;
       let z = zones.get(key);
       if (!z) { z = { key, lat: row.lat, lon: L.Util.wrapNum(col * row.dLon, [-180, 180], true), at: 0, count: -1 }; zones.set(key, z); }
+      if (globeOn() && !b.contains([z.lat, z.lon])) continue; // de l'autre côté du globe
       z.viewLon = j * row.dLon; // longitude « dépliée » (pour mesurer la distance au centre)
       out.push(z);
     }
@@ -903,14 +907,29 @@ function zoneRank(z) {
   }
   return z.rank;
 }
+// Nombre de grands aéroports dans la zone : sur le globe, les régions chargées passent d'abord
+function zoneTrafic(z) {
+  if (z.trafic === undefined) {
+    if (!airportList.length) return 0;
+    const c = L.latLng(z.lat, z.lon);
+    z.trafic = airportList.filter((a) => Math.abs(a[5] - z.lat) < 5 && c.distanceTo([a[5], a[6]]) < ZONE_R_KM * 1000).length;
+  }
+  return z.trafic;
+}
 
 function nextZone(b, c) {
   const list = visibleZones(b);
   const now = Date.now();
-  const dist = (z) => (z.lat - c.lat) ** 2 + ((z.viewLon - c.lng) * Math.cos((c.lat * Math.PI) / 180)) ** 2;
+  const loin = (z) => (z.lat - c.lat) ** 2 + ((z.viewLon - c.lng) * Math.cos((c.lat * Math.PI) / 180)) ** 2;
+  const dist = globeOn() && map.getZoom() < 5 ? (z) => loin(z) / (1 + zoneTrafic(z)) ** 3 : loin;
   zoneCycle.visible = list.length;
   zoneCycle.done = list.filter((z) => z.at).length;
   zoneCycle.ocean = list.filter((z) => zoneRank(z) === 2).length;
+  // Globe entier : des centaines de zones. Une demande sur deux revoit les avions déjà affichés, pour qu'ils restent à jour
+  if (globeOn() && list.length > 150 && (globeTour = !globeTour)) {
+    const vieux = list.filter((z) => z.count > 0 && now - z.at > 3 * 60000);
+    if (vieux.length) return vieux.reduce((a, z) => (z.at < a.at ? z : a));
+  }
   // 1) zones jamais chargées : les terres d'abord, en partant du centre
   const fresh = list.filter((z) => !z.at);
   if (fresh.length) return fresh.reduce((a, z) => (zoneRank(z) - zoneRank(a) || dist(z) - dist(a)) < 0 ? z : a);
@@ -971,7 +990,7 @@ function applyZoneData(zone, data, b) {
     if (seen.has(hex)) continue;
     const age = now - p.lastSeenAt;
     const inZone = age > 2000 && center.distanceTo([p.lat, L.Util.wrapNum(p.lon, [zone.lon - 180, zone.lon + 180], true)]) < rM;
-    const offView = age > 60000 && !far.contains([p.lat, p.lon]) && !far.contains([p.lat, p.lon + 360]) && !far.contains([p.lat, p.lon - 360]);
+    const offView = !globeOn() && age > 60000 && !far.contains([p.lat, p.lon]) && !far.contains([p.lat, p.lon + 360]) && !far.contains([p.lat, p.lon - 360]);
     if (inZone || offView || age > ZONE_STALE_MS) dropMissing(hex, p);
   }
   for (const [hex, h] of trails) if (!planes.has(hex) && now - h.lastSeen > 900000) trails.delete(hex);
@@ -985,7 +1004,10 @@ function applyZoneData(zone, data, b) {
     const large = zoneCycle.ocean >= zoneCycle.visible / 4; // une bonne part de la vue est en plein océan
     const sec = Math.round(((zoneCycle.visible - zoneCycle.done - (large ? zoneCycle.ocean : 0)) * ZONE_GAP_MS) / 1000);
     const duree = sec < 90 ? `${Math.max(5, sec)} s` : `${Math.round(sec / 60)} min`;
-    showToast('info', large ? 'Les avions arrivent zone par zone, les côtes d\'abord.' : 'Vue large : les avions arrivent zone par zone.',
+    if (globeOn()) {
+      showToast('info', 'Les avions arrivent zone par zone, les régions les plus fréquentées d\'abord.', `Fais glisser pour tourner la Terre, ${TOUCH ? 'pince' : 'utilise la molette'} pour zoomer. Touche un avion pour ouvrir sa fiche.`);
+      toastTimer = setTimeout(hideToast, 10000); // le chargement dure plusieurs minutes : le message n'attend pas la fin
+    } else showToast('info', large ? 'Les avions arrivent zone par zone, les côtes d\'abord.' : 'Vue large : les avions arrivent zone par zone.',
       large ? `Environ ${duree} pour les côtes. ${OCEAN_NOTE}`
         : `${zoneCycle.visible} zones à interroger, une à la fois (environ ${duree}). Zoome pour des mises à jour plus rapides.`);
   } else if (!progress && zoneCycle.shownToast) {
@@ -1531,9 +1553,9 @@ async function pollMilitary(once) {
           const view = map.getBounds().pad(0.3);
           for (const raw of d.aircraft) {
             const ac = withApprox(raw);
-            if (!ac.approx || !view.contains([ac.lat, ac.lon])) continue;
+            if (!globeOn() && (!ac.approx || !view.contains([ac.lat, ac.lon]))) continue;
             const p = ingest(ac, militaryAt);
-            if (p) approxSeen.set(p.hex, Date.now());
+            if (p && ac.approx) approxSeen.set(p.hex, Date.now());
           }
           applyFilters();
         }
@@ -1597,7 +1619,8 @@ document.getElementById('f-ocean').checked = settings.ocean;
 document.getElementById('f-ocean').addEventListener('change', (e) => setOcean(e.target.checked));
 map.on('moveend', () => { if (Date.now() - oceanAt > 15000) { clearTimeout(oceanTimer); oceanTimer = setTimeout(pollOcean, 600); } });
 
-function applyData(data) {
+// cercle : sur le globe, seule la zone demandée est renouvelée ; ailleurs, les avions déjà reçus restent affichés
+function applyData(data, cercle) {
   lastData = data;
   els.map.classList.remove('stale');
   const seen = new Set();
@@ -1608,7 +1631,10 @@ function applyData(data) {
   }
 
   lastAreaSeen = seen;
-  for (const [hex, p] of planes) if (!seen.has(hex)) dropMissing(hex, p);
+  for (const [hex, p] of planes) {
+    if (seen.has(hex) || (cercle && cercle.c.distanceTo([p.lat, p.lon]) > cercle.m && Date.now() - p.lastSeenAt < ZONE_STALE_MS)) continue;
+    dropMissing(hex, p);
+  }
   for (const [hex, h] of trails) if (!planes.has(hex) && Date.now() - h.lastSeen > 900000) trails.delete(hex);
 
   setSourceAttribution(data.source);
@@ -1744,7 +1770,7 @@ function applyFilters() {
   const near = b.pad(0.5);
   for (const p of planes.values()) {
     // Icône HTML seulement près de l'écran : inutile d'en créer des milliers pour des avions invisibles
-    const dom = p.shown && (p.hex === selectedHex || hasAlert(p.ac) || (!canvasMode && near.contains([p.dispLat, p.dispLon])));
+    const dom = p.shown && !globeOn() && (p.hex === selectedHex || hasAlert(p.ac) || (!canvasMode && near.contains([p.dispLat, p.dispLon])));
     if (dom && !p.dom) {
       p.marker.setLatLng([p.dispLat, p.dispLon]).addTo(map);
       p.dom = true;
@@ -1756,6 +1782,7 @@ function applyFilters() {
     }
   }
   planeLayer.draw();
+  window.GLOBE?.avions();
   const active = filters.minFt != null || filters.maxFt != null || !filters.air || !filters.ground
     || filters.cats.size < Object.keys(CATS).length || filters.airlines.size > 0;
   els.filterDot.hidden = !active;
@@ -1799,6 +1826,7 @@ alertsBtn.addEventListener('click', () => {
 // Centre de carte qui garde un point visible : sur téléphone, la fiche couvre
 // le bas de l'écran, on place donc le point dans le quart haut
 function centerAbovePanel(ll, zoom) {
+  if (globeOn()) return ll; // le globe se décale lui-même
   if (window.innerWidth > 760 || els.panel.hidden) return ll;
   const h = map.getSize().y;
   return map.unproject(map.project(ll, zoom).add([0, h * 0.25]), zoom);
@@ -2050,6 +2078,7 @@ function applySettings() {
   restyleAll();
   if (selectedHex) { renderStatic(); renderLive(); }
   Suivi3D.refreshLook();
+  window.GLOBE?.refait();
 }
 document.querySelectorAll('.seg').forEach((seg) => {
   seg.addEventListener('click', (e) => {
@@ -2101,7 +2130,7 @@ function select(hex) {
   loadPhoto(p);
   loadInfo(p);
   // Sur téléphone, la fiche couvre le bas de l'écran : on remonte l'avion
-  if (window.innerWidth <= 760) {
+  if (window.innerWidth <= 760 && !globeOn()) {
     const pt = map.latLngToContainerPoint([p.dispLat, p.dispLon]);
     const h = map.getSize().y;
     if (pt.y > h * 0.35) map.panBy([0, pt.y - h * 0.22]);
@@ -2119,7 +2148,7 @@ let followPanAt = 0;
 // la fiche couvre le bas de l'écran (on garde alors l'avion dans le quart haut)
 function followTarget(p) {
   const ll = L.latLng(p.dispLat, p.dispLon);
-  if (window.innerWidth > 760 || els.panel.hidden) return ll;
+  if (globeOn() || window.innerWidth > 760 || els.panel.hidden) return ll;
   const h = map.getSize().y;
   return map.containerPointToLatLng(map.latLngToContainerPoint(ll).add([0, h * 0.25]));
 }
@@ -2153,7 +2182,10 @@ function start3D(p) {
     : !Suivi3D.supported() ? 'Ce navigateur ne sait pas afficher la 3D' : null;
   if (why) return no3D(why);
   showToast('info', '<b>Chargement de la vue 3D…</b>');
-  const loaded = () => { if (els.toast.className === 'info') hideToast(true); }; // sauf si une urgence s'est affichée entre-temps
+  const loaded = () => {
+    if (els.toast.className === 'info') hideToast(true); // sauf si une urgence s'est affichée entre-temps
+    if (globeOn() && Suivi3D.visible()) { globeRetour = true; GLOBE.ferme(); } // on y reviendra à la fin du suivi
+  };
   Suivi3D.open(p).then(loaded).catch((e) => {
     console.warn('Vue 3D impossible :', e);
     Suivi3D.close();
@@ -2177,7 +2209,7 @@ function stop3D(p) {
     map.setView(followTarget(p), map.getZoom(), { animate: false });
     drawTrail();
   }
-  scheduleRefresh(0);
+  if (globeRetour) ouvreGlobe(false); else scheduleRefresh(0);
 }
 function lostToast(p) {
   showToast('warn', `<b>Signal perdu : ${esc(callsignOf(p.ac) || p.hex.toUpperCase())} n'est plus capté.</b>`,
@@ -2288,7 +2320,8 @@ function deselect() {
   updateLegend();
   applyFilters();
 }
-map.on('click', (e) => { if (e.planeHit) return; if (selectedHex) deselect(); else if (selectedAirport) closeAirport(); else issFerme(); });
+const fermeFiche = () => { if (selectedHex) deselect(); else if (selectedAirport) closeAirport(); else issFerme(); };
+map.on('click', (e) => { if (!e.planeHit) fermeFiche(); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!els.settings.hidden) toggleSettings(false);
@@ -2853,6 +2886,51 @@ const ReplayControl = L.Control.extend({
   },
 });
 map.addControl(new ReplayControl());
+
+// ---------------------------------------------------------------------
+// La Terre en globe 3D (globe.js) : bouton, ouverture et avions du monde entier
+// ---------------------------------------------------------------------
+const ICON_GLOBE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c5 4.8 5 11.2 0 16M12 4c-5 4.8-5 11.2 0 16"/></svg>';
+let globeRetour = false; // le globe était ouvert avant le suivi en 3D
+const GlobeControl = L.Control.extend({
+  options: { position: 'bottomright' },
+  onAdd() {
+    const wrap = L.DomUtil.create('div', 'leaflet-bar');
+    const btn = L.DomUtil.create('button', 'globe-btn', wrap);
+    btn.type = 'button';
+    btn.title = 'La Terre en globe 3D';
+    btn.setAttribute('aria-label', 'La Terre en globe 3D');
+    btn.innerHTML = ICON_GLOBE;
+    L.DomEvent.disableClickPropagation(wrap);
+    btn.addEventListener('click', () => ouvreGlobe());
+    btn.addEventListener('pointerenter', () => { if (Suivi3D.supported()) Suivi3D.loadMap().catch(() => {}); }, { once: true });
+    return wrap;
+  },
+});
+map.addControl(new GlobeControl());
+
+async function ouvreGlobe(anime = true) {
+  globeRetour = false;
+  if (!Suivi3D.supported()) return noteToast('warn', '<b>Le globe est impossible ici.</b>', 'Ce navigateur ne sait pas afficher la 3D.');
+  if (replay.active) exitReplay();
+  try {
+    if (!window.GLOBE) await AVIONS3D.loadScript('globe.js');
+    await GLOBE.ouvre({ anime });
+  } catch (e) {
+    console.warn('Globe impossible :', e);
+    noteToast('warn', '<b>Le globe n\'a pas pu se charger.</b>', 'Vérifie ta connexion, puis réessaie.');
+  }
+}
+// Des avions partout tout de suite : les avions militaires du monde entier, déjà reçus pour « À la une ».
+// Les autres arrivent zone par zone, comme sur la carte.
+function semeMonde() {
+  // Zones déjà demandées, mais dont les avions ont été oubliés depuis (carte à plat zoomée) : à redemander
+  for (const z of zones.values()) {
+    if (z.count > 0 && ![...planes.values()].some((p) => Math.abs(p.lat - z.lat) < 3 && Math.abs(p.lon - z.lon) < 4)) z.at = 0;
+  }
+  if (Date.now() - militaryAt < 3 * 60000) for (const ac of militaryList) ingest(ac, militaryAt);
+  applyFilters();
+}
 
 async function loadReplay() {
   if (replay.loading) return;
@@ -3650,6 +3728,7 @@ function applyAirports() {
   updateAirportLabels();
   const box = document.getElementById('f-airports');
   if (box) box.checked = settings.airports;
+  window.GLOBE?.refait();
 }
 map.on('moveend', updateAirportLabels);
 document.getElementById('f-airports').addEventListener('change', (e) => {
@@ -3663,5 +3742,6 @@ refresh();
 openShared(); // lien partagé : l'avion s'ouvre directement en 3D
 atcInit(loadAirports()); // écoute du contrôle aérien (atc.js)
 issDemarre(); // station spatiale (iss.js)
+if (new URLSearchParams(location.search).has('globe')) ouvreGlobe(); // adresse « ?globe » : le globe s'ouvre tout seul
 setTimeout(pollAlerts, 2500); // après le premier chargement de la carte
 setTimeout(() => pollMilitary(), 4000); // vols remarquables (« À la une »)

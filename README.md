@@ -18,6 +18,7 @@ pas de clé API, rien à payer.
 - Positions des avions (ADS-B) : [adsb.fi](https://adsb.fi), avec secours automatique sur
   [adsb.lol](https://adsb.lol) puis [airplanes.live](https://airplanes.live)
 - Départ / arrivée des vols : [adsbdb.com](https://www.adsbdb.com)
+- Lumières des villes, la nuit, sur le globe : [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/), image « Black Marble » de 2016
 - Orbite de la station spatiale : [celestrak.org](https://celestrak.org), avec secours sur [wheretheiss.at](https://wheretheiss.at)
 - Photos des appareils : [planespotters.net](https://www.planespotters.net) (photographe cité sous chaque photo)
 - Logos des compagnies : [pics.avs.io](https://pics.avs.io) (service gratuit, sans clé, non documenté officiellement : il peut changer ou disparaître)
@@ -411,6 +412,22 @@ La Station spatiale internationale avance sur la carte en temps réel, à enviro
   wheretheiss.at le 23/12/2026 : environ 1 km d'écart avec la même orbite, 5 km avec une orbite plus récente.
 - La cacher : réglages, « Station spatiale (ISS) ». Elle est aussi cachée pendant le suivi d'un avion et le replay.
 
+### La Terre en globe 3D
+Bouton **globe**, à droite de la carte. L'adresse `?globe` l'ouvre directement
+(exemple : https://radar-avions.onrender.com/?globe).
+- **Bouger** : fais glisser pour tourner, pince ou utilise la molette pour zoomer. Le premier bouton à droite revient à la
+  carte à plat, au même endroit.
+- **Boutons** : rotation automatique, jour et nuit, photos satellite ou plan, ma position, zoom.
+- **Avions** : ils arrivent zone par zone, comme sur la carte (jamais plus d'une demande par seconde), les régions qui ont le
+  plus d'aéroports d'abord. Tout un côté de la Terre demande plusieurs minutes. Une demande sur deux revoit les avions déjà
+  affichés.
+- **Jour et nuit** : calculés d'après la vraie position du Soleil. Les lumières des villes viennent d'une image de la NASA de
+  2016 : ce n'est pas du direct. Les étoiles sont un décor.
+- **Station spatiale** : dessinée à sa vraie altitude, avec son orbite.
+- Les fiches, la recherche, les filtres et « À la une » marchent comme sur la carte. « Suivre cet avion » ouvre la vue 3D, puis
+  ramène au globe. Le replay et les logos des compagnies restent sur la carte à plat.
+- Fichier : `public/globe.js`, chargé seulement au premier clic, avec MapLibre (déjà utilisé par le suivi en 3D).
+
 ### Le hangar 3D
 
 La page `hangar.html` montre les 108 avions du site de près, sans suivre de vol.
@@ -627,6 +644,7 @@ public/airlines.js   les compagnies : préfixe → nom, et préfixe → code pou
 public/shapes.js     les silhouettes d'avions et quel type reçoit quelle forme
 public/ocean.js      le calcul des positions estimées au-dessus de l'Atlantique
 public/iss.js        la station spatiale : calcul de l'orbite, trajectoire, fiche et passages visibles
+public/globe.js      la Terre en globe 3D : avions, jour et nuit, station spatiale
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
 public/airports.json    les grands aéroports du monde (OurAirports, domaine public)
 public/airports-atc.json   les aéroports à écouter (ATC) : fréquences et liens, à compléter librement

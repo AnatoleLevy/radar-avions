@@ -69,19 +69,23 @@ window.Suivi3D = (function () {
   // =====================================================================
   // Bibliothèques
   // =====================================================================
+  // La carte seule (sert aussi au globe, globe.js)
+  function loadMap() {
+    if (!document.getElementById('maplibre-css')) {
+      const link = document.createElement('link');
+      Object.assign(link, { id: 'maplibre-css', rel: 'stylesheet', href: `${MAPLIBRE}maplibre-gl.css`, integrity: MAPLIBRE_CSS_HASH, crossOrigin: '' });
+      document.head.append(link);
+    }
+    return import(`${MAPLIBRE}maplibre-gl.mjs`);
+  }
   let libs = null;
   const { loadScript, loadPaint, loadCabin, loadModel, buildLights } = AVIONS3D; // avions3d.js : partagé avec le hangar
   const loadWake = () => window.TRAINEE || loadScript('trainee.js'); // traînée blanche des moteurs
   function loadLibs() {
     if (!libs) {
       libs = (async () => {
-        if (!document.getElementById('maplibre-css')) {
-          const link = document.createElement('link');
-          Object.assign(link, { id: 'maplibre-css', rel: 'stylesheet', href: `${MAPLIBRE}maplibre-gl.css`, integrity: MAPLIBRE_CSS_HASH, crossOrigin: '' });
-          document.head.append(link);
-        }
         const [maplibre, THREE, gltf] = await Promise.all([
-          import(`${MAPLIBRE}maplibre-gl.mjs`), import('three'), import('three/addons/loaders/GLTFLoader.js'), loadPaint(), loadCabin(), loadWake(),
+          loadMap(), import('three'), import('three/addons/loaders/GLTFLoader.js'), loadPaint(), loadCabin(), loadWake(),
         ]);
         return { maplibre, THREE, GLTFLoader: gltf.GLTFLoader };
       })();
@@ -1181,6 +1185,17 @@ window.Suivi3D = (function () {
   }
   const groundDark = (def) => Boolean(def.darkFilter) && document.documentElement.dataset.theme === 'dark';
 
+  // Un fond de carte du site, sous la forme attendue par MapLibre
+  const couchesFond = (def, dark = groundDark(def)) => def.layers.map((l, i) => ({
+    id: `fond-${i}`,
+    source: {
+      type: 'raster', tileSize: 256, maxzoom: l.maxNativeZoom || 19,
+      tiles: (l.url.includes('{s}') ? [...(l.subdomains || 'abc')] : ['']).map((c) => l.url.replace('{s}', c)),
+    },
+    paint: dark ? { 'raster-brightness-min': 1, 'raster-brightness-max': 0, 'raster-hue-rotate': 180, 'raster-saturation': -0.7, 'raster-contrast': -0.14, 'raster-fade-duration': 200 }
+      : { 'raster-fade-duration': 200 },
+  }));
+
   function applyGround() {
     const { m } = view;
     const def = groundDef(), dark = groundDark(def);
@@ -1190,19 +1205,11 @@ window.Suivi3D = (function () {
     const haze = night ? '#2a2f3a' : '#d3e2ee'; // brume de l'horizon, visible aussi là où les images ne sont pas encore arrivées
     m.setPaintProperty('vide', 'background-color', haze);
     ui.map.style.backgroundColor = haze; // sinon, fine ligne noire entre la carte et le ciel
-    def.layers.forEach((l, i) => {
-      const id = `fond-${i}`;
-      m.addSource(id, {
-        type: 'raster', tileSize: 256, maxzoom: l.maxNativeZoom || 19,
-        tiles: (l.url.includes('{s}') ? [...(l.subdomains || 'abc')] : ['']).map((c) => l.url.replace('{s}', c)),
-      });
-      m.addLayer({
-        id, type: 'raster', source: id,
-        paint: dark ? { 'raster-brightness-min': 1, 'raster-brightness-max': 0, 'raster-hue-rotate': 180, 'raster-saturation': -0.7, 'raster-contrast': -0.14, 'raster-fade-duration': 200 }
-          : { 'raster-fade-duration': 200 },
-      }, 'trace-passee');
+    for (const { id, source, paint } of couchesFond(def, dark)) {
+      m.addSource(id, source);
+      m.addLayer({ id, type: 'raster', source: id, paint }, 'trace-passee');
       view.groundIds.push(id);
-    });
+    }
     // Sur un plan clair, un avion blanc se verrait mal : il est assombri
     const pale = opts.ground !== 'satellite' && !dark && parseInt((def.bg || '#000000').slice(1, 3), 16) > 128;
     for (const mat of view.mats) if (/^(fuselage|aile|moteur|gris|derive|stab|ailette|carene)$/.test(mat.name)) mat.color.copy(mat.userData.color).multiplyScalar(!pale ? 1 : view.livery ? 0.72 : 0.35);
@@ -1613,7 +1620,7 @@ window.Suivi3D = (function () {
   window.addEventListener('online', () => { if (phase !== 'off') poll(); });
 
   return {
-    open, close, supported, refreshLook,
+    open, close, supported, refreshLook, loadMap, couchesFond,
     preload: () => { if (supported()) loadLibs().catch(() => {}); },
     active: () => phase !== 'off', // le suivi 3D gère lui-même les demandes de positions
     visible: () => phase === 'on', // la vue 3D couvre la carte
