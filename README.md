@@ -18,6 +18,7 @@ pas de clé API, rien à payer.
 - Positions des avions (ADS-B) : [adsb.fi](https://adsb.fi), avec secours automatique sur
   [adsb.lol](https://adsb.lol) puis [airplanes.live](https://airplanes.live)
 - Départ / arrivée des vols : [adsbdb.com](https://www.adsbdb.com)
+- Orbite de la station spatiale : [celestrak.org](https://celestrak.org), avec secours sur [wheretheiss.at](https://wheretheiss.at)
 - Photos des appareils : [planespotters.net](https://www.planespotters.net) (photographe cité sous chaque photo)
 - Logos des compagnies : [pics.avs.io](https://pics.avs.io) (service gratuit, sans clé, non documenté officiellement : il peut changer ou disparaître)
 - Fiche de l'appareil (constructeur, modèle exact, propriétaire, pays) : [adsbdb.com](https://www.adsbdb.com), puis [hexdb.io](https://hexdb.io) en secours
@@ -396,6 +397,20 @@ l'avion, en 3D, où qu'il soit dans le monde.
 - **L'image de l'aperçu** affichée par les messageries est `public/apercu.jpg` (1200 × 630), dessinée pour ce site avec un
   avion aux couleurs inventées. Le numéro de vol est ajouté au titre par `server.js`.
 
+### La station spatiale (ISS)
+La Station spatiale internationale avance sur la carte en temps réel, à environ 27 600 km/h.
+- **La trouver** : bouton **À la une** (elle est tout en haut), ou tape `ISS` dans la recherche. **Suivre la
+  station** la garde au milieu de la carte ; déplacer la carte arrête le suivi.
+- Le trait plein montre la demi-heure passée. Les pointillés montrent le tour de la Terre à venir.
+- La fiche donne son altitude, sa vitesse, le grand aéroport le plus proche, et si elle est au soleil ou dans
+  l'ombre de la Terre.
+- **La voir passer** : les prochains passages visibles à l'œil nu dans les 5 jours, avec l'heure, la hauteur et la
+  direction. Le calcul part de la région affichée sur la carte, ou de ta position si tu l'autorises. Cette position reste
+  dans ton navigateur.
+- Le serveur lit l'orbite officielle toutes les 6 heures au plus, et la page calcule le reste (`public/iss.js`). Comparé à
+  wheretheiss.at le 23/12/2026 : environ 1 km d'écart avec la même orbite, 5 km avec une orbite plus récente.
+- La cacher : réglages, « Station spatiale (ISS) ». Elle est aussi cachée pendant le suivi d'un avion et le replay.
+
 ### Le hangar 3D
 
 La page `hangar.html` montre les 108 avions du site de près, sans suivre de vol.
@@ -611,6 +626,7 @@ public/config.js     TES RÉGLAGES (zone de départ, fréquence…)
 public/airlines.js   les compagnies : préfixe → nom, et préfixe → code pour le logo
 public/shapes.js     les silhouettes d'avions et quel type reçoit quelle forme
 public/ocean.js      le calcul des positions estimées au-dessus de l'Atlantique
+public/iss.js        la station spatiale : calcul de l'orbite, trajectoire, fiche et passages visibles
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
 public/airports.json    les grands aéroports du monde (OurAirports, domaine public)
 public/airports-atc.json   les aéroports à écouter (ATC) : fréquences et liens, à compléter librement

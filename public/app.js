@@ -49,6 +49,8 @@ const settings = {
   atc: localStorage.getItem('radar-atc') === '1',
   // Avions au milieu de l'Atlantique, à une position estimée (affichés par défaut)
   ocean: localStorage.getItem('radar-ocean') !== '0',
+  // Station spatiale internationale (affichée par défaut)
+  iss: localStorage.getItem('radar-iss') !== '0',
 };
 
 // ---------------------------------------------------------------------
@@ -944,7 +946,7 @@ function removePlane(hex, p) {
   lastAreaSeen.delete(hex);
 }
 
-const OCEAN_NOTE = 'En plein océan, aucune antenne gratuite ne capte les avions\u00a0: les silhouettes grises et creuses ont une position estimée.';
+const OCEAN_NOTE = 'En plein océan, aucune antenne gratuite ne capte les avions. Dans l\'Atlantique, les silhouettes grises et creuses ont une position estimée.';
 const ZONE_STALE_MS = 10 * 60000;
 function applyZoneData(zone, data, b) {
   lastData = data;
@@ -1460,7 +1462,7 @@ function renderFeatured() {
       </span>
     </button>`;
   }).join('') : '<div class="feat-empty">Aucun vol remarquable repéré pour le moment.</div>';
-  featuredBox.innerHTML = `<h4>À la une</h4>${list}
+  featuredBox.innerHTML = `<h4>À la une</h4>${issLigne()}${list}
     <p class="feat-note">Classement calculé par Radar Avions avec les données ouvertes : urgences, avions officiels des pays, vols spéciaux (Noël, NASA, avions historiques…), avions militaires et avions civils rares (An-124, 777X, DC-3…) du monde entier, plus les avions remarquables de la zone affichée. Positions des avions civils rares mises à jour toutes les 20 minutes. Un avion officiel ne transporte pas forcément un chef d'État. Ce n'est pas le nombre de personnes qui suivent le vol.</p>`;
 }
 
@@ -1544,6 +1546,7 @@ async function pollMilitary(once) {
 if (featuredBtn) {
   featuredBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFeatured(); });
   featuredBox.addEventListener('click', (e) => {
+    if (e.target.closest('[data-iss]')) { issOuvre(); return; }
     const b = e.target.closest('[data-hex]');
     if (b) goToFeatured(b.dataset.hex);
   });
@@ -2076,6 +2079,7 @@ function select(hex) {
   if (following) setFollow(false); // on suivait un autre avion
   atcStop();
   selectedAirport = null; // ouvrir un vol ferme la fiche d'aéroport
+  issFerme(true);
   atcFrom = null;
   const prev = selectedHex && planes.get(selectedHex);
   selectedHex = hex;
@@ -2284,13 +2288,14 @@ function deselect() {
   updateLegend();
   applyFilters();
 }
-map.on('click', (e) => { if (e.planeHit) return; if (selectedHex) deselect(); else if (selectedAirport) closeAirport(); });
+map.on('click', (e) => { if (e.planeHit) return; if (selectedHex) deselect(); else if (selectedAirport) closeAirport(); else issFerme(); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!els.settings.hidden) toggleSettings(false);
   else if (following && document.activeElement !== els.search) setFollow(false);
   else if (selectedHex && document.activeElement !== els.search) deselect();
   else if (selectedAirport && document.activeElement !== els.search) closeAirport();
+  else if (document.activeElement !== els.search) issFerme();
 });
 
 // Points d'un arc de grand cercle (le plus court chemin sur la Terre)
@@ -2758,7 +2763,7 @@ function renderSearchResults() {
       }).join('');
   // Un code exact (CDG, KJFK) ou un nom de ville : l'aéroport d'abord
   const apFirst = airports.length && airports[0].s >= 60;
-  els.results.innerHTML = (apFirst ? apHtml + planesHtml : planesHtml + apHtml)
+  els.results.innerHTML = (issRecherche(q) + (apFirst ? apHtml + planesHtml : planesHtml + apHtml))
     || '<div class="empty">Aucun avion dans la zone affichée, ni aucun aéroport, ne correspond.</div>';
   els.results.hidden = false;
 }
@@ -2786,6 +2791,7 @@ els.results.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.hex) { goTo(b.dataset.hex); return; }
+  if (b.dataset.iss) { els.search.blur(); issOuvre(); return; }
   const hit = airportMatches(els.search.value).find((x) => x.a[0] === b.dataset.icao);
   if (!hit) return;
   els.results.hidden = true;
@@ -3042,7 +3048,7 @@ map.on('moveend', () => {
   applyFilters(); // recompte les avions visibles (canvas ou icônes) et met à jour le compteur
   renderFeatured();
   clearTimeout(moveTimer);
-  if (following) return; // le suivi recentre la carte chaque seconde : le rythme normal suffit
+  if (following || iss.suivi) return; // le suivi recentre la carte chaque seconde : le rythme normal suffit
   moveTimer = setTimeout(() => scheduleRefresh(0), 700);
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRefresh(0); });
@@ -3089,6 +3095,7 @@ function openAirport(a) {
   if (selectedHex) deselect();
   toggleFeatured(false);
   toggleSettings(false);
+  issFerme(true);
   selectedAirport = a;
   els.panel.hidden = false;
   els.panel.scrollTop = 0;
@@ -3655,5 +3662,6 @@ applySettings();
 refresh();
 openShared(); // lien partagé : l'avion s'ouvre directement en 3D
 atcInit(loadAirports()); // écoute du contrôle aérien (atc.js)
+issDemarre(); // station spatiale (iss.js)
 setTimeout(pollAlerts, 2500); // après le premier chargement de la carte
 setTimeout(() => pollMilitary(), 4000); // vols remarquables (« À la une »)

@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const OCEAN = require('./public/ocean.js'); // positions estimées au-dessus de l'Atlantique
+const ORBITE = require('./public/iss.js'); // station spatiale
 
 // Adresse du site : http://radar-avions.localhost (le nom en « .localhost »
 // désigne toujours cet ordinateur, sans rien installer). Pour le changer :
@@ -747,6 +748,37 @@ async function guette() {
 setInterval(guette, 4000).unref();
 
 // ---------------------------------------------------------------------
+// Station spatiale (ISS) : son orbite officielle, relue toutes les 6 heures au plus
+// (celestrak.org demande de ne pas la redemander plus d'une fois toutes les 2 heures)
+// ---------------------------------------------------------------------
+const ISS_TTL_MS = 6 * 3600 * 1000;
+let issOrbite = null;     // { at, source, orbite }
+let issEssai = 0;         // après un échec, on attend 10 minutes
+let issDemande = null;
+async function lisOrbiteIss() {
+  try {
+    const r = await politeFetch('https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=csv');
+    const orbite = r.ok ? ORBITE.lisCsv(await r.text()) : null;
+    if (orbite) return { at: Date.now(), source: 'celestrak.org', orbite };
+  } catch { /* secours juste en dessous */ }
+  try {
+    const d = await (await politeFetch('https://api.wheretheiss.at/v1/satellites/25544/tles')).json();
+    const orbite = ORBITE.lisTle(d.line1, d.line2);
+    if (orbite) return { at: Date.now(), source: 'wheretheiss.at', orbite };
+  } catch { /* on garde l'orbite précédente */ }
+  return null;
+}
+async function getIss() {
+  const now = Date.now();
+  if ((!issOrbite || now - issOrbite.at > ISS_TTL_MS) && (issDemande || now - issEssai > 600000)) {
+    if (!issDemande) { issEssai = now; issDemande = lisOrbiteIss().finally(() => { issDemande = null; }); }
+    issOrbite = (await issDemande) || issOrbite;
+  }
+  if (!issOrbite || Date.now() - issOrbite.orbite.epoque > 7 * 86400000) return { ok: false, error: 'Orbite de la station indisponible.' };
+  return { ok: true, now: Date.now(), source: issOrbite.source, orbite: issOrbite.orbite };
+}
+
+// ---------------------------------------------------------------------
 // Serveur web
 // ---------------------------------------------------------------------
 const MIME = {
@@ -815,6 +847,8 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/')) derniereVisite = Date.now();
   // Avions au milieu de l'Atlantique (positions estimées) : /api/ocean
   if (url.pathname === '/api/ocean') return sendJson(res, 200, getOcean());
+  // Orbite de la station spatiale : /api/iss
+  if (url.pathname === '/api/iss') return sendJson(res, 200, await getIss());
 
   if (url.pathname === '/api/aircraft') {
     const lat = Number(url.searchParams.get('lat'));
