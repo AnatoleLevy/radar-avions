@@ -483,6 +483,7 @@ function airlineName(code) {
   return code;
 }
 
+const ICON_CARNET = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11.5" rx="2"/><path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2M4 13h16M12 11.8v2.4"/></svg>';
 const ICON_CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const ICON_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.8 7.4L12 3.2l4.2 4.2"/><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
 const ICON_LOCATE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>';
@@ -733,6 +734,7 @@ map.on('click', (e) => {
 const isEst = (ac) => ac.approx === 'est';
 // La Terre en globe 3D (globe.js, chargé au premier clic) est-elle affichée par-dessus la carte ?
 const globeOn = () => Boolean(window.GLOBE?.actif());
+const carnetOn = () => Boolean(window.CARNET?.ouvert());
 const EST_COLOR = () => (document.documentElement.dataset.theme === 'light' ? '#6b7785' : '#b4bfcc');
 function markerColor(p) {
   const ac = p.ac;
@@ -798,7 +800,7 @@ function scheduleRefresh(ms) {
 }
 
 async function refresh() {
-  if (document.hidden || inFlight || replay.active || Suivi3D.active()) return; // en pause pendant le replay et le suivi en 3D
+  if (document.hidden || inFlight || replay.active || Suivi3D.active() || carnetOn()) return; // en pause pendant le replay, le suivi en 3D et la lecture du carnet
   const since = Date.now() - lastRequestAt;
   if (since < MIN_CLIENT_GAP_MS) return scheduleRefresh(MIN_CLIENT_GAP_MS - since);
 
@@ -1761,8 +1763,9 @@ function applyFilters() {
   const b = map.getBounds();
   let n = 0;
   for (const p of planes.values()) {
-    // Suivi en cours : seul l'avion suivi reste sur la carte. Sinon, une urgence n'est jamais masquée
-    p.shown = p.hex === selectedHex || (!following && (hasAlert(p.ac) || passesFilters(p)));
+    // Suivi en cours : seul l'avion suivi reste sur la carte. Carnet de vols ouvert : pas d'avions en direct.
+    // Sinon, une urgence n'est jamais masquée
+    p.shown = p.hex === selectedHex || (!following && (hasAlert(p.ac) || (!carnetOn() && passesFilters(p))));
     if (p.shown && b.contains([p.dispLat, p.dispLon])) n++;
   }
   // Beaucoup d'avions visibles : dessin sur canvas (seuils différents pour ne pas basculer sans arrêt)
@@ -2079,6 +2082,7 @@ function applySettings() {
   if (selectedHex) { renderStatic(); renderLive(); }
   Suivi3D.refreshLook();
   window.GLOBE?.refait();
+  window.CARNET?.dessine();
 }
 document.querySelectorAll('.seg').forEach((seg) => {
   seg.addEventListener('click', (e) => {
@@ -2109,6 +2113,7 @@ function select(hex) {
   atcStop();
   selectedAirport = null; // ouvrir un vol ferme la fiche d'aéroport
   issFerme(true);
+  window.CARNET?.ferme(true);
   atcFrom = null;
   const prev = selectedHex && planes.get(selectedHex);
   selectedHex = hex;
@@ -2320,7 +2325,7 @@ function deselect() {
   updateLegend();
   applyFilters();
 }
-const fermeFiche = () => { if (selectedHex) deselect(); else if (selectedAirport) closeAirport(); else issFerme(); };
+const fermeFiche = () => { if (selectedHex) deselect(); else if (selectedAirport) closeAirport(); else issFerme(); }; // le carnet de vols reste ouvert : on regarde ses trajets
 map.on('click', (e) => { if (!e.planeHit) fermeFiche(); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
@@ -2328,6 +2333,7 @@ document.addEventListener('keydown', (e) => {
   else if (following && document.activeElement !== els.search) setFollow(false);
   else if (selectedHex && document.activeElement !== els.search) deselect();
   else if (selectedAirport && document.activeElement !== els.search) closeAirport();
+  else if (carnetOn()) CARNET.recule();
   else if (document.activeElement !== els.search) issFerme();
 });
 
@@ -2442,11 +2448,13 @@ function renderStatic() {
     <div class="fp-actions">
       <button class="follow${following ? ' on' : ''}" id="panel-follow" type="button" aria-pressed="${following}" title="${esc(followTitle())}">${ICON_LOCATE}<span>${followLabel()}</span></button>
       <button class="fp-share" id="panel-share" type="button" title="Partager un lien qui ouvre cet avion en 3D">${ICON_SHARE}<span>Partager</span></button>
+      <button class="fp-share fp-carnet" id="panel-carnet" type="button" title="J'ai pris ce vol : l'ajouter à mon carnet" aria-label="Ajouter ce vol à mon carnet">${ICON_CARNET}</button>
     </div>
     <figure class="fp-photo" id="fp-photo">${photoHtml(p)}</figure>`;
   $('panel-close').addEventListener('click', deselect);
   $('panel-follow').addEventListener('click', () => setFollow(!following));
   $('panel-share').addEventListener('click', sharePlane);
+  $('panel-carnet').addEventListener('click', () => ouvreCarnet({ avion: planes.get(selectedHex) }));
   $('panel-follow').addEventListener('pointerenter', Suivi3D.preload, { once: true }); // la 3D commence à se charger
   const img = els.panelStatic.querySelector('.fp-photo img');
   if (img) {
@@ -2932,6 +2940,83 @@ function semeMonde() {
   applyFilters();
 }
 
+// ---------------------------------------------------------------------
+// Mon carnet de vols (carnet.js), chargé au premier clic.
+// Bouton dans la barre du haut sur ordinateur, à droite de la carte sur téléphone
+// ---------------------------------------------------------------------
+const CarnetControl = L.Control.extend({
+  options: { position: 'bottomright' },
+  onAdd() {
+    const wrap = L.DomUtil.create('div', 'leaflet-bar carnet-ctl');
+    const btn = L.DomUtil.create('button', '', wrap);
+    btn.type = 'button';
+    btn.title = 'Mon carnet : les vols que j\'ai pris';
+    btn.setAttribute('aria-label', 'Mon carnet de vols');
+    btn.innerHTML = ICON_CARNET;
+    L.DomEvent.disableClickPropagation(wrap);
+    btn.addEventListener('click', () => ouvreCarnet());
+    return wrap;
+  },
+});
+map.addControl(new CarnetControl());
+document.getElementById('btn-carnet').addEventListener('click', () => ouvreCarnet());
+document.getElementById('lien-carnet').addEventListener('click', (e) => { e.preventDefault(); ouvreCarnet({ silence: true }); });
+// Simulateur de vol (simulateur.js) : chargé seulement quand on l'ouvre
+const ICON_PILOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4.500a2 2 0 0 1 4 0V11a2 2 0 0 1-4 0zM12 13v4M5 20.500c0-2 1.500-3.500 3.500-3.500h7c2 0 3.500 1.500 3.500 3.500z"/></svg>';
+const SimuControl = L.Control.extend({ // sur téléphone, la barre du haut n'a plus de place
+  options: { position: 'bottomright' },
+  onAdd() {
+    const wrap = L.DomUtil.create('div', 'leaflet-bar carnet-ctl');
+    const btn = L.DomUtil.create('button', '', wrap);
+    btn.type = 'button';
+    btn.title = 'Simulateur de vol';
+    btn.setAttribute('aria-label', 'Simulateur de vol');
+    btn.innerHTML = ICON_PILOTE;
+    L.DomEvent.disableClickPropagation(wrap);
+    btn.addEventListener('click', () => ouvreSimu());
+    return wrap;
+  },
+});
+map.addControl(new SimuControl());
+document.getElementById('btn-simu').addEventListener('click', () => ouvreSimu());
+document.getElementById('lien-simu').addEventListener('click', (e) => { e.preventDefault(); toggleSettings(false); ouvreSimu(); });
+async function chargeSimu() {
+  if (!Suivi3D.supported()) { noteToast('warn', '<b>Le simulateur est impossible ici.</b>', 'Ce navigateur ne sait pas afficher la 3D.'); return false; }
+  if (!window.SIMULATEUR) {
+    if (!document.getElementById('simu-css')) await new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { id: 'simu-css', rel: 'stylesheet', href: 'simulateur.css', onload: ok, onerror: ok })); });
+    for (const f of ['vol.js', 'flotte.js', 'simulateur.js']) await AVIONS3D.loadScript(f);
+  }
+  if (!window.SIMULATEUR) noteToast('warn', '<b>Le simulateur n\'a pas pu se charger.</b>', 'Vérifie ta connexion, puis réessaie.');
+  return Boolean(window.SIMULATEUR);
+}
+async function ouvreSimu(o) {
+  if (!(await chargeSimu())) return;
+  globeRetour = false;
+  if (following) setFollow(false);
+  if (globeOn()) GLOBE.ferme();
+  if (carnetOn()) CARNET.ferme();
+  SIMULATEUR.ouvre(o);
+}
+// Pendant le suivi en 3D : prendre les commandes de l'avion, là où il est à cet instant
+async function prendsCommandes() {
+  const p = selectedHex && planes.get(selectedHex);
+  if (!p || !(await chargeSimu())) return;
+  const etat = Suivi3D.etat();
+  if (!etat || p.hex !== selectedHex) return;
+  if (etat.ground) return noteToast('info', '<b>Cet avion est au sol.</b>', 'Attends qu\'il décolle, ou choisis une piste avec le bouton « Piloter ».');
+  globeRetour = false;
+  setFollow(false);
+  SIMULATEUR.reprends(p, etat);
+}
+// Retour du simulateur : la carte repart
+function simuFini() { map.invalidateSize(); scheduleRefresh(0); }
+
+async function ouvreCarnet(o) {
+  if (!window.CARNET) await AVIONS3D.loadScript('carnet.js');
+  if (!window.CARNET) return noteToast('warn', '<b>Le carnet n\'a pas pu se charger.</b>', 'Vérifie ta connexion, puis réessaie.');
+  CARNET.ouvre(o);
+}
+
 async function loadReplay() {
   if (replay.loading) return;
   replay.loading = true;
@@ -3174,6 +3259,7 @@ function openAirport(a) {
   toggleFeatured(false);
   toggleSettings(false);
   issFerme(true);
+  window.CARNET?.ferme(true);
   selectedAirport = a;
   els.panel.hidden = false;
   els.panel.scrollTop = 0;
@@ -3743,5 +3829,10 @@ openShared(); // lien partagé : l'avion s'ouvre directement en 3D
 atcInit(loadAirports()); // écoute du contrôle aérien (atc.js)
 issDemarre(); // station spatiale (iss.js)
 if (new URLSearchParams(location.search).has('globe')) ouvreGlobe(); // adresse « ?globe » : le globe s'ouvre tout seul
+if (new URLSearchParams(location.search).has('carnet')) ouvreCarnet(); // adresse « ?carnet »
+if (new URLSearchParams(location.search).has('pilote')) { // adresse « ?pilote », ou « ?pilote=a350&peinture=KLM » depuis le hangar
+  const q = new URLSearchParams(location.search);
+  ouvreSimu({ avion: q.get('pilote'), peinture: q.get('peinture') });
+}
 setTimeout(pollAlerts, 2500); // après le premier chargement de la carte
 setTimeout(() => pollMilitary(), 4000); // vols remarquables (« À la une »)

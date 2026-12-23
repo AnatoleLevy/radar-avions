@@ -183,7 +183,7 @@ const issLon = (lon) => lon + 360 * Math.round((map.getCenter().lng - lon) / 360
 
 function issBouge() {
   if (!iss.orbite || document.hidden) return;
-  const visible = (settings.iss || iss.ouvert) && !replay.active && !following;
+  const visible = (settings.iss || iss.ouvert) && !replay.active && !following && !carnetOn();
   if (!visible) { if (iss.marqueur) { iss.marqueur.remove(); iss.marqueur = null; } if (iss.lignes) { iss.lignes.remove(); iss.lignes = null; } return; }
   const x = issMaintenant(), ll = [x.lat, issLon(x.lon)], globe = globeOn(); // sur le globe, globe.js la dessine à sa vraie altitude
   if (globe) { iss.marqueur?.remove(); iss.lignes?.remove(); iss.marqueur = iss.lignes = null; }
@@ -255,6 +255,7 @@ function issOuvre(vole = true) {
   atcStop();
   if (selectedHex) deselect();
   if (selectedAirport) closeAirport();
+  window.CARNET?.ferme(true);
   iss.ouvert = true;
   els.panel.hidden = false;
   els.panel.scrollTop = 0;

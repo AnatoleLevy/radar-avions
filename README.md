@@ -18,7 +18,8 @@ pas de clé API, rien à payer.
 - Positions des avions (ADS-B) : [adsb.fi](https://adsb.fi), avec secours automatique sur
   [adsb.lol](https://adsb.lol) puis [airplanes.live](https://airplanes.live)
 - Départ / arrivée des vols : [adsbdb.com](https://www.adsbdb.com)
-- Lumières des villes, la nuit, sur le globe : [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/), image « Black Marble » de 2016
+- Lumières des villes, la nuit, sur le globe et sur l'image du carnet de vols : [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/), image « Black Marble » de 2016
+- Pistes du simulateur de vol (position, longueur, largeur) : [OurAirports](https://ourairports.com), domaine public
 - Orbite de la station spatiale : [celestrak.org](https://celestrak.org), avec secours sur [wheretheiss.at](https://wheretheiss.at)
 - Photos des appareils : [planespotters.net](https://www.planespotters.net) (photographe cité sous chaque photo)
 - Logos des compagnies : [pics.avs.io](https://pics.avs.io) (service gratuit, sans clé, non documenté officiellement : il peut changer ou disparaître)
@@ -91,6 +92,7 @@ Autres commandes possibles dans le dossier de l'application :
 | Réglages et filtres | Bouton à droite de la barre du haut : unités (m · km/h ou ft · nœuds), apparence (sombre, clair ou auto), couleur des avions (uniforme, altitude ou catégorie), filtres d'altitude et en vol / au sol. Un point jaune sur le bouton signale un filtre actif |
 | Partager un avion | Bouton **Partager** dans la fiche, ou pendant la vue 3D. Sur téléphone, la fenêtre de partage s'ouvre (WhatsApp, Messages…) ; sur ordinateur, le lien est copié |
 | Hangar 3D | Bouton **Hangar 3D** en haut de la carte, ou lien dans les réglages. Tous les avions du site, posés dans un hangar : tu tournes autour, tu changes leur peinture, tu entres dans le cockpit |
+| Piloter un avion | Bouton **Piloter** en haut de la carte (sur téléphone : le petit manche, à droite). Tu choisis un avion et une piste, puis tu décolles, tu voles et tu te poses |
 | Me localiser | Bouton viseur au-dessus du zoom, en bas à droite (ton navigateur te demande l'autorisation) |
 | État de la source | En haut à droite : point vert = adsb.fi, orange = source de secours, rouge = problème. Clique dessus pour le détail |
 
@@ -428,6 +430,24 @@ Bouton **globe**, à droite de la carte. L'adresse `?globe` l'ouvre directement
   ramène au globe. Le replay et les logos des compagnies restent sur la carte à plat.
 - Fichier : `public/globe.js`, chargé seulement au premier clic, avec MapLibre (déjà utilisé par le suivi en 3D).
 
+### Mon carnet de vols
+Bouton **Mon carnet** en haut de la page (sur téléphone : la petite valise, à droite de la carte). L'adresse `?carnet`
+l'ouvre directement.
+- **Ajouter un vol** : le départ et l'arrivée suffisent. La date peut être complète, réduite à l'année, ou vide. Avec un numéro
+  de vol, « Chercher » remplit la route **actuelle** de ce numéro (adsbdb.com) : à vérifier pour un vieux vol.
+- **Depuis la fiche d'un avion en direct** : la petite valise à côté de « Partager » reprend le vol, la compagnie, l'avion et la
+  date du jour.
+- **Trajets** sur la carte à plat et sur le globe, le plus court chemin entre les deux aéroports. Les avions en direct sont
+  masqués et mis en pause tant que le carnet est ouvert.
+- **Totaux** : distance en ligne directe ; heures estimées (830 km/h, plus une demi-heure par vol) ; pays (un territoire compte
+  avec son pays).
+- **Image à partager** : 1080 × 1350, dessinée dans le navigateur, sur une image de la Terre de nuit de la NASA.
+- **Où est-ce gardé ?** Dans le navigateur, sur l'appareil (clé `radar-carnet`), jamais sur le serveur. Le site en ligne et le site
+  local ont donc **chacun leur carnet**, comme deux appareils différents. « Sauvegarder » crée un fichier, « Reprendre une
+  sauvegarde » ajoute les vols absents sans rien effacer.
+- Fichiers : `public/carnet.js`, et `public/aeroports-carnet.json` (5 342 aéroports qui ont un code à trois lettres, dont quatre
+  fermés comme Berlin-Tegel ; noms de villes en français ajoutés à la main), chargés seulement à l'ouverture du carnet.
+
 ### Le hangar 3D
 
 La page `hangar.html` montre les 108 avions du site de près, sans suivre de vol.
@@ -442,8 +462,32 @@ La page `hangar.html` montre les 108 avions du site de près, sans suivre de vol
 - **Cockpit, hublot et moteurs** : les mêmes que dans la vue « Suivre cet avion ». L'avion est garé : ses écrans ne
   montrent aucun vol. Le V-22 garde ses moteurs arrêtés, car ses hélices toucheraient le sol.
 - **Un lien par avion** : l'adresse garde l'avion et la peinture, par exemple `…/hangar.html?avion=a350&peinture=QTR`.
-- **Ajouter un avion** : une ligne dans la liste `FAMILLES`, en haut de `public/hangar.js`.
+- **Piloter** : le bouton ouvre le simulateur de vol avec cet avion et cette peinture.
+- **Ajouter un avion** : une ligne dans la liste `FAMILLES`, en haut de `public/flotte.js` (liste commune avec le simulateur).
 - La page ne demande aucune position d'avion : elle n'utilise donc pas les sources ADS-B.
+
+### Le simulateur de vol
+Bouton **Piloter** en haut de la page (sur téléphone : le petit manche, à droite de la carte). L'adresse `?pilote` l'ouvre
+directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
+- **Choisir** : un avion parmi tous ceux du hangar (sauf les hélicoptères, le planeur, le drone et le V-22, qui volent
+  autrement), un aéroport parmi 4 466, un bout de piste, et le départ : décoller, se poser, ou déjà en vol.
+- **Prendre les commandes d'un vrai avion** : pendant la vue « Suivre cet avion », le bouton « Piloter » reprend l'avion là où
+  il est, avec sa vitesse et sa peinture. Le vrai vol continue sans toi.
+- **Clavier** : `↑ ↓` monter et descendre, `← →` tourner, `Z S` gaz, `F D` volets, `G` train, `Espace` freins (aérofreins en
+  vol), `A` vitesse automatique, `L` guide d'atterrissage, `C` vue, `M` son, `R` recommencer, `P` pause.
+- **Téléphone et tablette** : manche à droite, gaz à gauche, et un bouton pour chaque commande.
+- **Guide d'atterrissage** : une flèche mène à la piste assez longue la plus proche, puis des cadres bleus dessinent la bonne
+  pente. Les quatre feux à côté de la piste marchent comme les vrais : deux blancs et deux rouges, c'est la bonne hauteur.
+- **Aide au pilotage** (allumée au départ) : l'avion se remet à plat, garde sa vitesse et adoucit le contact. La cinquième
+  étoile de l'atterrissage se gagne sans elle.
+- **Ce qui est vrai** : le relief, les photos du sol, la place, la longueur et la largeur des pistes. **Ce qui est simplifié** :
+  les vitesses sont arrondies, il n'y a ni vent, ni carburant, ni autres avions, ni bâtiments en 3D. C'est fait pour
+  s'amuser, pas pour apprendre à piloter.
+- La peinture au sol des pistes et leurs lumières sont dessinées sur un modèle commun : le détail peut différer du vrai.
+  Courchevel manque : OurAirports ne donne pas les deux bouts de sa piste.
+- Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».
+- Fichiers : `public/simulateur.js`, `public/vol.js`, `public/flotte.js` et `public/pistes.json`, chargés seulement à
+  l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
 
 ### Écouter le contrôle aérien (ATC)
 
@@ -645,6 +689,12 @@ public/shapes.js     les silhouettes d'avions et quel type reçoit quelle forme
 public/ocean.js      le calcul des positions estimées au-dessus de l'Atlantique
 public/iss.js        la station spatiale : calcul de l'orbite, trajectoire, fiche et passages visibles
 public/globe.js      la Terre en globe 3D : avions, jour et nuit, station spatiale
+public/carnet.js     mon carnet de vols : saisie, trajets, totaux, sauvegarde, image
+public/aeroports-carnet.json  aéroports proposés dans le carnet (OurAirports, domaine public)
+public/simulateur.js  le simulateur de vol : écran de choix, commandes, pistes, instruments et sons (avec simulateur.css)
+public/vol.js        le modèle de vol du simulateur : forces, trajectoire, atterrissage
+public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
+public/flotte.js     la liste des avions du hangar et du simulateur
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
 public/airports.json    les grands aéroports du monde (OurAirports, domaine public)
 public/airports-atc.json   les aéroports à écouter (ATC) : fréquences et liens, à compléter librement

@@ -13,6 +13,8 @@ body.hangar { display: grid; grid-template: var(--bar) minmax(0, 1fr) / 312px mi
 
 .hg-btn { height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 13.5px; white-space: nowrap; }
 .hg-btn:hover:not(:disabled) { background: var(--surface-3); }
+a.hg-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; text-decoration: none; }
+a.hg-btn[hidden] { display: none; }
 .hg-btn:disabled { opacity: .45; cursor: default; }
 .hg-btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .hg-btn.main:hover { background: var(--accent); filter: brightness(1.08); }
@@ -98,7 +100,8 @@ body.hangar { display: grid; grid-template: var(--bar) minmax(0, 1fr) / 312px mi
   .hg-name h2 { font-size: 16px; }
   .hg-facts { gap: 4px 16px; margin: 8px 0 10px; }
   .hg-acts { display: grid; grid-template-columns: repeat(3, 1fr); }
-  .hg-acts .main { grid-column: 1 / -1; }
+  .hg-acts .main { grid-column: span 2; order: -2; } #hg-fly { order: -1; }
+  .hg-acts:has(#hg-fly[hidden]) .main { grid-column: 1 / -1; }
   .hg-paints { inset: auto 0 0; width: auto; max-height: min(62%, 520px); border-radius: 16px 16px 0 0; }
 }
 /* Téléphone couché : peu de hauteur */

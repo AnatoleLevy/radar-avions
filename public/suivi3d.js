@@ -17,6 +17,9 @@
 //      de pilotage ou à un hublot (intérieurs dessinés par cabine.js).
 //  Si la 3D est impossible (vieux navigateur, bibliothèques injoignables), le suivi
 //  continue sur la carte normale.
+//
+//  Le simulateur de vol (simulateur.js) se sert de la même vue : il donne un « pilote », qui calcule
+//  la position de l'avion à la place des étapes 1 et 2.
 // =====================================================================
 'use strict';
 
@@ -61,6 +64,7 @@ window.Suivi3D = (function () {
   let phase = 'off';   // 'off' | 'loading' (le suivi se fait sur la carte normale) | 'on'
   let session = 0;     // change à chaque ouverture et fermeture : les réponses en retard sont ignorées
   let hex = null;
+  let pilote = null;   // simulateur de vol : calcule la position de l'avion à la place des données reçues
   let view = null;     // carte MapLibre + scène Three.js de la session
   let ui = null;       // éléments de la page
   let raf = 0;
@@ -198,7 +202,7 @@ window.Suivi3D = (function () {
 
   async function poll() {
     clearTimeout(pollTimer);
-    if (phase === 'off' || polling || document.hidden) return;
+    if (phase === 'off' || pilote || polling || document.hidden) return;
     const my = session;
     const startedAt = Date.now();
     polling = true;
@@ -268,32 +272,38 @@ window.Suivi3D = (function () {
   // le relief, mais disponible même sous l'avion (hors de l'image) ou quand le relief est coupé
   // =====================================================================
   const DEM_Z = 9;
-  const demTiles = new Map(); // "x/y" -> hauteurs de la tuile (null pendant le chargement ou en cas d'échec)
+  const DEM_FIN = 12; // simulateur : la hauteur la plus précise, pour rouler et se poser
+  const demTiles = new Map(); // "zoom/x/y" -> hauteurs de la tuile (null pendant le chargement ou en cas d'échec)
   let demLoaded = 0;
-  function groundAt(x, y) {
-    const n = 1 << DEM_Z;
+  function groundAt(x, y, zoom = DEM_Z) {
+    const n = 1 << zoom;
     const px = (((x % 1) + 1) % 1) * n, py = clamp(y, 0, 0.999999) * n;
-    const tx = Math.floor(px), ty = Math.floor(py), key = `${tx}/${ty}`;
+    const tx = Math.floor(px), ty = Math.floor(py), key = `${zoom}/${tx}/${ty}`;
     const tile = demTiles.get(key);
     if (tile === undefined) {
       demTiles.set(key, null);
       if (demTiles.size > 40) demTiles.delete(demTiles.keys().next().value);
       loadDem(key);
     }
-    return tile ? tile[Math.floor((py - ty) * RELIEF_PX) * RELIEF_PX + Math.floor((px - tx) * RELIEF_PX)] : null;
+    if (!tile) return null;
+    const u = (px - tx) * RELIEF_PX, v = (py - ty) * RELIEF_PX;
+    if (zoom === DEM_Z) return tile[Math.floor(v) * RELIEF_PX + Math.floor(u)];
+    // Hauteur précise : moyenne des quatre points voisins, pour un sol sans marches
+    const i = clamp(Math.floor(u - 0.5), 0, RELIEF_PX - 2), j = clamp(Math.floor(v - 0.5), 0, RELIEF_PX - 2), a = clamp(u - 0.5 - i, 0, 1), b = clamp(v - 0.5 - j, 0, 1), k = j * RELIEF_PX + i;
+    return lerp(lerp(tile[k], tile[k + 1], a), lerp(tile[k + RELIEF_PX], tile[k + RELIEF_PX + 1], a), b);
   }
   async function loadDem(key) {
     const out = new Float32Array(RELIEF_PX * RELIEF_PX);
     try {
-      const [x, y] = key.split('/');
-      const res = await fetch(RELIEF_URL.replace('{z}', DEM_Z).replace('{x}', x).replace('{y}', y));
+      const [z, x, y] = key.split('/');
+      const res = await fetch(RELIEF_URL.replace('{z}', z).replace('{x}', x).replace('{y}', y));
       if (res.status !== 404) { // 404 : pleine mer, hauteur 0
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const img = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
         const c = Object.assign(document.createElement('canvas'), { width: RELIEF_PX, height: RELIEF_PX }).getContext('2d', { willReadFrequently: true });
         c.drawImage(img, 0, 0, RELIEF_PX, RELIEF_PX);
         const { data } = c.getImageData(0, 0, RELIEF_PX, RELIEF_PX);
-        for (let i = 0; i < out.length; i++) out[i] = Math.max(0, data[i * 4] * 256 + data[i * 4 + 1] + data[i * 4 + 2] / 256 - 32768);
+        for (let i = 0; i < out.length; i++) { const h = data[i * 4] * 256 + data[i * 4 + 1] + data[i * 4 + 2] / 256 - 32768; out[i] = h < 0 ? 0.01 : h; } // 0 tout rond : la mer ; sous le niveau de la mer (Pays-Bas) : presque 0
       }
       demTiles.set(key, out);
       demLoaded++;
@@ -411,7 +421,7 @@ window.Suivi3D = (function () {
   const SIDES = { arriere: 0, gauche: 90, droite: -90, avant: 180 }; // direction du regard par rapport au cap
   // Vue de départ, pour lire le nom de la compagnie (0 = derrière, 90 = côté gauche) : de trois quarts arrière,
   // ou de trois quarts avant quand l'avion laisse une traînée blanche, pour la voir partir au loin
-  const opening = () => (wakeSeen() ? 150 : 60);
+  const opening = () => (pilote ? 0 : wakeSeen() ? 150 : 60);
   const cam = { az: 0, azTo: 0, angle: 14, angleTo: 14, dist: 0, distTo: 0, hdg: 0, lift: 0 };
   let sizeM = 38; // plus grande dimension de l'avion suivi
   // Vue de près d'un moteur : k passe de 0 (on regarde l'avion) à 1 (on regarde le moteur) ; x, y, z : écart en mètres
@@ -433,6 +443,7 @@ window.Suivi3D = (function () {
   const pad = { left: 0, top: 0, bottom: 0 }; // rejoint « box » en douceur
   function measure() {
     const r = ui.root.getBoundingClientRect(), phone = innerWidth <= 760;
+    if (pilote) { box = { left: 0, top: 0, bottom: 0, full: r.height || innerHeight, total: r.width || innerWidth }; return; }
     const left = !phone && !els.panel.hidden ? Math.round(els.panel.getBoundingClientRect().right) : 0;
     const top = ui.hud.getBoundingClientRect().bottom - r.top;
     const foot = ui.foot.getBoundingClientRect(), ctl = ui.ctl.getBoundingClientRect();
@@ -442,6 +453,7 @@ window.Suivi3D = (function () {
 
   // Avion : tourné selon son cap, incliné selon sa montée et ses virages. Axes : gauche, haut, avant.
   function planeAxes(THREE) {
+    if (pilote) return pilote.axes().map((a) => new THREE.Vector3(...a));
     const ch = Math.cos(pose.hdg * RAD), sh = Math.sin(pose.hdg * RAD);
     const slope = Math.atan2((pose.vs * FT_TO_M / 60) * opts.k, Math.max(25, (pose.gs || 0) * KT_MS)) * pose.air;
     const th = clamp(slope, -28 * RAD, 28 * RAD), ro = pose.roll * RAD;
@@ -466,6 +478,7 @@ window.Suivi3D = (function () {
 
   // Hauteur de l'avion à l'écran (mètres au-dessus du niveau de la mer, exagération comprise)
   function placeHeight(dt) {
+    if (pilote) return; // le simulateur calcule lui-même la hauteur
     const { m } = view, k = opts.k;
     const dem = groundAt(pose.x, pose.y);
     const real = (pose.alt + pose.off) * FT_TO_M;
@@ -483,7 +496,7 @@ window.Suivi3D = (function () {
     cam.az += turn(cam.az, cam.azTo) * part(dt, 0.35);
     cam.angle += (cam.angleTo - cam.angle) * part(dt, 0.25);
     cam.dist *= Math.pow(cam.distTo / cam.dist, part(dt, 0.25));
-    cam.hdg += turn(cam.hdg, pose.hdg) * part(dt, 1.1); // la caméra suit les virages avec un peu de souplesse
+    cam.hdg += turn(cam.hdg, pose.hdg) * part(dt, pilote ? 0.7 : 1.1); // la caméra suit les virages avec un peu de souplesse
     const { m } = view;
     placeHeight(dt);
 
@@ -605,7 +618,8 @@ window.Suivi3D = (function () {
     if (cabin) { cabin.groupe.visible = mode === 'hublot'; cabin.groupe.scale.x = side; cabin.groupe.position.set(cabin.pos[0] * side, cabin.pos[1], cabin.pos[2]); }
     view.root.visible = !(mode === 'cockpit' && view.rooms.cockpit.own);
     for (const o of view.rooms?.cockpit?.hidden || []) o.visible = mode !== 'cockpit';
-    view.trail.visible = view.marks.visible = !inside();
+    view.trail.visible = !inside() && !pilote;
+    view.marks.visible = !inside();
     ui.root.classList.toggle('v3d-in', inside());
     if (inside()) {
       look.base = baseFov(roomFor(mode));
@@ -617,6 +631,7 @@ window.Suivi3D = (function () {
     }
     syncControls();
     measure();
+    pilote?.vue?.(mode);
   }
 
   // Ce que les écrans du cockpit affichent : seulement des valeurs transmises ou calculées à partir d'elles
@@ -634,12 +649,12 @@ window.Suivi3D = (function () {
       }
       const p = planes.get(hex);
       dataSlow = { trace: path.filter((_, i) => i % step === 0), aeroports: ports.sort((a, b) => Math.hypot(a[1], a[2]) - Math.hypot(b[1], b[2])).slice(0, 14),
-        nom: ui.name.textContent, type: p && SHAPES.typeTrusted(p.ac) ? p.ac.t : '', immat: p && callsignOf(p.ac) ? p.ac.r : '' };
+        nom: ui.name.textContent, type: p && SHAPES.typeTrusted(p.ac) ? p.ac.t : '', immat: p && callsignOf(p.ac) ? p.ac.r : '', ...pilote?.fiche };
     }
     const level = pose.ground || Math.abs(pose.vs) < 100;
     const slope = Math.atan2(pose.vs * FT_TO_M / 60, Math.max(25, (pose.gs || 0) * KT_MS)) / RAD * pose.air;
-    return { ...dataSlow, roulis: pose.roll, assiette: clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: pose.gs || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0, lat: pose.lat, lon: pose.lon, train: view.gearOut, arrete: view.power < 0.01,
-      altTxt: pose.ground ? 'Au sol' : vAlt(Math.round(pose.alt))[0], vitTxt: vSpeed(pose.gs)[0], vsTxt: pose.ground ? '—' : vVRate(level ? 0 : Math.round(pose.vs / 10) * 10)[0] };
+    return { ...dataSlow, roulis: pose.roll, assiette: pilote ? pilote.assiette() : clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: (pilote ? pose.vi : pose.gs) || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0, lat: pose.lat, lon: pose.lon, train: view.gearOut, arrete: view.power < 0.01,
+      altTxt: pose.ground ? 'Au sol' : vAlt(Math.round(pose.alt))[0], vitTxt: vSpeed(pilote ? pose.vi : pose.gs)[0], vsTxt: pose.ground ? '—' : vVRate(level ? 0 : Math.round(pose.vs / 10) * 10)[0] };
   }
 
   function moveInside(dt) {
@@ -714,6 +729,8 @@ window.Suivi3D = (function () {
     a139: 'A139 A169 A189 A109 S76 EC75 B412 B212 B222 B230 UH1 H1 LYNX WILD',
     turboprop: 'AT72 AT73 AT75 AT76', at45: 'AT43 AT44 AT45 AT46', dh8d: 'DH8A DH8B DH8C DH8D',
   }).flatMap(([nom, types]) => types.split(' ').map((t) => [t, nom])));
+  // Le simulateur ne sait pas faire voler ces modèles : hélicoptères, planeurs, drones
+  const SANS_PILOTE = /^(heli|h145|dauphin|ecureuil|b407|r44|a139|nh90|h60|h47|h64|v22|glider|drone|vehicle)$/;
   function modelFor(p) {
     const t = SHAPES.typeTrusted(p.ac) ? String(p.ac.t || '').toUpperCase() : '';
     if (EXACT.has(t)) return EXACT.get(t);
@@ -877,6 +894,7 @@ window.Suivi3D = (function () {
   }
   // Même trajet, posé à plat sur le sol (dessiné par la carte, il épouse le relief)
   function groundLine(id, pts) {
+    if (pilote) return;
     const src = view.m.getSource(id);
     if (src) src.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts.length > 1 ? pts.map((q) => [lonOf(q.mx), latOf(q.my)]) : [[0, 0], [0, 0]] } });
   }
@@ -1048,6 +1066,7 @@ window.Suivi3D = (function () {
 
   // Régime des moteurs (0 à 1). C'est une déduction : les données ne le disent pas.
   function powerNow() {
+    if (pilote) return pilote.regime();
     const v = pose.gs || 0;
     if (pose.ground) return v > 50 ? 1 : v > 1 ? 0.3 : 0; // décollage ou atterrissage, roulage, arrêt
     return pose.vs > 300 ? 1 : pose.vs < -300 ? 0.6 : 0.85; // montée, descente, palier
@@ -1056,6 +1075,11 @@ window.Suivi3D = (function () {
 
   // Couleurs et taille réelle de l'avion suivi
   function dressModel(THREE, gltf, p, name) {
+    if (pilote?.habille) {
+      const { sizeM: size, ...dressed } = pilote.habille(THREE, gltf);
+      sizeM = size;
+      return dressed;
+    }
     const cat = categoryOf(p.ac);
     const livery = paintFor(THREE, gltf.scene, p, cat); // peinture de la compagnie (livrees.js)
     const colors = { derive: CATS[cat].color, ...(cat === 'military' ? {} : { gris: '#f2f4f7' }), ...livery?.couleurs }; // les avions gris sont militaires
@@ -1218,7 +1242,7 @@ window.Suivi3D = (function () {
     m.setSky(night
       ? { 'sky-color': '#0d1422', 'horizon-color': '#33415a', 'fog-color': haze, 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 }
       : { 'sky-color': '#4a8fd4', 'horizon-color': '#dcebf7', 'fog-color': haze, 'sky-horizon-blend': 0.75, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 });
-    ui.attrib.innerHTML = `<a href="https://maplibre.org">MapLibre</a> | ${def.attribution}${opts.relief ? `, ${RELIEF_COPY}` : ''} | Avions : <span></span>`;
+    ui.attrib.innerHTML = `<a href="https://maplibre.org">MapLibre</a> | ${def.attribution}${opts.relief ? `, ${RELIEF_COPY}` : ''} | ${pilote ? 'Pistes : OurAirports' : 'Avions : '}<span></span>`;
     updateName();
   }
 
@@ -1255,6 +1279,7 @@ window.Suivi3D = (function () {
         <div class="v3d-foot">
           <button class="v3d-stop" type="button">${ICON_CLOSE}<span>Arrêter le suivi</span></button>
           <button class="v3d-share" type="button" aria-label="Partager cet avion" title="Partager un lien qui ouvre cet avion en 3D">${ICON_SHARE}<span>Partager</span></button>
+          <button class="v3d-share v3d-fly" type="button" aria-label="Prendre les commandes" title="Simulateur : prends les commandes de cet avion, là où il est">${ICON_PILOTE}<span>Piloter</span></button>
           <button class="v3d-more" type="button" aria-label="Réglages de la vue" title="Réglages de la vue" aria-controls="v3d-ctl">${ICON_TUNE}</button>
         </div>
       </div>
@@ -1285,6 +1310,8 @@ window.Suivi3D = (function () {
     };
     q('.v3d-stop').addEventListener('click', () => setFollow(false));
     q('.v3d-share').addEventListener('click', () => sharePlane());
+    ui.fly = q('.v3d-fly');
+    ui.fly.addEventListener('click', () => prendsCommandes());
     ui.more = q('.v3d-more');
     ui.engine = q('.v3d-engine');
     ui.engine.addEventListener('click', () => lookAtEngine(!focus.on));
@@ -1435,13 +1462,13 @@ window.Suivi3D = (function () {
     const real = lastTs ? (ts - lastTs) / 1000 : 0, dt = Math.min(0.5, real);
     lastTs = ts;
     if (!S.length) return;
-    advance(dt, real);
+    if (pilote) pilote.avance(Math.min(real, 0.1), pose); else advance(dt, real);
     if (inside()) { moveInside(dt); roomFor(look.mode).maj(cockpitData(ts), ts); } else moveCamera(dt);
     growTrail(ts);
     growWake();
     AVIONS3D.turnEngines(view, powerNow(), dt, inside());
     // Train sorti au sol et en finale. C'est une déduction : les données ne le disent pas.
-    const out = pose.air < 0.99 || (pose.height != null && (pose.height < 60 || (pose.height < 500 && pose.vs < 200))) ? 1 : 0;
+    const out = pilote ? pilote.train() : pose.air < 0.99 || (pose.height != null && (pose.height < 60 || (pose.height < 500 && pose.vs < 200))) ? 1 : 0;
     view.gearOut += (out - view.gearOut) * part(dt, 0.8);
     for (const g of view.gear) { g.visible = view.gearOut > 0.03; g.scale.y = view.gearOut; }
     if (ts - slowAt > 60000 || !slowAt) { slowAt = ts; placeSun(); }
@@ -1474,9 +1501,13 @@ window.Suivi3D = (function () {
 
   let openedAt = 0;
   // Renvoie false si la 3D est impossible : le suivi se fait alors sur la carte normale
-  async function open(p) {
+  // conduite : { pilote, modele } quand c'est le simulateur qui ouvre la vue
+  let kept = null; // réglages de la vue, repris après le simulateur
+  async function open(p, conduite = null) {
     const my = ++session;
-    hex = p.hex;
+    hex = conduite ? 'simulateur' : p.hex; // le simulateur ne se mélange jamais aux avions en direct
+    pilote = conduite?.pilote || null;
+    if (pilote) { kept ||= { ...opts }; Object.assign(opts, { k: 1, relief: true, ground: 'satellite' }); }
     phase = 'loading';
     openedAt = Date.now();
     S = []; T = 0; lag = 0; transit = 0; arrivals = []; pose = null; misses = 0; lost = false; outage = false; okAt = Date.now();
@@ -1485,12 +1516,12 @@ window.Suivi3D = (function () {
     const giveUp = new Promise((_, no) => { setTimeout(() => no(new Error('trop long')), LOAD_TIMEOUT_MS); });
     const L3 = await Promise.race([loadLibs(), giveUp]);
     if (my !== session) return true;
-    let name = modelFor(p);
+    let name = conduite?.modele || modelFor(p);
     const gltf = await Promise.race([loadModel(L3, name).catch(() => { name = 'narrow'; return loadModel(L3, name); }), giveUp]);
     if (my !== session) return true;
 
     // Compagnies régionales américaines : la photo dit pour qui vole l'avion, on l'attend un court instant
-    if (window.LIVREES?.partagee(airlineCode(p.ac))) {
+    if (!pilote && window.LIVREES?.partagee(airlineCode(p.ac))) {
       for (let i = 0; i < 20 && (photoCache.get(hex)?.loading || !photoCache.has(hex)); i++) await new Promise((ok) => { setTimeout(ok, 100); });
       if (my !== session) return true;
     }
@@ -1522,6 +1553,7 @@ window.Suivi3D = (function () {
     view.trail = new THREE.Group();
     for (const k of ['pastRibbon', 'oldRibbon', 'liveRibbon']) { view[k] = makeRibbon(THREE, 2.2); view[k].visible = false; view.trail.add(view[k]); }
     view.scene.add(view.trail);
+    view.trail.visible = !pilote; // au simulateur, le trait passerait dans la caméra
     view.model = name;
     view.wake = buildWake(THREE);
     buildMarks(THREE, p.shape);
@@ -1547,17 +1579,20 @@ window.Suivi3D = (function () {
     applyGround();
     applyRelief();
     buildPast();
-    showControls(opts.panel ?? innerWidth > 1040, false);
+    ui.root.classList.toggle('pilote', Boolean(pilote));
+    ui.fly.hidden = SANS_PILOTE.test(name);
+    showControls(!pilote && (opts.panel ?? innerWidth > 1040), false);
     advance(0, 0);
+    pilote?.debut(pose, view);
     hudAt = 0; updateHud(performance.now()); // valeurs affichées avant de mesurer la place libre
     measure();
     Object.assign(pad, { left: box.left, top: box.top, bottom: box.bottom });
     Object.assign(focus, { on: false, k: 0, x: 0, y: 0, z: 0 });
     Object.assign(look, { mode: 'dehors', side: 1 });
     ui.root.classList.remove('v3d-in'); ui.cut.classList.remove('on'); postJob = null;
-    Object.assign(cam, { az: 0, azTo: opening(), angle: 30, angleTo: 14, hdg: headingOf(p.ac), lift: 0 });
+    Object.assign(cam, { az: 0, azTo: opening(), angle: pilote ? 9 : 30, angleTo: pilote ? 9 : 14, hdg: headingOf(p.ac), lift: 0 });
     cam.distTo = startDist();
-    cam.dist = cam.distTo * 4; // petite entrée en scène : la caméra s'approche
+    cam.dist = cam.distTo * (pilote ? 1.6 : 4); // petite entrée en scène : la caméra s'approche
     phase = 'on';
     lastTs = 0; slowAt = 0; smooth = freshSmooth();
     view.shownAt = performance.now();
@@ -1575,7 +1610,10 @@ window.Suivi3D = (function () {
     clearTimeout(cutTimer);
     cancelAnimationFrame(raf);
     document.body.classList.remove('v3d-on');
-    if (ui) ui.root.hidden = true;
+    if (ui) { ui.root.hidden = true; ui.root.classList.remove('pilote'); }
+    pilote?.fin?.();
+    pilote = null;
+    if (kept) { Object.assign(opts, kept); kept = null; }
     if (view) {
       for (const mat of view.mats) mat.dispose();
       view.blur?.map.dispose();
@@ -1591,7 +1629,7 @@ window.Suivi3D = (function () {
 
   // Flèches : tourner autour de l'avion ; + et − : zoomer
   document.addEventListener('keydown', (e) => {
-    if (phase !== 'on' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, [contenteditable]')) return;
+    if (phase !== 'on' || pilote || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, [contenteditable]')) return;
     const [a, b] = distRange();
     const moves = inside() ? {
       ArrowLeft: () => lookBy(6, 0), ArrowRight: () => lookBy(-6, 0), ArrowUp: () => lookBy(0, 4), ArrowDown: () => lookBy(0, -4), '+': () => fovBy(1 / 1.2), '-': () => fovBy(1.2),
@@ -1620,7 +1658,14 @@ window.Suivi3D = (function () {
   window.addEventListener('online', () => { if (phase !== 'off') poll(); });
 
   return {
-    open, close, supported, refreshLook, loadMap, couchesFond,
+    open, close, supported, refreshLook, loadMap, couchesFond, modelFor,
+    // Pour le simulateur : hauteur du sol, changement de vue, ruban de couleur, calculs de carte
+    outils: {
+      groundAt, DEM_FIN, setMode, makeRibbon, mercX, mercY, lonOf, latOf, perMetre, pixel: () => view.pxm,
+      racine: () => ui.root, places: () => view.seats, mode: () => look.mode, taille: () => sizeM, recentre: () => { cam.azTo = 0; cam.angleTo = 9; cam.distTo = startDist(); },
+    },
+    // Où en est l'avion suivi : le simulateur peut prendre les commandes à cet instant
+    etat: () => (phase === 'on' && pose && !pilote && !lost ? { lat: pose.lat, lon: pose.lon, z: pose.z, hdg: pose.hdg, gs: pose.gs || 0, vs: pose.vs, roll: pose.roll, ground: pose.ground, height: pose.height } : null),
     preload: () => { if (supported()) loadLibs().catch(() => {}); },
     active: () => phase !== 'off', // le suivi 3D gère lui-même les demandes de positions
     visible: () => phase === 'on', // la vue 3D couvre la carte

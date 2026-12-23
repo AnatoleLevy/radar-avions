@@ -120,7 +120,7 @@ window.GLOBE = (function () {
   // Place prise par la fiche : à gauche sur un grand écran, en bas sur un téléphone
   const marge = () => {
     const ouverte = !els.panel.hidden, large = innerWidth > 760;
-    return { top: 0, right: 0, left: ouverte && large ? 370 : 0, bottom: ouverte && !large ? Math.round(ui.h * 0.5) : 0 };
+    return { top: 0, right: 0, left: ouverte && large ? 370 : 0, bottom: ouverte && !large ? Math.round(ui.h * (els.panel.classList.contains('mini') ? 0.12 : 0.5)) : 0 };
   };
   function va(ll, z, o = {}) {
     const p = L.latLng(ll), duree = (o?.duration ?? 0.8) * 1000, c = { center: [p.lng, p.lat], padding: marge() };
@@ -198,6 +198,19 @@ window.GLOBE = (function () {
     return out;
   }
 
+  // Carnet de vols (carnet.js) : ses trajets et ses aéroports, tant qu'il est ouvert
+  let ports = [];
+  function poseCarnet() {
+    if (phase !== 'on') return;
+    const t = window.CARNET?.traces(), sombre = opts.fond === 'satellite' || effectiveTheme() === 'dark', c = sombre ? '#ffd23f' : '#b45309', fort = sombre ? '#ffffff' : '#15181c';
+    ports = t ? t.ports : [];
+    m.getSource('carnet').setData(points(t ? [
+      ...t.lignes.map((l) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: l.pts.map(([la, lo]) => [lo, la]) }, properties: { c: l.choisi ? fort : c, e: (l.choisi ? 3 : 2) + Math.min(l.n - 1, 4) * 0.5, z: l.choisi ? 1 : 0 } })),
+      ...ports.map((p) => lieu(p.lat, p.lon, {})),
+    ] : []));
+    m.triggerRepaint();
+  }
+
   const zoomVers = (...paires) => ['interpolate', ['linear'], ['zoom'], ...paires];
   function couches() {
     m.addSource('avions', { type: 'geojson', data: points([]) });
@@ -213,6 +226,11 @@ window.GLOBE = (function () {
       id: 'aeroports', type: 'circle', source: 'aeroports', minzoom: 2.6,
       paint: { 'circle-radius': zoomVers(2.6, 1, 6, TOUCH ? 4.5 : 3.5), 'circle-color': '#ffffff', 'circle-stroke-color': '#1b1f24', 'circle-stroke-width': zoomVers(2.6, 0.4, 6, 1.5), 'circle-pitch-alignment': 'map' },
     });
+    const carnet = (id, paint) => ({ id, type: 'line', source: 'carnet', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'z'] }, paint: { 'line-color': ['get', 'c'], ...paint } });
+    m.addSource('carnet', { type: 'geojson', data: points([]), tolerance: 0.1 });
+    m.addLayer(carnet('carnet-halo', { 'line-width': 10, 'line-opacity': 0.18, 'line-blur': 4 }));
+    m.addLayer(carnet('carnet', { 'line-width': ['get', 'e'] }));
+    m.addLayer({ id: 'carnet-bouts', type: 'circle', source: 'carnet', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': '#ffffff', 'circle-stroke-color': '#15181c', 'circle-stroke-width': 1.5 } });
     m.addLayer(ligne('trajets', false));
     m.addLayer(ligne('trajets-tirets', true));
     m.addLayer({
@@ -232,7 +250,7 @@ window.GLOBE = (function () {
     poseAeroports();
   }
   function poseAeroports() {
-    if (phase !== 'off') m?.getSource('aeroports')?.setData(points(settings.airports ? airportList.map((a) => lieu(a[5], a[6], { a: a[0] })) : []));
+    if (phase !== 'off') m?.getSource('aeroports')?.setData(points(settings.airports && !carnetOn() ? airportList.map((a) => lieu(a[5], a[6], { a: a[0] })) : []));
   }
 
   // Fond : photos satellite (noms de pays et de villes par-dessus la nuit), ou le plan choisi dans les réglages
@@ -393,7 +411,14 @@ window.GLOBE = (function () {
       x.beginPath(); x.arc(q[0], q[1], hasAlert(p.ac) ? 14 + 4 * Math.sin(performance.now() / 250) : 15, 0, 7); x.stroke();
       if (choisi || m.getZoom() > 3.5) etiquette(x, callsignOf(p.ac) || p.ac.r || p.hex.toUpperCase(), q[0], q[1] + 21);
     }
-    if (!iss.orbite || !(settings.iss || iss.ouvert) || following) return;
+    const pris = [];
+    for (const p of ports) { // codes des aéroports du carnet, les plus visités d'abord, sans se chevaucher
+      const q = place(p.lat, p.lon);
+      if (!q || pris.some((o) => Math.abs(o[0] - q[0]) < 36 && Math.abs(o[1] - q[1]) < 19)) continue;
+      pris.push(q);
+      etiquette(x, p.l[0], q[0], q[1] + 7);
+    }
+    if (!iss.orbite || !(settings.iss || iss.ouvert) || following || carnetOn()) return;
     const t0 = issHeure();
     if (!orbite || orbite.de !== iss.orbite || t0 - orbite.at > 20000) {
       const pts = [];
@@ -466,6 +491,7 @@ window.GLOBE = (function () {
     root.innerHTML = `<canvas></canvas><div class="globe-carte"></div><canvas></canvas><div class="globe-bulle plane-tip" hidden></div>
       <div class="globe-ctl"><div class="leaflet-bar">${b('carte', 'Revenir à la carte à plat', ICONES.carte)}</div>
         <div class="leaflet-bar">${b('tourne', 'Faire tourner la Terre', ICONES.tourne)}${b('nuit', 'Jour et nuit', ICONES.nuit)}${b('fond', 'Photos satellite ou plan', ICONES.fond)}</div>
+        <div class="leaflet-bar carnet-ctl">${b('carnet', 'Mon carnet : les vols que j\'ai pris', '')}</div>
         <div class="leaflet-bar">${b('moi', 'Ma position', '')}</div>
         <div class="leaflet-bar">${b('plus', 'Zoomer', ICONES.plus)}${b('moins', 'Dézoomer', ICONES.moins)}</div></div>
       <div class="v3d-attrib"></div>`;
@@ -474,12 +500,13 @@ window.GLOBE = (function () {
     ui = { root, carte: root.querySelector('.globe-carte'), ciel: c1.getContext('2d'), dessus: c2.getContext('2d'), bulle: root.querySelector('.globe-bulle'), attrib: root.querySelector('.v3d-attrib'), boutons: {} };
     for (const e of root.querySelectorAll('[data-b]')) ui.boutons[e.dataset.b] = e;
     ui.boutons.moi.innerHTML = ICON_LOCATE;
+    ui.boutons.carnet.innerHTML = ICON_CARNET;
     ui.boutons.moi.classList.add('locate-btn');
     const clic = {
-      carte: () => ferme(), tourne: () => fait(!tourne), moi: () => locateMe(ui.boutons.moi),
+      carte: () => ferme(), tourne: () => fait(!tourne), moi: () => locateMe(ui.boutons.moi), carnet: () => ouvreCarnet(),
       plus: () => m.zoomTo(Math.min(ZMAX, m.getZoom() + 1)), moins: () => m.zoomTo(Math.max(ZMIN, m.getZoom() - 1)),
       nuit: () => { opts.nuit = !opts.nuit; garde(); chargeNuit(); poseFond(); etats(); },
-      fond: () => { opts.fond = opts.fond === 'satellite' ? 'plan' : 'satellite'; garde(); poseFond(); poseAvions(); etats(); },
+      fond: () => { opts.fond = opts.fond === 'satellite' ? 'plan' : 'satellite'; garde(); poseFond(); poseAvions(); poseCarnet(); etats(); },
     };
     root.querySelector('.globe-ctl').addEventListener('click', (e) => { const x = e.target.closest('[data-b]'); if (x && phase === 'on') clic[x.dataset.b](); });
     // La fiche s'ouvre ou se ferme : le globe se décale pour rester visible
@@ -576,6 +603,7 @@ window.GLOBE = (function () {
       applyFilters();
       issBouge();
       semeMonde();
+      window.CARNET?.dessine();
       raf = requestAnimationFrame(image);
       const but = { center: [c.lng, c.lat], zoom: entier, padding: marge() };
       if (anime) { enVol = true; m.easeTo({ ...but, duration: 2600, easing: (t) => 1 - (1 - t) ** 3 }); } else { m.jumpTo(but); }
@@ -593,7 +621,7 @@ window.GLOBE = (function () {
     phase = 'off';
     cancelAnimationFrame(raf);
     clearTimeout(attente);
-    attente = 0; enVol = false; M = cam = vue = pxIss = null;
+    attente = 0; enVol = false; M = cam = vue = pxIss = null; ports = [];
     if (ui) { fait(false); ui.root.hidden = true; ui.fond = null; ui.bulle.hidden = true; }
     document.body.classList.remove('globe-on');
     m?.remove();
@@ -606,7 +634,9 @@ window.GLOBE = (function () {
     if (bouge) map.setView([clamp(fin.c.lat, -80, 80), fin.c.lng], Math.max(map.getMinZoom(), Math.round((fin.z + 1) * 2) / 2), { animate: false, reset: true });
     else map.fire('moveend');
     issBouge();
+    window.CARNET?.dessine();
   }
 
-  return { ouvre, ferme, avions, actif: () => phase === 'on', refait: () => { if (phase === 'on') { poseFond(); poseAeroports(); poseAvions(); } } };
+  return { ouvre, ferme, avions, actif: () => phase === 'on', refait: () => { if (phase === 'on') { poseFond(); poseAeroports(); poseAvions(); poseCarnet(); } },
+    carnet: poseCarnet, decale: () => { if (phase === 'on') m.easeTo({ padding: marge(), duration: 300 }); } };
 })();

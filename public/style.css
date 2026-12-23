@@ -676,6 +676,7 @@ body { -webkit-tap-highlight-color: transparent; }
   .topbar { gap: 10px; }
   .brand-name { display: none; }
 }
+@media (min-width: 761px) and (max-width: 940px) { .topbar .featured-btn span { display: none; } } /* sinon la recherche n'a plus de place */
 
 /* ---------------- Position approximative (avion qui n'émet pas son GPS) ---------------- */
 .plane.approx { opacity: .75; }
@@ -946,4 +947,87 @@ body.globe-on #map { visibility: hidden; }
   body.globe-on #stats-rows, body.globe-on #legend, body.globe-on .stats-head .chev { display: none; }
   body.globe-on .stats-head { pointer-events: none; }
   body.globe-on #toast { top: calc(var(--bar) + 10px); bottom: auto; }
+}
+
+/* ---------------- Mon carnet de vols (carnet.js) ---------------- */
+.carnet-ctl { display: none; }
+#btn-carnet svg, #btn-simu svg { stroke-linecap: round; }
+.fp-carnet { padding: 0 10px; }
+body.carnet-on #bl-stack, body.carnet-on #counter { display: none; }
+body.carnet-on .leaflet-airports-pane { display: none; }
+body.carnet-on #btn-carnet { background: var(--surface-3); color: var(--text); }
+.leaflet-tooltip.cv-code {
+  background: rgba(14,16,19,.82); color: #fff; border: 0; border-radius: 4px; box-shadow: none; padding: 1px 5px; font: 600 11px var(--mono);
+}
+.leaflet-tooltip.cv-code::before { display: none; }
+.cv-titre { font: 600 19px/1.2 var(--sans); letter-spacing: 0; }
+.cv-mini { display: none; }
+.cv-mini svg, .cv-modif svg, .cv-echange svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cv-large { width: calc(100% - 32px); margin: 14px 16px 0; }
+.cv-large svg { stroke-linejoin: round; }
+.cv-fait {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 16px 14px; padding: 8px 8px 8px 12px; border-radius: 9px;
+  background: rgba(60,207,122,.14); font-size: 13px;
+}
+.cv-fait button { height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: var(--surface-3); color: var(--text); font: 500 12.5px var(--sans); cursor: pointer; }
+.cv-records { display: grid; gap: 8px; }
+.cv-records div { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; }
+.cv-records span { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); }
+.cv-records b { font-weight: 500; min-width: 0; }
+.cv-records small { font: 12px var(--mono); color: var(--text-2); }
+.cv-vols { display: grid; gap: 6px; margin: 0 16px; }
+.cv-vol { display: flex; border: 1px solid transparent; border-radius: 9px; background: var(--surface-2); }
+.cv-vol.on { border-color: var(--accent); }
+.cv-voir {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 9px 4px 10px 12px;
+  border: 0; background: none; color: var(--text); font: 13px var(--sans); text-align: left; cursor: pointer;
+}
+.cv-codes { font: 500 15px var(--mono); }
+.cv-codes i { font-style: normal; color: var(--accent); }
+.cv-km { font: 12px var(--mono); color: var(--text-2); justify-self: end; }
+.cv-villes { color: var(--text-2); }
+.cv-voir img { height: 16px; max-width: 70px; padding: 2px 4px; border-radius: 4px; background: #fff; justify-self: end; }
+.cv-infos { grid-column: 1 / -1; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.cv-note { color: var(--text-2); font-style: italic; }
+.cv-modif { width: 40px; flex-shrink: 0; display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 0 9px 9px 0; }
+.cv-modif:hover { color: var(--text); background: var(--surface-3); }
+.cv-boutons { display: flex; flex-wrap: wrap; gap: 8px; }
+.cv-boutons .iss-moi { flex: 1; margin: 0; white-space: nowrap; }
+.cv-alerte { color: var(--warn-text); }
+.cv-form { display: grid; gap: 12px; padding: 0 16px 16px; }
+.cv-form .follow { flex: none; height: 40px; }
+.cv-form > p { margin: 0; }
+.cv-champ { display: block; position: relative; min-width: 0; }
+.cv-champ > span, .cv-champ > label { display: block; margin-bottom: 4px; font-size: 12px; color: var(--text-2); }
+.cv-champ .air-search { height: 38px; margin: 0; }
+.cv-champ select { appearance: none; cursor: pointer; }
+.cv-champ .bon { border-color: var(--ok); }
+.cv-champ .dropdown { max-height: 260px; }
+.cv-champ .dropdown .r-cs { font-family: var(--sans); }
+.cv-champ .dropdown button { color: var(--text); font: 13px var(--sans); }
+.cv-rang { display: flex; align-items: flex-end; gap: 8px; }
+.cv-rang .cv-champ { flex: 1; }
+.cv-rang .fp-share { height: 38px; }
+.cv-rang .fp-share:disabled { opacity: .5; }
+.cv-date { display: grid; grid-template-columns: 1fr 1.6fr 1.1fr; gap: 8px; }
+.cv-deux { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.cv-echange { justify-self: end; margin: -6px 0 -30px; width: 34px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; z-index: 1; }
+.cv-echange:hover { background: var(--surface-3); color: var(--text); }
+.cv-echange svg { transform: rotate(90deg); }
+.cv-message { padding: 8px 11px; border-radius: 8px; background: var(--surface-2); font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.cv-message.mal { background: rgba(240,160,48,.14); color: var(--warn-text); }
+.cv-efface { color: var(--alert-text) !important; }
+.cv-efface.sur { background: var(--err) !important; color: #fff !important; }
+.cv-photo { display: grid; place-items: center; margin: 0 16px 14px; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; background: #04050c; color: #9aa3ad; font-size: 13px; }
+.cv-photo img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 760px) {
+  .carnet-ctl { display: block; }
+  #btn-carnet, #btn-simu { display: none; }
+  .cv-mini { display: grid; }
+  #panel.mini { max-height: 76px; overflow: hidden; }
+  #panel.mini .cv-mini svg { transform: rotate(180deg); }
+  #panel.haut { top: calc(var(--bar) + 8px); max-height: none; }
+  body:has(#panel.mini) .globe-ctl { bottom: 92px; }
+  body:has(#panel.mini) .leaflet-bottom { bottom: 80px; }
+  .cv-champ .air-search { font-size: 16px; } /* en dessous, un iPhone zoome dans la page */
 }
