@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23T11:09:24+01:00",
+  "updated": "2026-12-23T15:49:00+01:00",
   "airports": {
     "EBBR": [
       {
@@ -119,11 +119,11 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-22T23:59:00+02:00",
-        "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
-        "summary": "Fortes pluies et rafales jusqu'à environ 80 km/h sont attendues de mercredi soir au 24 décembre. Plusieurs compagnies permettent de changer certains billets sans frais.",
-        "source": "AeroTime",
-        "url": "https://www.aerotime.aero/articles/us-christmas-air-travel-winter-storms-faa-2026",
+        "date": "2026-12-23T09:17:00-05:00",
+        "title": "New York : tempête de Noël, retards attendus les 23 et 24 décembre",
+        "summary": "Les aéroports de New York font partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Des pluies peut-être records sont prévues le 24 décembre.",
+        "source": "NBC News",
+        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -131,11 +131,11 @@
     ],
     "KEWR": [
       {
-        "date": "2026-12-22T23:59:00+02:00",
-        "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
-        "summary": "Fortes pluies et rafales jusqu'à environ 80 km/h sont attendues de mercredi soir au 24 décembre. Plusieurs compagnies permettent de changer certains billets sans frais.",
-        "source": "AeroTime",
-        "url": "https://www.aerotime.aero/articles/us-christmas-air-travel-winter-storms-faa-2026",
+        "date": "2026-12-23T09:17:00-05:00",
+        "title": "New York : tempête de Noël, retards attendus les 23 et 24 décembre",
+        "summary": "Les aéroports de New York font partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Des pluies peut-être records sont prévues le 24 décembre.",
+        "source": "NBC News",
+        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -143,11 +143,11 @@
     ],
     "KLGA": [
       {
-        "date": "2026-12-22T23:59:00+02:00",
-        "title": "New York : tempête annoncée les 23 et 24 décembre, retards possibles",
-        "summary": "Fortes pluies et rafales jusqu'à environ 80 km/h sont attendues de mercredi soir au 24 décembre. Plusieurs compagnies permettent de changer certains billets sans frais.",
-        "source": "AeroTime",
-        "url": "https://www.aerotime.aero/articles/us-christmas-air-travel-winter-storms-faa-2026",
+        "date": "2026-12-23T09:17:00-05:00",
+        "title": "New York : tempête de Noël, retards attendus les 23 et 24 décembre",
+        "summary": "Les aéroports de New York font partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Des pluies peut-être records sont prévues le 24 décembre.",
+        "source": "NBC News",
+        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -167,11 +167,11 @@
     ],
     "KATL": [
       {
-        "date": "2026-12-22T23:59:00+02:00",
-        "title": "Atlanta : tempête de Noël, vols perturbés possibles les 23 et 24 décembre",
-        "summary": "Des orages et des nuages bas sont attendus dès le matin du 23 décembre. Delta, très présente à Atlanta, permet de changer les billets de ces deux jours.",
-        "source": "AeroTime",
-        "url": "https://www.aerotime.aero/articles/us-christmas-air-travel-winter-storms-faa-2026",
+        "date": "2026-12-23T09:17:00-05:00",
+        "title": "Atlanta : tempête de Noël, retards attendus les 23 et 24 décembre",
+        "summary": "Atlanta fait partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Delta et d'autres compagnies permettent de changer de vol sans frais.",
+        "source": "NBC News",
+        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -179,11 +179,11 @@
     ],
     "KORD": [
       {
-        "date": "2026-12-22T12:00:00+00:00",
-        "title": "Chicago : orages et vent annoncés les 23 et 24 décembre",
-        "summary": "De fortes averses et peut-être des orages violents pourraient perturber les vols d'American et de United à O'Hare.",
-        "source": "Aerospace Global News",
-        "url": "https://aerospaceglobalnews.com/news/us-christmas-winter-storm-flights-airports-airlines-2026/",
+        "date": "2026-12-23T09:17:00-05:00",
+        "title": "Chicago : tempête de Noël, retards attendus à O'Hare",
+        "summary": "O'Hare fait partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Un net coup de froid est prévu d'ici le 24 décembre.",
+        "source": "NBC News",
+        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
         "severity": 1,
         "start": "2026-12-23T00:00:00-06:00",
         "end": "2026-12-24T23:59:00-06:00"
@@ -209,6 +209,18 @@
         "source": "News Karnataka",
         "url": "https://newskarnataka.com/india/delhi-flights-hit-by-fog-airlines-issue-advisories/23122026/",
         "severity": 1
+      }
+    ],
+    "KMIA": [
+      {
+        "date": "2026-12-23T09:17:00-05:00",
+        "title": "Miami : retards possibles ce mercredi, jour de grands départs",
+        "summary": "La tempête de Noël perturbe le trafic aux États-Unis et Miami fait partie des aéroports sensibles. Dans tout le pays, plus de 1 700 vols étaient déjà retardés mercredi matin.",
+        "source": "NBC News",
+        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
+        "severity": 1,
+        "start": "2026-12-23T00:00:00-05:00",
+        "end": "2026-12-23T23:59:00-05:00"
       }
     ]
   }
