@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T20:11:19+01:00",
+  "updated": "2026-12-23T01:03:35+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,14 +15,12 @@
     ],
     "LEBL": [
       {
-        "date": "2026-12-22T17:02:00+00:00",
-        "title": "Barcelone : grève aux contrôles de sûreté, longues files d'attente",
-        "summary": "La grève a repris le 21 décembre, avec de longues files au terminal 1. Arrêts prévus jusqu'au 24 et le 31 décembre, puis les 1er, 5, 6 et 7 janvier ; une médiation était prévue le 22 décembre et aucune annulation de vol n'est annoncée.",
-        "source": "Airspace Times",
-        "url": "https://airspacetimes.com/en/disruptions/barcelona-airport-security-staff-strike-more-action-planned-21-dec7-ja-2026-12-21/",
-        "severity": 1,
-        "start": "2026-12-21T00:00:00+01:00",
-        "end": "2027-01-07T23:59:00+01:00"
+        "date": "2026-12-22T12:00:00+01:00",
+        "title": "Barcelone : la grève aux contrôles de sûreté est suspendue",
+        "summary": "Un accord de principe a été trouvé le 22 décembre au soir entre les syndicats et l'entreprise I-SEC. Les arrêts de travail sont suspendus jusqu'au 31 décembre.",
+        "source": "Ara",
+        "url": "https://en.ara.cat/economy/strike-at-barcelona-airport-called-off-until-december-31-due-to-an-agreement-in-principle-between-the-company-and-unions_1_5951914.html",
+        "severity": 1
       }
     ],
     "OERK": [
@@ -77,7 +75,7 @@
       {
         "date": "2026-12-22T17:02:00+00:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "Les hôtesses et stewards d'easyJet au Portugal maintiennent leur appel à cinq jours de grève. Un service minimum a été fixé le 21 décembre.",
+        "summary": "Les hôtesses et stewards d'easyJet au Portugal maintiennent leur appel à cinq jours de grève. Un service minimum est fixé : seule une partie des vols est garantie.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/easyjet-cabin-crew-strike-at-lisbon-porto-and-faro-30-dec3-jan-2026-12-30/",
         "severity": 1,
