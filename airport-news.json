@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-24T15:04:20+01:00",
+  "updated": "2026-12-24T20:41:10+01:00",
   "airports": {
     "EBBR": [
       {
@@ -17,7 +17,7 @@
       {
         "date": "2026-12-24T05:02:00+00:00",
         "title": "Riyad : trafic très perturbé, la menace de missiles et de drones continue",
-        "summary": "Quatre drones lancés vers Riyad ont encore été interceptés, sans dégâts signalés. Air India et Etihad sont absentes jusqu'au 31 décembre, Air France jusqu'au 4 janvier et KLM jusqu'au 26 mars ; Emirates n'a pas de date de reprise.",
+        "summary": "La coalition dit avoir encore intercepté des drones visant Riyad. Air India, Etihad et IndiGo sont absentes jusqu'au 31 décembre, Air France jusqu'au 4 janvier, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars ; Emirates n'a pas de date de reprise.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 2,
@@ -63,7 +63,7 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-24T09:15:00+01:00",
+        "date": "2026-12-24T14:15:00+01:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
         "summary": "Les hôtesses et stewards d'easyJet au Portugal maintiennent leur grève. Selon la presse portugaise, 280 vols sont déjà annulés dans le pays ; un service minimum est fixé.",
         "source": "Flight-Delayed",
@@ -73,9 +73,9 @@
         "end": "2027-01-03T23:59:00+00:00"
       },
       {
-        "date": "2026-12-24T09:15:00+01:00",
+        "date": "2026-12-24T14:15:00+01:00",
         "title": "Portugal : grève de l'assistance au sol de Ryanair les 27 et 28 décembre",
-        "summary": "Des agents de Groundlink, qui s'occupe des avions Ryanair, appellent à 48 heures de grève. Aucun service minimum n'est encore publié ; Ryanair dit ne pas prévoir de perturbation.",
+        "summary": "Des agents de Groundlink, qui s'occupe des avions Ryanair, appellent à 48 heures de grève. Le syndicat parle de 86 vols protégés dans le pays, mais la liste n'est pas publiée ; Ryanair dit ne pas prévoir de perturbation.",
         "source": "Flight-Delayed",
         "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 1,
@@ -109,50 +109,42 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-24T00:00:00-05:00",
-        "title": "New York-JFK : 320 vols retardés le 23 décembre, risque encore le 24",
-        "summary": "12 vols ont aussi été annulés mercredi, toutes causes confondues. Nuages bas et vent en rafales peuvent encore gêner le trafic ce 24 décembre.",
-        "source": "AirHelp",
-        "url": "https://www.airhelp.com/en/flight-disruptions/us-winter-storm-atlanta-chicago-flight-delays-24122026/",
-        "severity": 1,
-        "start": "2026-12-23T00:00:00-05:00",
-        "end": "2026-12-24T23:59:00-05:00"
+        "date": "2026-12-24T12:20:00-05:00",
+        "title": "New York-JFK : arrivées stoppées le 24 au matin, puis ralenties",
+        "summary": "Le vent a fait suspendre les arrivées jeudi matin. La suspension est levée, mais les arrivées avaient encore environ 45 minutes de retard à la mi-journée.",
+        "source": "Globe TV",
+        "url": "https://globetv.app/news/wind-ground-stops-halt-inbound-flights-at-new-york-and-newark-airports-on-christmas-eve-6b2d5a5a5a625",
+        "severity": 1
       }
     ],
     "KEWR": [
       {
-        "date": "2026-12-24T00:00:00-05:00",
-        "title": "Newark : 277 vols retardés le 23 décembre, risque encore le 24",
-        "summary": "4 vols ont aussi été annulés mercredi, toutes causes confondues. Nuages bas et vent en rafales peuvent encore gêner le trafic ce 24 décembre.",
-        "source": "AirHelp",
-        "url": "https://www.airhelp.com/en/flight-disruptions/us-winter-storm-atlanta-chicago-flight-delays-24122026/",
-        "severity": 1,
-        "start": "2026-12-23T00:00:00-05:00",
-        "end": "2026-12-24T23:59:00-05:00"
+        "date": "2026-12-24T12:20:00-05:00",
+        "title": "Newark : arrivées stoppées le 24 au matin, puis gros retards",
+        "summary": "La suspension des arrivées, due au vent, est levée. À la mi-journée, le trafic restait limité, avec des retards moyens annoncés de 1 h 30 à 3 h 30.",
+        "source": "Globe TV",
+        "url": "https://globetv.app/news/wind-ground-stops-halt-inbound-flights-at-new-york-and-newark-airports-on-christmas-eve-6b2d5a5a5a625",
+        "severity": 2
       }
     ],
     "KLGA": [
       {
-        "date": "2026-12-23T09:17:00-05:00",
-        "title": "New York : tempête de Noël, retards attendus les 23 et 24 décembre",
-        "summary": "Les aéroports de New York font partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Des pluies peut-être records sont prévues le 24 décembre.",
-        "source": "NBC News",
-        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
-        "severity": 1,
-        "start": "2026-12-23T00:00:00-05:00",
-        "end": "2026-12-24T23:59:00-05:00"
+        "date": "2026-12-24T12:20:00-05:00",
+        "title": "New York-LaGuardia : un vol sur quatre annulé le 24 décembre",
+        "summary": "À la mi-journée, environ 40 % des vols étaient aussi retardés à cause du vent et de la pluie. L'arrêt des arrivées du matin est levé ; des retards étaient attendus jusque vers 19 h, heure locale.",
+        "source": "Globe TV",
+        "url": "https://globetv.app/news/wind-ground-stops-halt-inbound-flights-at-new-york-and-newark-airports-on-christmas-eve-6b2d5a5a5a625",
+        "severity": 2
       }
     ],
     "KBOS": [
       {
-        "date": "2026-12-22T16:10:00+00:00",
-        "title": "Boston : tempête de Noël, vols ralentis possibles le 24 décembre",
-        "summary": "Vent et pluie forte pourraient retarder les vols au pic des départs de Noël. American et United permettent de changer certains billets sans frais.",
-        "source": "Yahoo Travel",
-        "url": "https://travel.yahoo.com/advice/article/delta-united-american-and-other-airlines-issue-flight-waivers-ahead-of-the-christmas-week-storm-161049828.html",
-        "severity": 1,
-        "start": "2026-12-23T18:00:00-05:00",
-        "end": "2026-12-24T23:59:00-05:00"
+        "date": "2026-12-24T14:31:00-05:00",
+        "title": "Boston : 90 vols annulés et 121 retardés par la tempête de Noël",
+        "summary": "Bilan de jeudi après-midi. La pluie la plus forte est attendue vers 19 h, heure locale, et l'avis de vent dure jusqu'à 1 h du matin vendredi.",
+        "source": "CBS Boston",
+        "url": "https://www.cbsnews.com/boston/news/boston-logan-airport-flight-delays-cancellations-christmas/",
+        "severity": 2
       }
     ],
     "KATL": [
@@ -191,16 +183,6 @@
         "end": "2026-12-27T23:59:00+11:00"
       }
     ],
-    "VIDP": [
-      {
-        "date": "2026-12-23T09:42:14+05:30",
-        "title": "Delhi : vols perturbés par un épais brouillard",
-        "summary": "La mauvaise visibilité a perturbé les vols mercredi matin. IndiGo, Air India et l'aéroport conseillent de vérifier son vol avant de partir.",
-        "source": "News Karnataka",
-        "url": "https://newskarnataka.com/india/delhi-flights-hit-by-fog-airlines-issue-advisories/23122026/",
-        "severity": 1
-      }
-    ],
     "LFPG": [
       {
         "date": "2026-12-23T12:00:00+01:00",
@@ -208,6 +190,16 @@
         "summary": "Le système européen d'entrée et de sortie est tombé en panne de 6 h 50 à 8 h 35. Une dizaine de départs Air France ont été retenus, avec environ 90 minutes d'attente ; la panne est terminée.",
         "source": "AirHelp",
         "url": "https://www.airhelp.com/en/flight-disruptions/air-france-paris-border-control-outage-flight-delays-24122026/",
+        "severity": 1
+      }
+    ],
+    "CYYZ": [
+      {
+        "date": "2026-12-24T12:00:00-05:00",
+        "title": "Toronto : 146 vols retardés et 27 annulés le 24 décembre",
+        "summary": "Bilan de la mi-journée, alors qu'une tempête touche l'Amérique du Nord. L'aéroport conseille de vérifier son vol et de prévoir plus de temps.",
+        "source": "PAX News",
+        "url": "https://www.paxnews.com/news/airline/christmas-eve-flight-disruptions-mount-severe-weather-sweeps-north-america",
         "severity": 1
       }
     ]
