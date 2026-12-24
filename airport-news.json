@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-24T10:31:17+01:00",
+  "updated": "2026-12-24T10:34:04+01:00",
   "airports": {
     "EBBR": [
       {
@@ -85,11 +85,11 @@
     ],
     "OMDB": [
       {
-        "date": "2026-12-23T14:15:00+11:00",
-        "title": "Dubaï : aéroport ouvert, mais plusieurs compagnies étrangères absentes",
-        "summary": "Le trafic est presque normal et Emirates et flydubai volent. Cathay Pacific est absente jusqu'au 27 mars, Lufthansa et SWISS jusqu'à la fin de la saison d'hiver.",
+        "date": "2026-12-24T15:42:00+11:00",
+        "title": "Dubaï : aéroport ouvert, mais plusieurs lignes du Golfe suspendues",
+        "summary": "Le trafic est presque normal. Les vols Emirates vers Riyad et Dammam et la ligne Dubaï-Koweït sont suspendus ; Cathay Pacific est absente jusqu'au 27 mars.",
         "source": "IBTimes Australia",
-        "url": "https://www.ibtimes.com.au/middle-east-airports-christmas-travel-disruptions-1881634",
+        "url": "https://www.ibtimes.com.au/gulf-airports-christmas-travel-flight-disruptions-1881738",
         "severity": 1,
         "start": "2026-10-25T00:00:00+04:00",
         "end": "2027-03-27T23:59:00+04:00"
@@ -97,11 +97,11 @@
     ],
     "OMAA": [
       {
-        "date": "2026-12-23T14:15:00+11:00",
+        "date": "2026-12-24T15:42:00+11:00",
         "title": "Abou Dabi : vols Etihad vers Riyad et Dammam annulés jusqu'au 31 décembre",
-        "summary": "L'aéroport est ouvert et Etihad continue ses autres vols, mais les retards sont fréquents.",
+        "summary": "L'aéroport est ouvert, mais des dizaines de vols ont été retardés ces derniers jours.",
         "source": "IBTimes Australia",
-        "url": "https://www.ibtimes.com.au/middle-east-airports-christmas-travel-disruptions-1881634",
+        "url": "https://www.ibtimes.com.au/gulf-airports-christmas-travel-flight-disruptions-1881738",
         "severity": 1,
         "start": "2026-12-18T00:00:00+04:00",
         "end": "2026-12-31T23:59:00+04:00"
