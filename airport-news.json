@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-24T00:03:53+01:00",
+  "updated": "2026-12-24T10:31:17+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,14 +15,14 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-23T14:15:00+11:00",
-        "title": "Riyad : trafic toujours très perturbé, nombreuses compagnies absentes",
-        "summary": "L'aéroport est ouvert mais très perturbé après des attaques de missiles et de drones. Air India et Etihad sont absentes jusqu'au 31 décembre, Air France jusqu'au 4 janvier, KLM jusqu'au 10 et British Airways jusqu'au 11 ; Emirates n'a pas de date de reprise.",
-        "source": "IBTimes Australia",
-        "url": "https://www.ibtimes.com.au/middle-east-airports-christmas-travel-disruptions-1881634",
+        "date": "2026-12-24T05:02:00+00:00",
+        "title": "Riyad : trafic très perturbé, la menace de missiles et de drones continue",
+        "summary": "Quatre drones lancés vers Riyad ont encore été interceptés, sans dégâts signalés. Air India et Etihad sont absentes jusqu'au 31 décembre, Air France jusqu'au 4 janvier et KLM jusqu'au 26 mars ; Emirates n'a pas de date de reprise.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 2,
         "start": "2026-10-08T00:00:00+03:00",
-        "end": "2027-01-11T23:59:00+03:00"
+        "end": "2027-03-26T23:59:00+03:00"
       }
     ],
     "EHAM": [
@@ -109,11 +109,11 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-23T09:17:00-05:00",
-        "title": "New York : tempête de Noël, retards attendus les 23 et 24 décembre",
-        "summary": "Les aéroports de New York font partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Des pluies peut-être records sont prévues le 24 décembre.",
-        "source": "NBC News",
-        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
+        "date": "2026-12-24T00:00:00-05:00",
+        "title": "New York-JFK : 320 vols retardés le 23 décembre, risque encore le 24",
+        "summary": "12 vols ont aussi été annulés mercredi, toutes causes confondues. Nuages bas et vent en rafales peuvent encore gêner le trafic ce 24 décembre.",
+        "source": "AirHelp",
+        "url": "https://www.airhelp.com/en/flight-disruptions/us-winter-storm-atlanta-chicago-flight-delays-24122026/",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -121,11 +121,11 @@
     ],
     "KEWR": [
       {
-        "date": "2026-12-23T09:17:00-05:00",
-        "title": "New York : tempête de Noël, retards attendus les 23 et 24 décembre",
-        "summary": "Les aéroports de New York font partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Des pluies peut-être records sont prévues le 24 décembre.",
-        "source": "NBC News",
-        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
+        "date": "2026-12-24T00:00:00-05:00",
+        "title": "Newark : 277 vols retardés le 23 décembre, risque encore le 24",
+        "summary": "4 vols ont aussi été annulés mercredi, toutes causes confondues. Nuages bas et vent en rafales peuvent encore gêner le trafic ce 24 décembre.",
+        "source": "AirHelp",
+        "url": "https://www.airhelp.com/en/flight-disruptions/us-winter-storm-atlanta-chicago-flight-delays-24122026/",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -157,11 +157,11 @@
     ],
     "KATL": [
       {
-        "date": "2026-12-23T09:17:00-05:00",
-        "title": "Atlanta : tempête de Noël, retards attendus les 23 et 24 décembre",
-        "summary": "Atlanta fait partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Delta et d'autres compagnies permettent de changer de vol sans frais.",
-        "source": "NBC News",
-        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
+        "date": "2026-12-24T00:00:00-05:00",
+        "title": "Atlanta : 852 vols retardés le 23 décembre, risque encore le 24",
+        "summary": "39 vols ont aussi été annulés mercredi, toutes causes confondues. Nuages bas et vent en rafales peuvent encore gêner le trafic ce 24 décembre.",
+        "source": "AirHelp",
+        "url": "https://www.airhelp.com/en/flight-disruptions/us-winter-storm-atlanta-chicago-flight-delays-24122026/",
         "severity": 1,
         "start": "2026-12-23T00:00:00-05:00",
         "end": "2026-12-24T23:59:00-05:00"
@@ -169,11 +169,11 @@
     ],
     "KORD": [
       {
-        "date": "2026-12-23T09:17:00-05:00",
-        "title": "Chicago : tempête de Noël, retards attendus à O'Hare",
-        "summary": "O'Hare fait partie des points sensibles ce mercredi, jour le plus chargé de la semaine. Un net coup de froid est prévu d'ici le 24 décembre.",
-        "source": "NBC News",
-        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
+        "date": "2026-12-24T00:00:00-05:00",
+        "title": "Chicago-O'Hare : 790 vols retardés le 23 décembre, risque encore le 24",
+        "summary": "31 vols ont aussi été annulés mercredi, toutes causes confondues. Nuages bas et vent en rafales peuvent encore gêner le trafic ce 24 décembre.",
+        "source": "AirHelp",
+        "url": "https://www.airhelp.com/en/flight-disruptions/us-winter-storm-atlanta-chicago-flight-delays-24122026/",
         "severity": 1,
         "start": "2026-12-23T00:00:00-06:00",
         "end": "2026-12-24T23:59:00-06:00"
@@ -181,9 +181,9 @@
     ],
     "YSSY": [
       {
-        "date": "2026-12-23T05:01:00+00:00",
-        "title": "Australie : grève de pilotes QantasLink, des vols annulés avant Noël",
-        "summary": "Environ 250 pilotes d'Airbus A220 sont en grève : une trentaine de vols annulés le 23 décembre dans le pays, surtout à Brisbane. Sydney fait partie des aéroports touchés ; le mouvement pourrait durer jusqu'au 27 décembre.",
+        "date": "2026-12-24T05:02:00+00:00",
+        "title": "Australie : grève de pilotes QantasLink, une cinquantaine de vols annulés",
+        "summary": "Au moins 46 vols intérieurs sont annulés le 24 décembre dans 13 aéroports, dont Sydney, contre une trentaine la veille. Le mouvement est prévu jusqu'au 27 décembre.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/qantaslink-pilot-strike-cancels-a220-flights-across-australia-2026-12-21/",
         "severity": 1,
@@ -201,16 +201,14 @@
         "severity": 1
       }
     ],
-    "KMIA": [
+    "LFPG": [
       {
-        "date": "2026-12-23T09:17:00-05:00",
-        "title": "Miami : retards possibles ce mercredi, jour de grands départs",
-        "summary": "La tempête de Noël perturbe le trafic aux États-Unis et Miami fait partie des aéroports sensibles. Dans tout le pays, plus de 1 700 vols étaient déjà retardés mercredi matin.",
-        "source": "NBC News",
-        "url": "https://www.nbcnews.com/weather/winter-weather/winter-weather-christmas-travel-storm-snow-rain-tornados-rcna616100",
-        "severity": 1,
-        "start": "2026-12-23T00:00:00-05:00",
-        "end": "2026-12-23T23:59:00-05:00"
+        "date": "2026-12-23T12:00:00+01:00",
+        "title": "Paris-CDG : panne du contrôle aux frontières le 23 décembre au matin",
+        "summary": "Le système européen d'entrée et de sortie est tombé en panne de 6 h 50 à 8 h 35. Une dizaine de départs Air France ont été retenus, avec environ 90 minutes d'attente ; la panne est terminée.",
+        "source": "AirHelp",
+        "url": "https://www.airhelp.com/en/flight-disruptions/air-france-paris-border-control-outage-flight-delays-24122026/",
+        "severity": 1
       }
     ]
   }
