@@ -73,6 +73,14 @@ window.AIRLINES = {
   LBT: 'Nouvelair', IBB: 'Binter Canarias', WIF: 'Widerøe', FLI: 'Atlantic Airways', AUR: 'Aurigny',
   SFR: 'FlySafair', RWD: 'RwandAir', DTA: 'TAAG Angola Airlines', MAU: 'Air Mauritius', SEY: 'Air Seychelles',
   MDG: 'Madagascar Airlines', SZN: 'Air Sénégal', LAM: 'LAM Mozambique', AHK: 'Air Hong Kong',
+  GER: 'German Airways', VTA: 'Air Tahiti', OAW: 'Helvetic Airways', LNK: 'Airlink', SYL: 'Yakutia',
+  NIA: 'Nile Air', RWZ: 'Red Wings', RXA: 'Rex Airlines', JTA: 'Japan Transocean Air', SHU: 'Aurora',
+  UEA: 'Chengdu Airlines', CUH: 'Urumqi Air', CHB: 'China West Air', CQN: 'Chongqing Airlines', KNA: 'Kunming Airlines',
+  HBH: 'Hebei Airlines', RLH: 'Ruili Airlines', QDA: 'Qingdao Airlines', CDC: 'Loong Air', CGH: 'Air Guilin',
+  UTY: 'Alliance Airlines', MMZ: 'EuroAtlantic Airways', EWL: 'Eurowings Europe', CND: 'Corendon Dutch Airlines', YZR: 'Suparna Airlines',
+  CRK: 'Hong Kong Airlines', CGF: 'Cargo Air', BAV: 'Bamboo Airways', MTL: 'RAF-Avia', CKK: 'China Cargo Airlines',
+  AZG: 'Silk Way West Airlines', SQP: 'SkyUp Airlines', CNM: 'Air China Mongolie-Intérieure', TAH: 'Air Anka', DWI: 'Arajet',
+  JSX: 'JSX', MNE: 'Air Montenegro', BHS: 'Bahamasair', FDA: 'Fuji Dream Airlines', OTC: 'Air Travel',
 };
 
 // Code OACI (3 lettres, début de l'indicatif) -> code IATA (2 caractères).
@@ -107,4 +115,7 @@ window.AIRLINE_IATA = {
   ADO: 'HD', SNJ: '6J', TZP: 'ZG', NCA: 'KZ', JST: 'JQ', VOZ: 'VA', FJI: 'FJ', ANG: 'PX', THT: 'TN', ACI: 'SB',
   FBU: 'BF', LHX: 'VL', EFW: 'BA', SEH: 'GQ', AEZ: 'XZ', LBT: 'BJ', IBB: 'NT', WIF: 'WF', FLI: 'RC',
   AUR: 'GR', SFR: 'FA', RWD: 'WB', DTA: 'DT', MAU: 'MK', SEY: 'HM', MDG: 'MD', SZN: 'HC', LAM: 'TM', AHK: 'LD',
+  VTA: 'VT', OAW: '2L', LNK: '4Z', SYL: 'R3', NIA: 'NP', RWZ: 'WZ', RXA: 'ZL', JTA: 'NU', SHU: 'HZ', UEA: 'EU', CUH: 'UQ', CHB: 'PN', CQN: 'OQ',
+  KNA: 'KY', HBH: 'NS', RLH: 'DR', QDA: 'QW', CDC: 'GJ', CGH: 'GT', UTY: 'QQ', MMZ: 'YU', EWL: 'E6', CND: 'CD', YZR: 'Y8', CRK: 'HX', BAV: 'QH',
+  CKK: 'CK', AZG: '7L', SQP: 'PQ', TAH: '6K', DWI: 'DM', JSX: 'XE', MNE: '4O', BHS: 'UP', FDA: 'JH', OTC: 'A6',
 };

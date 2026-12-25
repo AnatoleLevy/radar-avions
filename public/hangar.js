@@ -37,8 +37,12 @@
   // V-22 : le vrai bascule ses hélices vers le haut avant de se poser ; ici elles restent face à l'avant et toucheraient le sol
   const SANS_MOTEUR = { v22: 'Au sol, ses grandes hélices toucheraient le sol. Le vrai les bascule vers le haut.' };
   // Livrées spéciales (speciales.js) : là aussi, de vrais avions. Version exacte, quand le hangar en montre une voisine
-  const VERSIONS = { B764: 'Boeing 767-400', E195: 'Embraer 195' };
-  const SPECIALES_TOUTES = [...(window.SPECIALES?.regs.values() || [])].map((s) => ({ ...s, id: `s-${s.immat}`, p: FLEET.find((p) => p.id === s.modele) })).filter((s) => s.p);
+  const VERSIONS = { B764: 'Boeing 767-400', B762: 'Boeing 767-200', B773: 'Boeing 777-300', E195: 'Embraer 195', E290: 'Embraer 190-E2', E75L: 'Embraer 175', E135: 'Embraer 135', C919: 'Comac C919',
+    SU95: 'Soukhoï Superjet 100', AJ27: 'Comac C909 (ARJ21)', T204: 'Tupolev Tu-204', SF34: 'Saab 340', F70: 'Fokker 70', F100: 'Fokker 100' };
+  const rubrique = (s) => (/^(STAR(BLANC|NOIR)?$|ONE:|SKYTEAM$)/.test(s.dessin) ? 'Alliances de compagnies' : s.cie ? airlineName(s.cie) : 'Patrouilles acrobatiques'); // titre dans la liste
+  const rang = (s) => (!s.cie ? 2 : rubrique(s) === 'Alliances de compagnies' ? 1 : 0); // les compagnies d'abord, de A à Z
+  const SPECIALES_TOUTES = [...(window.SPECIALES?.regs.values() || [])].map((s) => ({ ...s, id: `s-${s.immat}`, p: FLEET.find((p) => p.id === s.modele) })).filter((s) => s.p)
+    .sort((a, b) => rang(a) - rang(b) || rubrique(a).localeCompare(rubrique(b), 'fr'));
   const specialOf = (p, id) => (id.startsWith('s-') && SPECIALES_TOUTES.find((s) => s.p === p && s.id === id)) || null;
   const stateOf = (p, id) => {
     const s = specialOf(p, id);
@@ -53,7 +57,7 @@
     const groups = [], heli = p.cat === 'Hélicoptères';
     if (ETAT[p.id]) groups.push(['Avions d\'État', ETAT[p.id].map(([immat, name, sub]) => ({ id: `e-${immat}`, name, sub: `${sub} · ${immat}`, dots: ['#1b3a6b', '#f4f6f8'] }))]);
     const S = SPECIALES_TOUTES.filter((s) => s.p === p);
-    if (S.length) groups.push(['Livrées spéciales', S.map((s) => ({ id: s.id, name: s.nom, sub: [s.cie && airlineName(s.cie), s.immat].filter(Boolean).join(' · '), iata: window.AIRLINE_IATA?.[s.cie] }))]);
+    if (S.length) groups.push(['Livrées spéciales', S.map((s) => ({ id: s.id, name: s.nom, sub: [s.cie && !plain(s.nom).includes(plain(airlineName(s.cie))) && airlineName(s.cie), VERSIONS[s.type], s.immats.slice(0, 3).join(', ') + (s.immats.length > 3 ? '…' : '')].filter(Boolean).join(' · '), mots: s.immats.join(' '), iata: window.AIRLINE_IATA?.[s.cie] }))]);
     if (p.kinds.includes('p')) {
       const L = Object.entries(heli ? HELICOS : PRIVEES).map(([id, [name, , a, b]]) => ({ id, name, dots: [a, b] }));
       if (p.cat === 'Jets privés') L.unshift(...['NJE', 'VJT'].map((id) => ({ id, name: airlineName(id), iata: window.AIRLINE_IATA?.[id] })));
@@ -250,6 +254,7 @@
     const out = AVIONS3D.dress(THREE, gltf, { nom: p.id, cat, livery, spec, colors: { ...(mil ? {} : { gris: '#f2f4f7' }), ...livery?.couleurs } });
     const group = new THREE.Group(), body = new THREE.Group(); body.add(out.root); body.position.y = out.legs;
     for (const g of out.gear) { g.visible = true; g.scale.y = 1; }
+    for (const g of out.stowed) g.visible = false;
     if (SANS_MOTEUR[p.id]) for (const o of out.spinning) { // hélices arrêtées dans la position la plus haute
       const low = (k) => { o.rotation.z = k * 10 * RAD; out.root.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o, true).min.y; };
       const turns = Array.from({ length: 12 }, (_, k) => low(k)); low(turns.indexOf(Math.max(...turns)));
@@ -454,14 +459,14 @@
   function renderList() {
     const q = words($('hg-q').value);
     // Les livrées spéciales ont leur rubrique ; sinon elles n'apparaissent que dans une recherche
-    const extra = cat === SPE || (!cat && q.length) ? SPECIALES_TOUTES.filter((s) => q.every((w) => plain(`${s.nom} ${s.immat} ${s.cie && airlineName(s.cie)} ${s.p.name} livree speciale`).includes(w))) : [];
+    const extra = cat === SPE || (!cat && q.length) ? SPECIALES_TOUTES.filter((s) => q.every((w) => plain(`${s.nom} ${s.immats.join(' ')} ${s.cie && airlineName(s.cie)} ${VERSIONS[s.type] || s.p.name} livree speciale`).includes(w))) : [];
     shown = [...FLEET.filter((p) => cat !== SPE && (!cat || p.cat === cat) && q.every((w) => plain(`${p.name} ${p.type} ${p.cat}`).includes(w))), ...extra];
     $('hg-cats').innerHTML = [['', 'Tous'], ...(SPECIALES_TOUTES.length ? [[SPE, SPE]] : []), ...FAMILLES.map(([c]) => [c, c])].map(([id, t]) => `<button type="button" data-cat="${esc(id)}" aria-pressed="${id === cat}">${esc(t)}</button>`).join('');
     let last = '';
     $('hg-items').innerHTML = shown.map((p) => {
       if (p.p) { // livrée spéciale
-        const t = /^(STAR|ONE:|SKYTEAM)/.test(p.dessin) ? 'Alliances de compagnies' : p.cie ? SPE : 'Patrouilles acrobatiques', h = t === last ? '' : `<h3>${esc(t)}</h3>`; last = t;
-        return `${h}<button class="hg-item" type="button" data-id="${p.p.id}" data-paint="${esc(p.id)}"><span class="ic">${SHAPES.svgOf(SHAPES.shapeOf({ t: p.type }))}</span><b>${esc(p.nom)}<small>${esc([p.cie && airlineName(p.cie), VERSIONS[p.type] || p.p.name].filter(Boolean).join(' · '))}</small></b></button>`;
+        const t = rubrique(p), h = t === last ? '' : `<h3>${esc(t)}</h3>`; last = t;
+        return `${h}<button class="hg-item" type="button" data-id="${p.p.id}" data-paint="${esc(p.id)}"><span class="ic">${SHAPES.svgOf(SHAPES.shapeOf({ t: p.type }))}</span><b>${esc(p.nom)}<small>${esc([VERSIONS[p.type] || p.p.name, p.immats.find((i) => q.some((w) => plain(i).includes(w))) || (p.immats.length > 1 ? `${p.immats.length} avions` : p.immat)].join(' · '))}</small></b></button>`;
       }
       const head = p.cat === last ? '' : `<h3>${esc(p.cat)}</h3>`, s = sizeOf(p); last = p.cat;
       return `${head}<button class="hg-item" type="button" data-id="${p.id}"><span class="ic">${SHAPES.svgOf(p.cat === 'Hélicoptères' && p.id !== 'v22' ? 'heli' : SHAPES.shapeOf({ t: p.type }))}</span><b>${esc(p.name)}</b>${s ? `<i>${num(s[0])} m</i>` : ''}</button>`;
@@ -470,7 +475,7 @@
   }
   function markList() { for (const b of $('hg-items').querySelectorAll('.hg-item')) b.setAttribute('aria-current', b.dataset.id === plane?.id && (!b.dataset.paint || b.dataset.paint === paint)); }
   function fillCard() {
-    const p = plane, state = paint.startsWith('e-'), T = !state && window.AIRCRAFT_TYPES[p.type], s = sizeOf(p, typeOf(p)), heli = p.cat === 'Hélicoptères' && p.id !== 'v22';
+    const p = plane, state = paint.startsWith('e-'), T = !state && window.AIRCRAFT_TYPES[typeOf(p)], s = sizeOf(p, typeOf(p)), heli = p.cat === 'Hélicoptères' && p.id !== 'v22';
     $('hg-name').textContent = stateOf(p, paint)[4] || p.name; $('hg-sub').textContent = paintName(p, paint) || '\u00a0';
     const F = [];
     if (s) F.push(['Longueur', `${num(s[0])} m`], [heli ? 'Rotor' : 'Envergure', `${num(s[1])} m`]);
@@ -499,7 +504,7 @@
       : plane.kinds.includes('c') ? 'Chaque peinture va sur chaque avion, pour le plaisir : certaines associations n\'existent pas en vrai.'
       : plane.kinds === 'm' ? 'Pays qui utilisent cet avion, ou qui l\'ont utilisé.' : 'Couleurs imaginées pour le site : les vrais avions privés sont tous différents.';
     $('hg-pitems').innerHTML = groups.map(([t, L]) => {
-      const K = L.filter((o) => q.every((w) => plain(`${o.name} ${o.id}`).includes(w)));
+      const K = L.filter((o) => q.every((w) => plain(`${o.name} ${o.id} ${o.mots || ''}`).includes(w)));
       return K.length ? `<h3>${esc(t)}</h3>` + K.map((o) => {
         const pic = o.dots ? `<span class="lg dots">${o.dots.map((c) => `<s style="background:${c}"></s>`).join('')}</span>` : o.roundel ? `<span class="lg dots">${roundel(o.roundel)}</span>` : o.iata ? `<span class="lg"><img loading="lazy" alt="" src="https://pics.avs.io/200/60/${encodeURIComponent(o.iata)}.png"></span>` : '';
         return `<button class="hg-item" type="button" data-paint="${esc(o.id)}" aria-current="${o.id === paint}">${pic}<b>${esc(o.name)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</b></button>`;
