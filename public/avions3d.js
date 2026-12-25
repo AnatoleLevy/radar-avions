@@ -23,7 +23,7 @@ window.AVIONS3D = (function () {
     document.getElementById('police-cockpit') ? null : new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { id: 'police-cockpit', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&display=swap', onload: ok, onerror: ok })); setTimeout(ok, 4000); }),
   ]).then(() => Promise.race([Promise.all(['400', '700'].map((w) => document.fonts.load(`${w} 20px "B612 Mono"`))).catch(() => {}), new Promise((ok) => { setTimeout(ok, 3000); })]));
 
-  const MODELES = 22; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 23; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
   let brush = null; // chasse.js, le pinceau des avions de combat : chargé avec le premier modèle qui en a besoin
   function loadModel(L3, name) {

@@ -394,7 +394,7 @@ export function avion(o) {
   if (o.apuCote) { // Boeing 777 : trou d'échappement sur le côté gauche du cône : [début, fin, bas, haut] ; la queue finit en lame
     const [s0, s1, y0, y1] = o.apuCote, N = 14, bord = (r, dec) => Array.from({ length: N + 1 }, (_, i) => { const u = i / N, s = lerp(s0, s1, u), b = Math.sqrt(Math.max(0, 1 - borne((0.62 - u) / 0.62, 0, 1) ** 2)); return Array.from({ length: 9 }, (_, j) => { const y = (y0 + y1) / 2 + (j / 4 - 1) * ((y1 - y0) / 2) * b * r, a = f.angleDe(s, y), p = f.point(s, a), n = f.normale(s, a); return [p[0] + n[0] * dec, p[1] + n[1] * dec, s + (r > 1 ? (u - 0.5) * 0.05 : 0)]; }); });
     nappe(m, 'echappement', bord(1.12, 0.006), { vers: () => [1, 0, 0], col: teinte('#8d8a83') }); nappe(m, 'sombre', bord(1, 0.012), { vers: () => [1, 0, 0] });
-    const q = f.profil(f.L); bouche(m, 'fuselage', Array.from({ length: 24 }, (_, j) => { const a = (j / 24) * TAU, p = f.point(f.L, a); return p; }), 1); void q;
+    bouche(m, 'fuselage', Array.from({ length: 24 }, (_, j) => { const p = f.point(f.L, (j / 24) * TAU); return [p[0], p[1], f.L]; }), 1); // ferme le bout de la queue
   }
 
   for (const [x, y, s, rx, ry, rs, mat = 'fuselage'] of o.bosses || []) m.symetrique(ellipsoide(mat, [x, y, s], [rx, ry, rs], { n: 20, p: 14 })); // bosses des deux côtés (pied de l'empennage du 787…)
