@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-25T21:14:36+01:00",
+  "updated": "2026-12-26T00:05:02+01:00",
   "airports": {
     "EBBR": [
       {
@@ -119,12 +119,12 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-25T04:51:00+00:00",
-        "source": "ABC7 New York",
-        "url": "https://abc7ny.com/live-updates/christmas-eve-storm-nyc-flood-watch-heavy-rain-strong-winds/20187751/",
-        "severity": 2,
-        "title": "JFK : plus de 350 vols annulés dans les 3 aéroports de New York",
-        "summary": "Total du 24 décembre pour JFK, Newark et LaGuardia réunis, à cause du vent et de la pluie. Le temps doit s'améliorer dans la journée du 25."
+        "date": "2026-12-25T13:59:00-05:00",
+        "source": "Fox News",
+        "url": "https://www.foxnews.com/us/storms-force-hundreds-us-flight-cancellations-nearly-1900-delays-christmas-day",
+        "severity": 1,
+        "title": "New York-JFK : 37 vols annulés le jour de Noël",
+        "summary": "Bilan provisoire du 25 décembre après les tempêtes : 15 départs et 22 arrivées annulés. Plus de 360 vols étaient alors supprimés dans tout le pays."
       }
     ],
     "KEWR": [
@@ -139,12 +139,12 @@
     ],
     "KLGA": [
       {
-        "date": "2026-12-25T04:51:00+00:00",
-        "source": "ABC7 New York",
-        "url": "https://abc7ny.com/live-updates/christmas-eve-storm-nyc-flood-watch-heavy-rain-strong-winds/20187751/",
-        "severity": 2,
-        "title": "LaGuardia : plus de 350 vols annulés dans les 3 aéroports de New York",
-        "summary": "Total du 24 décembre pour JFK, Newark et LaGuardia réunis, à cause du vent et de la pluie. Le temps doit s'améliorer dans la journée du 25."
+        "date": "2026-12-25T13:59:00-05:00",
+        "source": "Fox News",
+        "url": "https://www.foxnews.com/us/storms-force-hundreds-us-flight-cancellations-nearly-1900-delays-christmas-day",
+        "severity": 1,
+        "title": "LaGuardia : 23 vols annulés le jour de Noël",
+        "summary": "Bilan provisoire du 25 décembre après les tempêtes : 15 départs et 8 arrivées annulés. Plus de 360 vols étaient alors supprimés dans tout le pays."
       }
     ],
     "KBOS": [
@@ -159,11 +159,11 @@
     ],
     "YSSY": [
       {
-        "date": "2026-12-24T05:02:00+00:00",
-        "title": "Australie : grève de pilotes QantasLink, une cinquantaine de vols annulés",
-        "summary": "Au moins 46 vols intérieurs sont annulés le 24 décembre dans 13 aéroports, dont Sydney, contre une trentaine la veille. Le mouvement est prévu jusqu'au 27 décembre.",
-        "source": "Airspace Times",
-        "url": "https://airspacetimes.com/en/disruptions/qantaslink-pilot-strike-cancels-a220-flights-across-australia-2026-12-21/",
+        "date": "2026-12-26T02:21:00+11:00",
+        "title": "Sydney : grève de pilotes QantasLink, quelques vols annulés",
+        "summary": "36 vols ont été annulés en Australie le jour de Noël, dont 4 à Sydney. Le mouvement est prévu jusqu'au 27 décembre, sans accord annoncé.",
+        "source": "IBTimes Australia",
+        "url": "https://www.ibtimes.com.au/qantas-cancels-flights-qantaslink-pilot-strike-1881875",
         "severity": 1,
         "start": "2026-12-20T00:00:00+11:00",
         "end": "2026-12-27T23:59:00+11:00"
