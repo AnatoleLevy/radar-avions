@@ -478,8 +478,9 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   autrement), un aéroport parmi 4 466, un bout de piste, et le départ : décoller, se poser, ou déjà en vol.
 - **Prendre les commandes d'un vrai avion** : pendant la vue « Suivre cet avion », le bouton « Piloter » reprend l'avion là où
   il est, avec sa vitesse et sa peinture. Le vrai vol continue sans toi.
-- **Clavier** : `↑ ↓` monter et descendre, `← →` tourner, `Z S` gaz, `F D` volets, `G` train, `Espace` freins (aérofreins en
-  vol), `A` vitesse automatique, `L` guide d'atterrissage, `C` vue, `M` son, `R` recommencer, `P` pause.
+- **Clavier** : `↑ ↓` monter et descendre, `← →` tourner, `Z S` gaz, `W X` palonnier (la direction), `I K` compensateur,
+  `F D` volets, `G` train, `Espace` freins (aérofreins en vol), `A` vitesse automatique, `L` guide d'atterrissage, `C` vue,
+  `M` son, `R` recommencer, `P` pause.
 - **Téléphone et tablette** : manche à droite, gaz à gauche, et un bouton pour chaque commande.
 - **Guide d'atterrissage** : une flèche mène à la piste assez longue la plus proche, puis des cadres bleus dessinent la bonne
   pente. Les quatre feux à côté de la piste marchent comme les vrais : deux blancs et deux rouges, c'est la bonne hauteur.
@@ -487,15 +488,28 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   un seul appui sur `↑` suffit : elle finit de lever le nez, et le lève même toute seule si l'on attend trop. En approche,
   une fois l'avion presque aligné, elle garde l'axe de la piste quand on lâche le manche. La cinquième étoile de
   l'atterrissage se gagne sans elle.
+- **Sans l'aide**, chaque avion réagit comme le vrai. Airbus, 777, 787, A220, Embraer E2 et avions de combat récents :
+  les commandes électriques gardent la pente et empêchent le décrochage. Boeing 737, 747, ATR, avions légers : il faut régler
+  le compensateur, et l'avion peut décrocher. Sur un monomoteur, l'hélice tire à gauche au décollage.
+- **Mouvements de l'avion** : `vol.js` calcule 120 fois par seconde les forces sur trois tranches de chaque aile, l'empennage,
+  les moteurs et chaque jambe du train. Les 94 avions ont leur masse, leur surface d'aile, leur poussée et leur vitesse
+  d'approche. On sent l'inertie, le roulis qui s'amortit, le décrochage d'une aile, l'effet de sol, le temps de réponse des
+  réacteurs, les rebonds, la queue qui frotte. Dans le cockpit, la tête bouge avec les accélérations.
+- **Vent** : « Réel » prend le dernier bulletin de l'aéroport (METAR) et choisit le bout de piste face au vent ; « Calme »
+  l'éteint ; « Fort » souffle de travers à 24 nœuds, avec des rafales à 36. Le vent forcit en montant et secoue l'avion.
+- **Pièces qui bougent** (`gouvernes.js`) : volets, becs, ailerons, profondeur, direction, aérofreins, train qui se replie,
+  amortisseurs, et ailes qui plient avec la portance. Les modèles 3D ne changent pas : les pièces sont repérées à l'ouverture
+  d'après le plan de l'aile, puis déplacées par la carte graphique.
 - **Fluidité** : si l'appareil descend sous 50 images par seconde, l'image devient un peu moins fine, par petits pas ; si cela
   n'accélère rien, l'image nette revient. Le vol commence quand les photos du sol sont arrivées (5 secondes d'attente au plus).
-- **Ce qui est vrai** : le relief, les photos du sol, la place, la longueur et la largeur des pistes. **Ce qui est simplifié** :
-  les vitesses sont arrondies, il n'y a ni vent, ni carburant, ni autres avions, ni bâtiments en 3D. C'est fait pour
-  s'amuser, pas pour apprendre à piloter.
+- **Ce qui est vrai** : le relief, les photos du sol, les pistes, le vent au sol du dernier bulletin. **Ce qui est simplifié** :
+  les réactions sont calculées à partir de chiffres publics et de formules générales, pas des données secrètes des
+  constructeurs ; le vent en altitude est estimé ; le carburant ne baisse pas ; il n'y a ni pannes, ni autres avions, ni
+  bâtiments en 3D. C'est fait pour s'amuser, pas pour apprendre à piloter.
 - La peinture au sol des pistes et leurs lumières sont dessinées sur un modèle commun : le détail peut différer du vrai.
   Courchevel manque : OurAirports ne donne pas les deux bouts de sa piste.
 - Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».
-- Fichiers : `public/simulateur.js`, `public/vol.js`, `public/flotte.js` et `public/pistes.json`, chargés seulement à
+- Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/flotte.js` et `public/pistes.json`, chargés seulement à
   l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
 
 ### Écouter le contrôle aérien (ATC)
@@ -701,7 +715,8 @@ public/globe.js      la Terre en globe 3D : avions, jour et nuit, station spatia
 public/carnet.js     mon carnet de vols : saisie, trajets, totaux, sauvegarde, image
 public/aeroports-carnet.json  aéroports proposés dans le carnet (OurAirports, domaine public)
 public/simulateur.js  le simulateur de vol : écran de choix, commandes, pistes, instruments et sons (avec simulateur.css)
-public/vol.js        le modèle de vol du simulateur : forces, trajectoire, atterrissage
+public/vol.js        le modèle de vol du simulateur : forces, rotations, moteurs, vent, roues, et les chiffres des 94 avions
+public/gouvernes.js  les pièces de l'avion qui bougent au simulateur : volets, ailerons, ailes souples, amortisseurs
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
 public/flotte.js     la liste des avions du hangar et du simulateur
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations

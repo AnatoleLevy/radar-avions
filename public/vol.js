@@ -1,293 +1,683 @@
 // =====================================================================
 //  Modèle de vol du simulateur (simulateur.js) : aucune image ici, seulement les calculs
 //
-//  L'avion est un point qui avance, porté par ses ailes. À chaque instant on calcule :
-//   - la poussée des moteurs (plus faible en altitude) et la traînée (vitesse, virage, volets, train) ;
-//   - la portance disponible : elle dépend du carré de la vitesse. En dessous de la vitesse de
-//     décrochage, l'aile ne porte plus assez et l'avion tombe ;
-//   - la trajectoire : montée, descente et virage, à partir de ces forces.
-//  Vol simplifié : pas de vent, pas de carburant, un poids habituel. Les vitesses de chaque avion sont
-//  arrondies : c'est fait pour s'amuser et comprendre, pas pour apprendre à piloter un vrai avion.
+//  L'avion est un vrai solide : il a une masse, une inertie, et il tourne autour de son centre de gravité.
+//  120 fois par seconde, on additionne tout ce qui le pousse et tout ce qui le fait tourner :
+//   - l'aile, calculée par tranches de gauche et de droite : chacune a son angle et sa vitesse. C'est ce qui
+//     freine le roulis, et ce qui fait partir une aile avant l'autre au décrochage ;
+//   - l'empennage, la dérive et les gouvernes, qui bougent à vitesse limitée comme de vrais vérins ;
+//   - les moteurs, lents à accélérer, plus faibles en altitude, et qui cabrent l'avion quand ils sont sous l'aile ;
+//   - l'air : vent, rafales, turbulences, effet de sol, choc de l'air près de la vitesse du son ;
+//   - les trois appuis du train : ressort, amortisseur, adhérence des pneus, freins, roue avant qui tourne.
+//  L'avion ne « suit » donc pas les touches : les touches bougent les gouvernes, et l'avion réagit.
+//
+//  Trois façons de piloter (v.aide et a.fbw) :
+//   - avec l'aide : un pilote automatique tient les gouvernes, limite l'inclinaison et arrondit à l'atterrissage ;
+//   - sans l'aide, avion à commandes électriques (Airbus, 777, 787, chasseurs récents) : l'ordinateur de bord
+//     garde l'inclinaison et la pente, et protège du décrochage, comme sur le vrai ;
+//   - sans l'aide, avion classique (737, ATR, Cessna…) : les touches bougent directement les gouvernes. Il faut
+//     régler le compensateur (v.compense) et, sur les petits avions, se servir du palonnier (v.sp).
+//
+//  Masses, surfaces, poussées et vitesses : chiffres publics des constructeurs, arrondis. Le reste (stabilité,
+//  amortissement) vient d'ordres de grandeur connus par famille d'avions. C'est fait pour ressentir et comprendre,
+//  pas pour apprendre à piloter un vrai avion. Pas de carburant qui baisse, pas de givre, pas de pannes.
 //
 //  axe : { cap, cote }, donné par simulateur.js quand l'avion est presque aligné avec la piste visée ; cote en
 //  mètres à droite de l'axe. Avec l'aide, l'avion y reste tout seul quand on lâche le manche.
 //
-//  Repère : x et y sur la carte (voir monde.bouge), z en mètres au-dessus de la mer.
-//  Vecteurs [est, nord, haut] : f = où va l'avion, u = vers où ses ailes le portent.
+//  Repère : x et y sur la carte (voir monde.bouge), z en mètres au-dessus de la mer. Vecteurs [est, nord, haut].
+//  v.ax = [avant, droite, haut] : les trois axes de l'avion. Rotations w = [roulis à droite, nez qui monte, nez à droite].
 // =====================================================================
 'use strict';
 
 globalThis.VOL = (function () {
-  const G = 9.80665, KT = 0.514444, FT = 0.3048, RAD = Math.PI / 180;
+  const G = 9.80665, KT = 0.514444, FT = 0.3048, RAD = Math.PI / 180, RHO = 1.225;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const lerp = (a, b, u) => a + (b - a) * u;
+  const doux = (a, b, v) => { const u = clamp((v - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
   const part = (dt, tau) => 1 - Math.exp(-dt / tau);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const croix = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const ajoute = (a, k, b) => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
-  const norme = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const norme = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const entre = (T, k) => { const i = clamp(Math.floor(k), 0, T.length - 2); return lerp(T[i], T[i + 1], k - i); };
   const ecart = (de, a) => ((((a - de) % 360) + 540) % 360) - 180;
+  const hasard = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.732; // moyenne 0, écart type 1
 
   // Densité de l'air par rapport au niveau de la mer (atmosphère standard)
   const densite = (z) => (z < 11000 ? Math.pow(1 - 2.25577e-5 * Math.max(z, -500), 4.2559) : 0.2971 * Math.exp(-(z - 11000) / 6341.6));
   const son = (z) => Math.sqrt(401.87 * Math.max(216.65, 288.15 - 0.0065 * z)); // vitesse du son, m/s
 
   // ---------------------------------------------------------------------
-  // Familles d'avions. finesse : mètres parcourus pour un mètre perdu, moteurs coupés ; tw : poussée / poids ;
-  // pw : puissance / poids des avions à hélice (m/s) ; g : charge maximale ; roulis et tangage en degrés par seconde ;
-  // bank, monte, pique : limites de l'aide au pilotage ; as : angle de l'aile au décrochage ; regime : temps de réponse des moteurs
+  // Familles d'avions
+  //  Aile : vrille (bout de l'aile moins incliné que l'emplanture, en radians : il décroche en dernier), reste (part de la portance gardée une fois décroché), fleche (degrés), kcl (portance par rapport à une aile seule), aa (angle de l'aile en approche), a00 (angle sans portance,
+  //   volets rentrés), kv (vitesse d'approche / vitesse de décrochage), dec (vitesses de décrochage par cran de volets, par rapport
+  //   au dernier), ld (finesse : mètres parcourus pour un mètre perdu), e (rendement), tv et tt (traînée des volets et du train)
+  //  Rotations : ri (rayons d'inertie), cma cmq cme (tangage : stabilité, amortissement, gouverne), clb clp cld (roulis : effet du
+  //   dérapage, amortissement, ailerons), cnb cnr cna cnd (lacet : girouette, amortissement, lacet inverse, gouverne), cyb (poussée de côté)
+  //   bras : longueur de l'avion par rapport à son aile ; un avion allongé a une queue plus loin, donc des gouvernes plus fortes
+  //  Moteurs : zt (sous l'aile : ils cabrent l'avion ; en part de la longueur), monte en régime en « spool » secondes
+  //  Pilotage : kq et kp (vivacité), roulis et tangage (degrés par seconde), bank, monte, pique (limites de l'aide), g (charge maximale)
+  //  Sol : avant (part du poids sur la roue avant), am (enfoncement des amortisseurs à l'arrêt, m), frein, queue (angle où la queue touche), aero (aérofreins)
   // ---------------------------------------------------------------------
   const FAMILLES = {
-    ligne: { finesse: 17, tw: 0.29, g: 2.5, roulis: 21, tangage: 3.2, tau: 0.45, bank: 33, monte: 18, pique: -11, as: 13, a0: [-2, -4.5, -6], regime: 1.6, vmax: 345, mach: 0.85, queue: 11.5 },
-    gros: { finesse: 18, tw: 0.28, g: 2.5, roulis: 17, tangage: 2.7, tau: 0.55, bank: 30, monte: 16, pique: -10, as: 13, a0: [-2, -4.5, -6], regime: 1.9, vmax: 350, mach: 0.88, queue: 11 },
-    turbo: { finesse: 15, tw: 0.32, pw: 18, g: 2.5, roulis: 24, tangage: 3.6, tau: 0.4, bank: 33, monte: 15, pique: -11, as: 14, a0: [-2, -5, -7], regime: 0.8, vmax: 255, mach: 0.6, queue: 10 },
-    affaires: { finesse: 15, tw: 0.38, g: 2.8, roulis: 36, tangage: 4, tau: 0.36, bank: 38, monte: 22, pique: -13, as: 14, a0: [-2, -4, -5.5], regime: 1.2, vmax: 330, mach: 0.88, queue: 12 },
-    leger: { finesse: 9.5, tw: 0.3, pw: 11, g: 3.8, roulis: 60, tangage: 7, tau: 0.25, bank: 45, monte: 9, pique: -16, as: 16, a0: [-3, -5, -8], regime: 0.4, vmax: 170, mach: 0.4, queue: 12 },
-    rapide: { finesse: 12, tw: 0.33, pw: 17, g: 3.8, roulis: 52, tangage: 6.5, tau: 0.28, bank: 45, monte: 12, pique: -16, as: 15, a0: [-3, -5, -7], regime: 0.6, vmax: 250, mach: 0.55, queue: 12 },
-    chasse: { finesse: 9, tw: 0.95, g: 7.5, roulis: 130, tangage: 15, tau: 0.22, bank: 60, monte: 55, pique: -45, as: 24, a0: [-1, -2, -3], regime: 0.9, vmax: 720, mach: 1.8, queue: 14 },
-    ecole: { finesse: 11, tw: 0.45, g: 7, roulis: 100, tangage: 12, tau: 0.25, bank: 60, monte: 22, pique: -35, as: 17, a0: [-2, -4, -6], regime: 0.9, vmax: 480, mach: 0.85, queue: 13 },
+    ligne: { reste: 0.7, vrille: 0.05, bras: 9.2, fleche: 25, kcl: 1.12, aa: 5.2, a00: -2.6, kv: 1.23, dec: [1.33, 1.12, 1], ld: 17.5, e: 0.8, tv: [0, 0.018, 0.055], tt: 0.02, ri: [0.25, 0.4, 0.48], cma: -1.1, cmq: -24, cme: 0.62, clb: -0.13, clp: -0.45, cld: 0.045,
+      cnb: 0.13, cnr: -0.22, cna: -0.012, cnd: 0.05, cyb: -0.8, zt: 0.045, spool: 5.5, kq: 3.2, kp: 3.2, roulis: 18, tangage: 4.5, bank: 30, monte: 17, pique: -10, g: 2.5, avant: 0.085, am: 0.28, frein: 0.3, queue: 11.5, vmax: 345, mach: 0.82, aero: 1 },
+    gros: { reste: 0.7, vrille: 0.05, bras: 9.3, fleche: 32, kcl: 1.14, aa: 6, a00: -2.6, kv: 1.23, dec: [1.33, 1.12, 1], ld: 18.5, e: 0.82, tv: [0, 0.018, 0.055], tt: 0.02, ri: [0.28, 0.37, 0.47], cma: -1.15, cmq: -22, cme: 0.62, clb: -0.17, clp: -0.42, cld: 0.043,
+      cnb: 0.14, cnr: -0.25, cna: -0.008, cnd: 0.05, cyb: -0.85, zt: 0.04, spool: 7, kq: 2.4, kp: 2.4, roulis: 15, tangage: 3.6, bank: 28, monte: 15, pique: -9, g: 2.5, avant: 0.075, am: 0.4, frein: 0.29, queue: 11, vmax: 350, mach: 0.87, aero: 1 },
+    turbo: { reste: 0.68, vrille: 0.05, bras: 10.6, fleche: 3, kcl: 1.08, aa: 2.6, a00: -3.2, kv: 1.27, dec: [1.24, 1.1, 1], ld: 15.5, e: 0.8, tv: [0, 0.016, 0.055], tt: 0.022, ri: [0.24, 0.4, 0.46], cma: -1.2, cmq: -26, cme: 0.72, clb: -0.08, clp: -0.52, cld: 0.06,
+      cnb: 0.12, cnr: -0.2, cna: -0.02, cnd: 0.06, cyb: -0.7, zt: 0, spool: 1.4, kq: 3.6, kp: 3.4, roulis: 22, tangage: 5, bank: 30, monte: 14, pique: -10, g: 2.5, avant: 0.09, am: 0.16, frein: 0.27, queue: 10, vmax: 250, mach: 0.55, wn: 0.0155, eta: 0.83, aero: 0 },
+    affaires: { reste: 0.62, vrille: 0.05, bras: 8, fleche: 27, kcl: 1.12, aa: 4.6, a00: -1.8, kv: 1.27, dec: [1.25, 1.1, 1], ld: 17, e: 0.8, tv: [0, 0.016, 0.05], tt: 0.02, ri: [0.27, 0.36, 0.44], cma: -0.95, cmq: -20, cme: 0.6, clb: -0.13, clp: -0.44, cld: 0.055,
+      cnb: 0.13, cnr: -0.2, cna: -0.012, cnd: 0.055, cyb: -0.75, zt: -0.018, spool: 4, kq: 4, kp: 4, roulis: 30, tangage: 5.5, bank: 35, monte: 20, pique: -12, g: 2.8, avant: 0.09, am: 0.14, frein: 0.3, queue: 12, vmax: 330, mach: 0.85, aero: 1 },
+    leger: { reste: 0.82, vrille: 0.075, bras: 4.9, fleche: 0, kcl: 1.02, aa: 3.6, a00: -4, kv: 1.3, dec: [1.13, 1.05, 1], ld: 10.5, e: 0.76, tv: [0, 0.012, 0.055], tt: 0.012, ri: [0.2, 0.31, 0.32], cma: -0.65, cmq: -19, cme: 0.46, clb: -0.09, clp: -0.48, cld: 0.055,
+      cnb: 0.06, cnr: -0.1, cna: -0.035, cnd: 0.026, cyb: -0.45, zt: 0, spool: 0.6, kq: 5, kp: 4.6, roulis: 45, tangage: 9, bank: 40, monte: 11, pique: -15, g: 3.8, avant: 0.17, am: 0.09, frein: 0.2, queue: 12, vmax: 160, mach: 0.4, wn: 0.0168, eta: 0.78, mono: 1, aero: 0 },
+    rapide: { reste: 0.74, vrille: 0.065, bras: 6.9, fleche: 2, kcl: 1.05, aa: 3.6, a00: -3, kv: 1.3, dec: [1.2, 1.07, 1], ld: 13, e: 0.78, tv: [0, 0.014, 0.055], tt: 0.018, ri: [0.22, 0.34, 0.38], cma: -0.9, cmq: -22, cme: 0.55, clb: -0.09, clp: -0.5, cld: 0.055,
+      cnb: 0.09, cnr: -0.14, cna: -0.025, cnd: 0.04, cyb: -0.55, zt: 0, spool: 1.2, kq: 4.2, kp: 4, roulis: 36, tangage: 7, bank: 40, monte: 13, pique: -14, g: 3.3, avant: 0.12, am: 0.11, frein: 0.27, queue: 12, vmax: 250, mach: 0.5, wn: 0.0155, eta: 0.82, aero: 0 },
+    chasse: { reste: 0.7, vrille: 0.01, bras: 3.8, fleche: 45, kcl: 1.2, aa: 11.5, a00: -1, kv: 1.27, dec: [1.1, 1.04, 1], ld: 9.5, e: 0.8, tv: [0, 0.015, 0.03], tt: 0.025, ri: [0.26, 0.38, 0.5], cma: -0.15, cmq: -8, cme: 0.42, clb: -0.09, clp: -0.3, cld: 0.05,
+      cnb: 0.18, cnr: -0.35, cna: -0.004, cnd: 0.05, cyb: -0.9, zt: 0, spool: 3, kq: 7, kp: 7, roulis: 170, tangage: 22, bank: 60, monte: 50, pique: -40, g: 9, avant: 0.1, am: 0.16, frein: 0.32, queue: 14, vmax: 750, mach: 1.8, fbw: 1, aero: 1 },
+    ecole: { reste: 0.62, vrille: 0.03, bras: 5.4, fleche: 20, kcl: 1.12, aa: 7, a00: -1.5, kv: 1.25, dec: [1.2, 1.08, 1], ld: 11, e: 0.8, tv: [0, 0.018, 0.05], tt: 0.022, ri: [0.24, 0.36, 0.45], cma: -0.5, cmq: -12, cme: 0.5, clb: -0.1, clp: -0.36, cld: 0.052,
+      cnb: 0.14, cnr: -0.25, cna: -0.008, cnd: 0.05, cyb: -0.8, zt: 0, spool: 3, kq: 6, kp: 6, roulis: 100, tangage: 14, bank: 60, monte: 22, pique: -30, g: 7, avant: 0.1, am: 0.13, frein: 0.3, queue: 13, vmax: 480, mach: 0.85, aero: 1 },
   };
-  // Pour chaque modèle 3D : famille, vitesse d'approche habituelle en nœuds (arrondie), et ce qui le distingue
+  // Pour chaque modèle 3D : famille ; longueur, envergure, hauteur du centre au-dessus des roues, place des roues avant et des roues
+  // principales devant le centre, demi-voie du train (mesurées sur le modèle, m) ; surface de l'aile (m²) ; masses habituelles à l'atterrissage
+  // et au décollage (t) ; nombre de moteurs et poussée de chacun (kN), ou puissance (kW) pour une hélice ; vitesse d'approche (nœuds) ;
+  // réglages propres. fbw : commandes électriques ; pc : poussée avec postcombustion ; mono : une seule hélice, qui tire l'avion à gauche
   const AVIONS = {
-    a221: ['ligne', 130], a220: ['ligne', 135], a319: ['ligne', 130], narrow: ['ligne', 137], a321: ['ligne', 142], a19n: ['ligne', 130], a20n: ['ligne', 137], a21n: ['ligne', 142],
-    b733: ['ligne', 138], b737: ['ligne', 132], b738: ['ligne', 144], b739: ['ligne', 147], b37m: ['ligne', 134], b38m: ['ligne', 144], b39m: ['ligne', 149], b752: ['ligne', 137, { tw: 0.33 }], md80: ['ligne', 138],
-    e145: ['ligne', 130], e170: ['ligne', 126], e190: ['ligne', 130], e295: ['ligne', 130], crj2: ['ligne', 140], rearjet: ['ligne', 141], b146: ['ligne', 120, { vmax: 300 }],
-    a332: ['gros', 137], wide: ['gros', 138], a339: ['gros', 138], quad4: ['gros', 140, { tw: 0.24, monte: 12 }], a346: ['gros', 150], a350: ['gros', 140], a35k: ['gros', 147], jumbo4: ['gros', 138], b747: ['gros', 153], b748: ['gros', 155],
-    b763: ['gros', 142], b772: ['gros', 138], b77l: ['gros', 145], b777: ['gros', 149], b788: ['gros', 144], b789: ['gros', 148], b78x: ['gros', 152], tri: ['gros', 155],
-    b707: ['gros', 135], kc135: ['gros', 135], e3: ['gros', 135], cargo4: ['gros', 125], b52: ['gros', 135, { tw: 0.3 }], b1: ['gros', 155, { tw: 0.42, vmax: 500, mach: 1.2, g: 3, roulis: 30, bank: 45 }], b2: ['gros', 130, { finesse: 21 }],
-    at45: ['turbo', 105], turboprop: ['turbo', 113], dh8d: ['turbo', 122, { vmax: 285 }], a400: ['turbo', 120, { tw: 0.36, pw: 30, vmax: 300, mach: 0.72 }], turboprop4: ['turbo', 120, { pw: 21 }], p3: ['turbo', 125, { pw: 24, vmax: 300 }],
-    bimoteur: ['rapide', 103, { vmax: 260 }], twinotter: ['rapide', 75, { vmax: 165, pw: 15 }],
-    global: ['affaires', 118], gulfstream: ['affaires', 120], falcon3: ['affaires', 115], falcon2: ['affaires', 112], bizjet: ['affaires', 122], cl60: ['affaires', 125], citation: ['affaires', 107, { vmax: 278, mach: 0.74 }],
-    c56x: ['affaires', 112, { vmax: 305 }], phenom: ['affaires', 108, { vmax: 320 }], h25b: ['affaires', 118], learjet: ['affaires', 124], lj35: ['affaires', 125],
-    light: ['leger', 62, { vmax: 160 }], pa28: ['leger', 66, { vmax: 160 }], legerbas: ['leger', 80, { pw: 15, vmax: 200 }], be36: ['leger', 80, { pw: 14, vmax: 200 }], da40: ['leger', 70, { finesse: 11 }], da42: ['leger', 78, { pw: 13, vmax: 190 }],
-    pa44: ['leger', 75, { pw: 13, vmax: 200 }], bipiston: ['leger', 95, { pw: 15, vmax: 220 }], tbm: ['rapide', 85, { vmax: 266 }], pc12: ['rapide', 85, { vmax: 240 }], c208: ['rapide', 75, { pw: 13, vmax: 175 }],
-    delta: ['chasse', 125], mirage2000: ['chasse', 145], typhoon: ['chasse', 130, { tw: 1.05 }], fighter: ['chasse', 140], fighter2: ['chasse', 135], f15: ['chasse', 135, { tw: 1.05 }], f22: ['chasse', 135, { tw: 1.1 }], f35: ['chasse', 140, { tw: 0.87, mach: 1.6 }],
-    a10: ['ecole', 125, { tw: 0.36, monte: 13, vmax: 420, mach: 0.75 }], alphajet: ['ecole', 115], jetecole: ['ecole', 115], t38: ['ecole', 155, { tw: 0.6, vmax: 600, mach: 1.3 }], trainer: ['ecole', 100, { tw: 0.45, pw: 34, monte: 15, vmax: 370, mach: 0.72 }], u2: ['affaires', 80, { finesse: 25, vmax: 220, mach: 0.8, roulis: 14, bank: 25 }],
+    // Avions de ligne à un couloir
+    a221: ['ligne', 35.0, 35.1, 3.3, 11.9, -1.2, 3.4, 112.3, 48, 55, 2, 104, 130, { fbw: 1 }],
+    a220: ['ligne', 38.7, 35.1, 3.3, 14.0, -1.2, 3.4, 112.3, 53, 62, 2, 104, 135, { fbw: 1 }],
+    a319: ['ligne', 33.8, 34.1, 3.56, 9.9, -1.1, 3.84, 122.6, 56, 64, 2, 105, 130, { fbw: 1 }],
+    narrow: ['ligne', 37.6, 34.1, 3.56, 11.5, -1.1, 3.84, 122.6, 61, 71, 2, 118, 137, { fbw: 1 }],
+    a321: ['ligne', 44.5, 34.1, 3.56, 15.8, -1.1, 3.84, 122.6, 72, 84, 2, 142, 142, { fbw: 1 }],
+    a19n: ['ligne', 33.8, 35.8, 3.56, 9.9, -1.1, 3.84, 122.6, 57, 66, 2, 110, 130, { fbw: 1, ld: 18.5 }],
+    a20n: ['ligne', 37.6, 35.8, 3.56, 11.5, -1.1, 3.84, 122.6, 63, 73, 2, 121, 137, { fbw: 1, ld: 18.5 }],
+    a21n: ['ligne', 44.5, 35.8, 3.56, 15.8, -1.1, 3.84, 122.6, 74, 87, 2, 147, 142, { fbw: 1, ld: 18.5 }],
+    b733: ['ligne', 33.4, 28.9, 2.89, 11.1, -1.35, 2.74, 91, 48, 56, 2, 98, 138, { ld: 16 }],
+    b737: ['ligne', 33.7, 35.8, 3.13, 11.1, -1.55, 3.0, 124.6, 54, 62, 2, 107, 132],
+    b738: ['ligne', 39.5, 35.8, 3.13, 14.1, -1.55, 3.0, 124.6, 62, 71, 2, 117, 144],
+    b739: ['ligne', 42.1, 35.8, 3.13, 15.6, -1.55, 3.0, 124.6, 66, 76, 2, 121, 147],
+    b37m: ['ligne', 33.7, 35.8, 3.13, 11.1, -1.55, 3.0, 127, 58, 68, 2, 119, 134, { ld: 18.3 }],
+    b38m: ['ligne', 39.5, 35.8, 3.13, 14.1, -1.55, 3.0, 127, 65, 75, 2, 125, 144, { ld: 18.3 }],
+    b39m: ['ligne', 42.1, 35.8, 3.13, 15.6, -1.55, 3.0, 127, 69, 80, 2, 125, 149, { ld: 18.3 }],
+    b752: ['ligne', 47.3, 41.1, 4.18, 15.7, -2.6, 3.67, 181.3, 86, 100, 2, 180, 137, { mach: 0.86 }],
+    md80: ['ligne', 45.1, 32.9, 2.95, 21, -1, 2.49, 112.3, 56, 65, 2, 93, 138, { zt: -0.012, ld: 17.5 }],
+    e145: ['ligne', 29.9, 20.0, 2.55, 13.0, -1.3, 2.1, 51.2, 18.5, 21, 2, 33, 130, { zt: -0.012, mach: 0.78, vmax: 320, ld: 17.5 }],
+    e170: ['ligne', 31.7, 28.6, 3.1, 10.1, -1.3, 2.7, 72.7, 31, 35, 2, 61, 126, { vmax: 320 }],
+    e190: ['ligne', 36.2, 28.7, 3.1, 12.3, -1.6, 3.03, 92.5, 41, 47, 2, 82, 130, { vmax: 320 }],
+    e295: ['ligne', 41.5, 35.1, 3.41, 15.0, -1.07, 3.06, 103, 50, 57, 2, 102, 130, { vmax: 320, fbw: 1, ld: 18.5 }],
+    crj2: ['ligne', 26.8, 21.2, 2.12, 10.8, -0.45, 1.73, 48.4, 20.5, 23, 2, 38.8, 140, { zt: -0.012, aa: 2.8, mach: 0.85, ld: 16 }],
+    rearjet: ['ligne', 36.1, 24.9, 2.52, 16.4, -0.9, 1.98, 70.6, 32, 36, 2, 62, 141, { zt: -0.012, aa: 3.2, mach: 0.85, ld: 16 }],
+    b146: ['ligne', 28.6, 26.3, 2.58, 11.0, -0.12, 2.41, 77.3, 36, 41, 4, 31, 120, { vmax: 300, mach: 0.73, fleche: 15, ld: 16.5 }],
+    // Gros porteurs
+    a332: ['gros', 58.4, 60.3, 4.96, 20.1, -2.22, 5.41, 361.6, 170, 215, 2, 310, 137, { fbw: 1, mach: 0.86 }],
+    wide: ['gros', 63.7, 60.3, 4.96, 23.3, -2.22, 5.41, 361.6, 178, 220, 2, 310, 138, { fbw: 1, mach: 0.86 }],
+    a339: ['gros', 63.7, 64, 4.96, 23.3, -2.22, 5.41, 372, 180, 235, 2, 320, 138, { fbw: 1, mach: 0.86, ld: 19.5 }],
+    quad4: ['gros', 63.7, 60.3, 4.96, 23.3, -2.22, 5.41, 361.6, 180, 250, 4, 151, 140, { fbw: 1, mach: 0.86, monte: 12 }],
+    a346: ['gros', 75.4, 63.5, 4.96, 29.7, -3.47, 5.41, 437, 250, 350, 4, 249, 150, { fbw: 1, mach: 0.86 }],
+    a350: ['gros', 66.8, 64.8, 5, 27.4, -1.33, 5.52, 442, 200, 255, 2, 374, 140, { fbw: 1, mach: 0.89, ld: 20 }],
+    a35k: ['gros', 73.8, 64.8, 5, 31.2, -1.33, 5.52, 464, 230, 290, 2, 431, 147, { fbw: 1, mach: 0.89, ld: 20 }],
+    jumbo4: ['gros', 72.7, 79.8, 6.5, 28.0, -2.84, 6.15, 845, 380, 520, 4, 311, 138, { fbw: 1, mach: 0.89, ld: 19.5 }],
+    b747: ['gros', 70.7, 64.4, 5.55, 23.6, -2.04, 5.4, 525, 255, 350, 4, 276, 153, { mach: 0.92, fleche: 37, ld: 17 }],
+    b748: ['gros', 76.2, 68.4, 5.75, 27.7, -2.04, 5.4, 554, 300, 400, 4, 296, 155, { mach: 0.9, fleche: 37 }],
+    b763: ['gros', 55.1, 50.9, 4.3, 20.6, -2.23, 4.66, 283.3, 130, 165, 2, 270, 142, { mach: 0.86 }],
+    b772: ['gros', 63.7, 60.9, 5.34, 23.2, -2.75, 5.54, 427.8, 200, 270, 2, 410, 138, { fbw: 1, mach: 0.89 }],
+    b77l: ['gros', 63.7, 64.8, 5.34, 23.2, -2.75, 5.54, 436.8, 215, 320, 2, 489, 145, { fbw: 1, mach: 0.89 }],
+    b777: ['gros', 73.9, 64.8, 5.34, 28.5, -2.75, 5.54, 436.8, 240, 320, 2, 513, 149, { fbw: 1, mach: 0.89 }],
+    b788: ['gros', 56.7, 60.1, 4.63, 21.4, -1.4, 4.97, 360, 165, 210, 2, 285, 144, { fbw: 1, mach: 0.9, ld: 20 }],
+    b789: ['gros', 62.8, 60.1, 4.63, 24.4, -1.4, 4.97, 360, 185, 235, 2, 320, 148, { fbw: 1, mach: 0.9, ld: 20 }],
+    b78x: ['gros', 68.3, 60.1, 4.63, 27.5, -1.4, 4.97, 360, 200, 245, 2, 340, 152, { fbw: 1, mach: 0.9, ld: 20 }],
+    tri: ['gros', 61.7, 51.7, 4.96, 20.2, -4.2, 4.56, 338.9, 195, 250, 3, 274, 155, { mach: 0.87, fleche: 35, ld: 17 }],
+    // Militaires lourds
+    b707: ['gros', 46.6, 44.4, 3.75, 16.8, -1.4, 3.41, 283, 105, 135, 4, 107, 135, { mach: 0.84, ld: 17 }],
+    kc135: ['gros', 41.5, 39.9, 3.75, 14.4, 0.45, 3.41, 226, 85, 125, 4, 96, 135, { mach: 0.85, ld: 17 }],
+    e3: ['gros', 46.6, 44.4, 3.75, 16.8, -1.4, 3.41, 283, 110, 140, 4, 96, 135, { mach: 0.8, ld: 16 }],
+    cargo4: ['gros', 53, 51.8, 4.45, 20.6, 1.9, 3.93, 353, 180, 225, 4, 180, 125, { fbw: 1, mach: 0.82, ld: 16.5, aa: 4 }],
+    b52: ['gros', 48.5, 56.4, 3.8, 9.1, -6.7, 4.3, 370, 120, 180, 8, 76, 135, { mach: 0.84, ld: 20, aa: 1.5, a00: -6, avant: 0.42, roulis: 10 }],
+    b1: ['gros', 44.8, 41.8, 4.2, 16.3, -0.1, 2.06, 181, 120, 170, 4, 77, 155, { mach: 1.2, vmax: 560, pc: 136, g: 3, roulis: 30, bank: 45, ld: 15, chaud: 1 }],
+    b2: ['gros', 21, 52.4, 2.95, 8.6, -0.4, 4.39, 478, 110, 145, 4, 77, 130, { fbw: 1, mach: 0.85, ld: 23, cyb: -0.15 }],
+    // Hélices
+    at45: ['turbo', 22.7, 24.6, 2.3, 8.6, -0.13, 1.98, 54.5, 17, 18, 2, 1600, 105],
+    turboprop: ['turbo', 27.2, 27.1, 2.3, 10.6, -0.13, 1.98, 61, 20.5, 22, 2, 1950, 113],
+    dh8d: ['turbo', 32.8, 28.4, 2.52, 13.7, -0.15, 3.96, 63.1, 26, 28.5, 2, 3780, 122, { vmax: 285, mach: 0.6 }],
+    a400: ['turbo', 45.1, 42.4, 4.65, 14.2, 0.6, 2.79, 221.5, 95, 120, 4, 8200, 120, { vmax: 300, mach: 0.72, fbw: 1, fleche: 15, am: 0.3, wn: 0.0142 }],
+    turboprop4: ['turbo', 29.8, 40.4, 3.28, 8.6, -0.07, 2.01, 162.1, 50, 65, 4, 3460, 120, { vmax: 300, mach: 0.6, am: 0.25, wn: 0.018 }],
+    p3: ['turbo', 35.6, 30.4, 3.1, 10.0, 0.0, 4.47, 120.8, 45, 55, 4, 3430, 125, { vmax: 300, mach: 0.64, am: 0.25 }],
+    bimoteur: ['rapide', 13.3, 16.6, 1.75, 4.5, 0.35, 2.42, 28.2, 5, 5.6, 2, 634, 103, { vmax: 260 }],
+    twinotter: ['rapide', 15.8, 19.8, 1.98, 4.2, -0.2, 1.71, 39, 5, 5.5, 2, 462, 75, { vmax: 165, tt: 0.03, ld: 11 }],
+    // Avions d'affaires
+    global: ['affaires', 30.3, 28.7, 2.2, 11.3, -1.2, 2.14, 94.9, 32, 41, 2, 65.6, 118, { mach: 0.89, fleche: 33, ld: 18 }],
+    gulfstream: ['affaires', 29.4, 28.5, 2.6, 12.6, -1.05, 2.24, 105.6, 30, 38, 2, 68.4, 120, { mach: 0.885, ld: 17 }],
+    falcon3: ['affaires', 23.4, 26.2, 1.95, 9.5, -0.8, 2.01, 70.7, 22, 28, 3, 28.5, 115, { mach: 0.9, fbw: 1, ld: 19 }],
+    falcon2: ['affaires', 20.2, 21.4, 1.95, 7.4, 0.4, 2.01, 49, 13.5, 16.5, 2, 31, 112, { mach: 0.87, ld: 18 }],
+    bizjet: ['affaires', 20.9, 21, 1.9, 8.0, -0.3, 1.66, 48.5, 14.5, 17, 2, 32.6, 122, { mach: 0.83 }],
+    cl60: ['affaires', 20.9, 19.6, 2.05, 7.9, -1.0, 1.75, 48.3, 16, 19.5, 2, 41, 125, { mach: 0.85 }],
+    citation: ['affaires', 15.6, 16.3, 1.4, 6.0, 0.05, 1.69, 27.3, 5.4, 6.1, 2, 12.5, 107, { vmax: 278, mach: 0.737, fleche: 3 }],
+    c56x: ['affaires', 15.8, 17.2, 1.65, 6.7, -0.1, 2.03, 34.4, 7.9, 9, 2, 18, 112, { vmax: 305, mach: 0.75, fleche: 3 }],
+    phenom: ['affaires', 15.6, 15.9, 1.85, 6.3, 0.05, 1.5, 28.5, 7.2, 8, 2, 14.9, 108, { vmax: 320, mach: 0.78, fleche: 20 }],
+    h25b: ['affaires', 15.6, 15.7, 1.8, 5.8, -0.1, 1.38, 34.8, 9.5, 12, 2, 20.7, 118, { mach: 0.8, fleche: 20 }],
+    learjet: ['affaires', 17.6, 14.6, 1.45, 7.5, -0.6, 1.39, 29, 8.5, 9.7, 2, 15.6, 124, { mach: 0.81, fleche: 13 }],
+    lj35: ['affaires', 14.8, 12, 1.32, 5.7, -0.5, 1.25, 23.5, 6.4, 8, 2, 15.6, 125, { mach: 0.83, fleche: 13 }],
+    u2: ['affaires', 19.2, 31.4, 1.75, 5, -0.4, 2.58, 92.9, 8, 14, 1, 76, 80, { vmax: 220, mach: 0.8, roulis: 14, bank: 25, ld: 25, fleche: 0, tangage: 4, zt: 0 }],
+    // Petits avions
+    light: ['leger', 8.3, 11, 1.2, 1.5, -0.08, 1.01, 16.2, 1, 1.11, 1, 134, 62],
+    pa28: ['leger', 7.2, 10.7, 1.13, 1.6, -0.32, 1.35, 15.8, 1, 1.16, 1, 134, 66],
+    legerbas: ['leger', 7.9, 11.7, 1.25, 1.9, -0.55, 1.35, 13.5, 1.4, 1.6, 1, 231, 80, { vmax: 200, tt: 0 }],
+    be36: ['leger', 8.1, 10.2, 1.27, 2.3, -0.04, 1.34, 16.8, 1.5, 1.65, 1, 224, 80, { vmax: 200, tt: 0.018 }],
+    da40: ['leger', 8.1, 11.9, 1.12, 1.6, -0.25, 1.31, 13.5, 1, 1.2, 1, 134, 70, { ld: 12 }],
+    da42: ['leger', 8.6, 13.4, 1.35, 1.9, -0.3, 1.53, 16.3, 1.7, 1.9, 2, 125, 78, { vmax: 190, mono: 0, tt: 0.018 }],
+    pa44: ['leger', 8.4, 11.8, 1.4, 2.5, 0.09, 1.48, 17.1, 1.5, 1.72, 2, 134, 75, { vmax: 200, mono: 0, tt: 0.018 }],
+    bipiston: ['leger', 8.5, 11.5, 1.4, 2.4, 0.3, 1.33, 18.5, 2.2, 2.45, 2, 224, 95, { vmax: 220, mono: 0, tt: 0.018 }],
+    tbm: ['rapide', 10.7, 12.8, 1.42, 3.0, 0.25, 1.75, 18, 2.9, 3.3, 1, 634, 85, { vmax: 266, mono: 1 }],
+    pc12: ['rapide', 14.4, 16.3, 1.95, 3.6, -0.45, 2.03, 25.8, 4, 4.6, 1, 895, 85, { vmax: 240, mono: 1 }],
+    c208: ['rapide', 12.7, 15.9, 1.58, 3.6, -0.3, 1.63, 26, 3.4, 3.9, 1, 503, 75, { vmax: 175, mono: 1, tt: 0.02, ld: 12 }],
+    // Avions de combat
+    delta: ['chasse', 15.3, 10.9, 1.79, 3.9, -0.82, 1.26, 45.7, 12.5, 16, 2, 50, 125, { pc: 75, aa: 14, fleche: 48, roulis: 190 }],
+    mirage2000: ['chasse', 14.4, 9.1, 1.62, 4.6, -0.46, 1.62, 41, 9.5, 12, 1, 64, 145, { pc: 95, aa: 14, fleche: 58, mach: 2.2, roulis: 190 }],
+    typhoon: ['chasse', 16.0, 10.9, 1.62, 3.8, -0.42, 1.78, 51.2, 13.5, 17, 2, 60, 130, { pc: 90, aa: 12, fleche: 53, roulis: 190 }],
+    fighter: ['chasse', 15.0, 10.0, 1.81, 3.1, -0.61, 1.11, 27.9, 10.5, 13.5, 1, 76, 140, { pc: 129, mach: 2, roulis: 200, fleche: 40 }],
+    fighter2: ['chasse', 17.1, 12.3, 2.03, 4.5, -1.12, 1.46, 37.2, 13, 17, 2, 49, 135, { pc: 79, aa: 8.1, fleche: 27 }],
+    f15: ['chasse', 19.4, 13.1, 2.45, 4.1, -1.36, 1.29, 56.5, 15, 20, 2, 79, 135, { pc: 129, mach: 2.3, aa: 10, ld: 10 }],
+    f22: ['chasse', 18.9, 13.6, 1.91, 5.0, -1.13, 1.5, 78, 23, 29, 2, 116, 135, { pc: 156, mach: 2, aa: 10, fleche: 42 }],
+    f35: ['chasse', 15.7, 10.7, 1.97, 4.8, -1.05, 2.06, 42.7, 16, 22, 1, 125, 140, { pc: 191, mach: 1.6, fleche: 35 }],
+    a10: ['ecole', 16.3, 17.5, 2.19, 5.0, -0.12, 2.49, 47, 13.5, 17, 2, 40.3, 125, { vmax: 420, mach: 0.75, monte: 13, fleche: 0, g: 6, ld: 13, aa: 6, roulis: 70 }],
+    alphajet: ['ecole', 11.8, 9.1, 1.51, 4.5, -0.21, 1.26, 17.5, 4.5, 5.2, 2, 14, 115],
+    jetecole: ['ecole', 11.2, 9.4, 1.67, 4.2, -0.28, 1.57, 16.7, 4.7, 5.6, 1, 29, 115],
+    t38: ['ecole', 14.2, 7.7, 1.72, 5.3, -0.71, 1.41, 15.8, 4.4, 5.4, 2, 9.3, 155, { pc: 13, vmax: 680, mach: 1.3, chaud: 1, fleche: 32, aa: 8, ld: 9.5, roulis: 130 }],
+    trainer: ['ecole', 11.2, 9.1, 1.72, 2.9, -0.1, 1.17, 15.2, 2.7, 3.1, 1, 1200, 100, { vmax: 370, mach: 0.72, mono: 1, spool: 0.9, wn: 0.0125, eta: 0.84, fleche: 12 }],
   };
-  function fiche(id) {
+  function fiche(id, plein = false) {
     const A = AVIONS[id];
     if (!A) return null;
-    const f = FAMILLES[A[0]], a = { id, famille: A[0], ...f, vref: A[1], ...A[2] };
-    const s0 = (a.vref * KT) / 1.25; // vitesse de décrochage, volets sortis (m/s)
-    a.vs = [s0 * 1.28, s0 * 1.1, s0];
-    a.vr = Math.round((a.vs[1] * 1.08) / KT); // vitesse où l'on lève le nez au décollage (nœuds)
-    a.vfe = [9999, Math.round(a.vref * 1.65), Math.round(a.vref * 1.4)]; // vitesses maximales avec les volets
-    a.vle = Math.round(a.vref * 1.9);
-    a.helice = Boolean(a.pw);
+    const [famille, L, b, pattes, nez, mains, voie, S, mL, mT, moteurs, T, vL, o] = A, f = FAMILLES[famille];
+    const a = { id, famille, ...f, L, b, pattes, S, moteurs, ...o };
+    a.m = (plein ? mT : mL) * 1000; a.W = a.m * G;
+    const k = Math.sqrt(plein ? mT / mL : 1);
+    a.vref = Math.round(vL * k); // plus lourd : il faut voler plus vite
+    const s0 = (vL * k * KT) / a.kv;
+    a.vs = a.dec.map((d) => s0 * d); // vitesses de décrochage par cran de volets (m/s)
+    a.vr = Math.round((a.vs[1] * (famille === 'chasse' ? 1.12 : 1.05)) / KT); // vitesse où l'on lève le nez au décollage (nœuds)
+    a.vfe = famille === 'leger' ? [9999, Math.round(vL * 1.75), Math.round(vL * 1.4)] : [9999, Math.round(vL * 1.65), Math.round(vL * 1.38)]; // vitesses maximales avec les volets
+    a.vle = Math.round(vL * 1.9);
+    a.helice = Boolean(a.wn);
+    // Aile : pente de portance selon l'allongement et la flèche ; angle sans portance pour chaque cran de volets
+    a.AR = (b * b) / S; a.c = (1.14 * S) / b;
+    const t = Math.tan(a.fleche * RAD);
+    a.cla = ((2 * Math.PI * a.AR) / (2 + Math.sqrt(4 + a.AR * a.AR * (1 + t * t)))) * a.kcl;
+    a.clm = a.vs.map((v) => (2 * a.W) / (RHO * S * v * v));
+    const plein2 = a.aa * RAD - a.clm[2] / (a.kv * a.kv) / a.cla;
+    a.al0 = [a.a00 * RAD, lerp(a.a00 * RAD, plein2, 0.55), plein2];
+    a.al1 = a.al0.map((q, i) => q + a.clm[i] / 1.9 / a.cla); // angle où l'avion est naturellement équilibré
+    a.K = 1 / (Math.PI * a.AR * a.e); a.cd0 = 1 / (4 * a.K * a.ld * a.ld);
+    a.kprog = Math.abs(a.clp) / (0.1337 * a.cla); // les tranches d'aile donnent le bon amortissement en roulis
+    const bras = L / a.c / a.bras; a.cme *= bras; a.cmq *= bras * bras;
+    // Inerties
+    a.Ix = a.m * (a.ri[0] * b * 0.5) ** 2; a.Iy = a.m * (a.ri[1] * L * 0.5) ** 2; a.Iz = a.m * (a.ri[2] * (b + L) * 0.25) ** 2;
+    // Moteurs (N ou W pour l'ensemble)
+    a.T0 = a.wn ? moteurs * T * 1000 * a.wn : moteurs * T * 1000; a.P = a.wn ? moteurs * T * 1000 * a.eta : 0; a.Tpc = a.pc ? moteurs * a.pc * 1000 : 0;
+    // Avions supersoniques : traînée d'onde réglée pour que la vitesse maximale soit la vraie, à 11 000 m
+    if (a.mach > 1) { const M = a.mach, r = densite(11000), q = 0.5 * RHO * r * (M * son(11000)) ** 2; a.cdw = Math.max(0.006, pousseeMax(a, M, r, M * son(11000), true) / (q * S) - a.cd0); }
+    // Roues : le centre de gravité est un peu devant les roues principales, qui portent presque tout
+    const g = (nez - mains) * a.avant;
+    a.cgx = mains + g; a.roues = [[0, nez], [-voie, mains], [voie, mains]]; a.part = [a.avant, (1 - a.avant) / 2, (1 - a.avant) / 2]; a.empat = nez - mains;
     return a;
   }
 
   // ---------------------------------------------------------------------
-  // Un vol. monde : { sol(x, y) -> { h, pente: [vers l'est, vers le nord], piste, eau }, bouge(vol, est, nord) }
-  // pattes : distance entre le centre de l'avion et le bas des roues ; recul : roues principales derrière le centre
+  // Moteurs : poussée totale (N) à plein régime, selon le nombre de Mach, la densité de l'air et la vitesse
   // ---------------------------------------------------------------------
-  function cree(id, { x, y, z, cap, vitesse = 0, pente = 0, roulis = 0, sol, volets = 0, train = true, gaz = 0, pattes = 3, recul = 1, aide = true }, monde) {
-    const a = fiche(id), c = cap * RAD, g = pente * RAD, r = roulis * RAD;
-    const f = [Math.sin(c) * Math.cos(g), Math.cos(c) * Math.cos(g), Math.sin(g)], droite = [Math.cos(c), -Math.sin(c), 0], haut = croix(droite, f);
+  function pousseeMax(a, M, sigma, V, pc) {
+    if (a.wn) { const t = a.T0 * Math.pow(sigma, 0.85), p = (a.P * Math.pow(sigma, a.famille === 'leger' ? 1 : 0.55)) / Math.max(V, 1); return t / Math.pow(1 + (t / p) ** 4, 0.25); }
+    if (a.famille === 'chasse' || a.chaud) { const s = a.T0 * Math.pow(sigma, 0.75) * (1 - 0.25 * M + 0.3 * M * M); return pc && a.Tpc ? Math.max(s, a.Tpc * Math.pow(sigma, 0.8) * (1 - 0.1 * M + 0.35 * M * M)) : s; }
+    const m = Math.min(M, 1.1), l = a.famille === 'ecole' || a.moteurs * a.T0 < 60000 ? 1 - 0.65 * m + 0.35 * m * m : 1 - m + 0.43 * m * m;
+    return a.T0 * Math.pow(sigma, 0.75) * l;
+  }
+  const RALENTI = 0.06;
+  // Poussée pour un régime N (0 à 1). Chasseurs : la postcombustion s'allume au-dessus de 90 %
+  function poussee(v, N = v.N) {
+    const { a } = v, sec = pousseeMax(a, v.mach, v.sigma, v.ta, false);
+    if (a.Tpc) return N <= 0.9 ? sec * lerp(RALENTI, 1, N / 0.9) : lerp(sec, pousseeMax(a, v.mach, v.sigma, v.ta, true), (N - 0.9) / 0.1);
+    const montee = (a.famille === 'ligne' || a.famille === 'gros') && !v.sol ? lerp(1, 0.88, doux(350, 600, v.haut)) : 1; // après le décollage, l'ordinateur de bord réduit un peu la poussée
+    return sec * lerp(a.wn ? 0.02 : RALENTI, 1, N) * montee;
+  }
+  // Régime qui donne la poussée voulue
+  function regimePour(v, T) {
+    const { a } = v, sec = pousseeMax(a, v.mach, v.sigma, v.ta, false), r = a.wn ? 0.02 : RALENTI, u = clamp((T / Math.max(sec, 1) - r) / (1 - r), 0, 1.0001);
+    if (!a.Tpc) return clamp(u, 0, 1);
+    return u < 1 ? u * 0.9 : clamp(0.9 + (0.1 * (T - sec)) / Math.max(1, pousseeMax(a, v.mach, v.sigma, v.ta, true) - sec), 0.9, 1);
+  }
+
+  // ---------------------------------------------------------------------
+  // Aile
+  // ---------------------------------------------------------------------
+  // Coefficient de portance d'une tranche, selon son angle : droite, puis arrondi, puis décrochage, puis simple plaque dans le vent
+  function courbe(cla, al0, clm, al, reste) {
+    const bas = al < al0, x = Math.abs(al - al0), m = bas ? clm * 0.6 : clm, d = (0.2 * m) / cla, a1 = (0.9 * m) / cla, as = a1 + d;
+    let c;
+    if (x < a1) c = cla * x;
+    else if (x < as) { const u = 1 - (x - a1) / d; c = m * (1 - 0.1 * u * u); }
+    else { const plaque = 1.05 * Math.abs(Math.sin(2 * al)); c = lerp(m, Math.max(plaque, x < 0.7 ? m * reste : 0), doux(as, as + 0.35 * reste, x)); }
+    return bas ? -c : c;
+  }
+  const angleMax = (a, al0, clm, cla = a.cla) => al0 + (1.1 * clm) / cla; // angle du décrochage
+  const TRANCHES = [[0.2, 0.2], [0.5, 0.18], [0.82, 0.12]]; // place le long de la demi-aile, part de la portance
+
+  // ---------------------------------------------------------------------
+  // Air qui bouge. meteo : { dir (d'où vient le vent, degrés), vit et raf (nœuds), turb (m/s) }
+  // ---------------------------------------------------------------------
+  const CALME = { dir: 0, vit: 0, raf: 0, turb: 0 };
+  function air(v, dt) {
+    const M = v.meteo, A = v.vent, h = Math.max(2, v.h + 3), W = M.vit * KT;
+    // Vent moyen : freiné par le sol, plus fort et un peu tourné en montant
+    const k = W ? clamp(Math.log(h / 0.1) / 4.605, 0.5, 1.75) + clamp((h - 300) / 3000, 0, 1) * 0.5 : 0, dir = (M.dir + 20 * clamp(h / 600, 0, 1)) * RAD;
+    A.raf += (-A.raf / 5) * dt + Math.max(0, (M.raf - M.vit) * KT * 0.45) * Math.sqrt((2 * dt) / 5) * hasard();
+    const vit = Math.max(0, W * k + A.raf);
+    // Turbulence (modèle de Dryden) : elle dépend du vent et de la hauteur
+    const sw = (0.075 * W + 0.08 * Math.max(0, M.raf - M.vit) * KT + M.turb) * (h < 600 ? 1 : Math.max(0.35, 1 - (h - 600) / 2500)), r = 0.177 + 0.0027 * Math.min(h, 300);
+    const su = sw / r ** 0.4, Lu = h < 300 ? h / r ** 1.2 : 530, Lw = clamp(h, 12, 530), V = Math.max(v.ta, 15);
+    const bruit = (q, s, L) => { const t = Math.max(L / V, 0.05); return q * (1 - Math.min(1, dt / t)) + s * Math.sqrt((2 * dt) / t) * hasard(); };
+    if (sw > 0.001) { A.u = bruit(A.u, su, Lu); A.v = bruit(A.v, su, Lu); A.w = bruit(A.w, sw, Math.max(Lw, v.a.b * 0.8)); A.p = bruit(A.p, (sw * 1.1) / Math.max(v.a.b, 9), v.a.b); } else A.u = A.v = A.w = A.p = 0;
+    // Le vent monte le long des pentes et redescend derrière
+    const e = -Math.sin(dir) * vit, n = -Math.cos(dir) * vit, [pe, pn] = v.sous.piste ? [0, 0] : v.sous.pente;
+    A.relief += (clamp((e * clamp(pe, -0.6, 0.6) + n * clamp(pn, -0.6, 0.6)) * Math.exp(-h / 700) * 0.8, -7, 7) - A.relief) * part(dt, 2.5);
+    const bas = clamp((v.h - 1) / 20, 0, 1); // au ras du sol, l'air ne peut ni monter ni descendre
+    A.monde = [e + A.u * v.ax[0][0] + A.v * v.ax[1][0], n + A.u * v.ax[0][1] + A.v * v.ax[1][1], (A.w + A.relief) * lerp(0.25, 1, bas)];
+    A.e = e; A.n = n;
+  }
+
+  // ---------------------------------------------------------------------
+  // Un vol. monde : { sol(x, y) -> { h, pente: [vers l'est, vers le nord], piste, eau }, bouge(vol, est, nord) }
+  // cap : la route suivie ; avec du vent de travers, le nez est tourné un peu du côté du vent
+  // ---------------------------------------------------------------------
+  function cree(id, { x, y, z, cap, vitesse = 0, pente = 0, roulis = 0, sol, volets = 0, train = true, gaz = 0, pattes = null, fixe = false, aide = true, meteo = null }, monde) {
+    const a = fiche(id, Boolean(sol)), M = { ...CALME, ...meteo };
+    if (pattes) a.pattes = pattes;
+    a.fixe = fixe;
     const v = {
-      a, monde, x, y, z, V: vitesse, f, u: ajoute(haut.map((q) => q * Math.cos(r)), Math.sin(r), droite), n: Math.cos(g), p: 0, N: gaz, gaz, sol, th: 0, alpha: 0,
-      volets, voletsK: volets, train, trainK: train ? 1 : 0, frein: false, freinK: 0, pattes, recul, aide, auto: null, axe: null, fini: null, contact: null, plein: false, tropLent: false, cap, sx: 0, sy: 0, secoue: 0, roule: 0,
+      a, monde, x, y, z, meteo: M, vent: { raf: 0, u: 0, v: 0, w: 0, p: 0, relief: 0, monde: [0, 0, 0], e: 0, n: 0 },
+      vel: [0, 0, 0], ax: null, w: [0, 0, 0], N: gaz, gaz, sol: Boolean(sol), volets, voletsK: volets, train, trainK: train ? 1 : 0, frein: false, freinK: 0, aero: 0, inverse: 0,
+      sx: 0, sy: 0, sp: 0, piedsAuto: false, tr: 0, de: 0, da: 0, dr: 0, braque: 0, nat: [0, 0, 0], aide, auto: null, axe: null, fini: null, contact: null, plein: false, tropLent: false, posee: false, rebonds: 0,
+      secoue: 0, roule: 0, airT: sol ? 0 : 9, n: 1, nl: 1, cote: 0, g: 1, gx: 0, gy: 0, comp: sol ? [1, 1, 1] : [0, 0, 0], haut: 0, nz: 1, arrondi: false, iL: 0, cale: Boolean(sol), decr: 0, h: 0, ta: 0, perdu: 0,
     };
+    v.sous = monde.sol(x, y); if (sol) v.z = z = v.sous.h + a.pattes; v.h = sol ? 0 : z - v.sous.h - a.pattes; v.haut = sol ? 0 : v.h;
+    v.sigma = densite(z); v.ta = vitesse; v.mach = vitesse / son(z); v.ax = [[0, 1, 0], [1, 0, 0], [0, 0, 1]];
+    air(v, 0);
+    let c = cap * RAD, th = 0;
+    if (!sol) {
+      const V = Math.max(vitesse, 15), q = 0.5 * RHO * v.sigma * V * V, travers = (v.vent.e * Math.cos(c) - v.vent.n * Math.sin(c)) / V;
+      const g = pente * RAD, clr = (a.W * Math.cos(g)) / Math.cos(roulis * RAD) / (q * a.S), al0 = entre(a.al0, volets), al = Math.min(al0 + clr / a.cla, angleMax(a, al0, entre(a.clm, volets)) - 0.02);
+      const vent = v.vent.e * Math.sin(c) + v.vent.n * Math.cos(c);
+      c -= Math.asin(clamp(travers, -0.6, 0.6));
+      const sol2 = V * Math.cos(Math.asin(clamp(travers, -0.6, 0.6))) + vent, vz = sol2 * Math.tan(g);
+      v.vel = [Math.sin(cap * RAD) * sol2, Math.cos(cap * RAD) * sol2, vz];
+      th = al + Math.atan2(vz, V);
+      v.de = v.tr = clamp((-a.cma * (al - entre(a.al1, volets))) / a.cme, -0.6, 0.9);
+    }
+    v.ax = repere(c, th, roulis * RAD);
     mesure(v);
-    if (!sol) { v.n = Math.cos(g); v.alpha = angle(v, v.q); v.th = pente + v.alpha; }
+    if (!sol) { v.N = v.gaz = regimePour(v, trainee(v) * a.W + a.W * Math.sin(pente * RAD)); v.de = v.tr = clamp(v.tr - (poussee(v) * a.zt * a.L) / (0.5 * RHO * v.ve * v.ve * a.S * a.c * a.cme), -0.6, 0.9); }
     return v;
   }
-  const angle = (v, q) => { const a0 = entre(v.a.a0, v.voletsK); return a0 + (v.a.as - a0) * clamp(v.n / Math.max(q, 0.05), -0.6, 1); };
-  const roues = (v) => v.pattes + v.recul * Math.sin(Math.max(0, v.th) * RAD);
+  function repere(cap, th, ro) { // axes de l'avion à partir du cap, de l'assiette et du roulis (radians)
+    const F = [Math.sin(cap) * Math.cos(th), Math.cos(cap) * Math.cos(th), Math.sin(th)], R0 = [Math.cos(cap), -Math.sin(cap), 0], U0 = croix(R0, F), c = Math.cos(ro), s = Math.sin(ro);
+    return [F, ajoute(R0.map((q) => q * c), -s, U0), ajoute(U0.map((q) => q * c), s, R0)];
+  }
 
-  // Vitesse lue par le pilote (celle de l'air sur l'avion), portance disponible, hauteur, angles
+  // Ce que lisent les instruments : vitesses, hauteur, angles
   function mesure(v) {
-    const { f, u } = v, r = croix(f, u);
+    const { a } = v, [F, R, U] = v.ax, rel = ajoute(v.vel, -1, v.vent.monde);
     v.sigma = densite(v.z);
-    v.ve = v.V * Math.sqrt(v.sigma);
-    v.vi = v.ve / KT;
-    v.mach = v.V / son(v.z);
-    v.vs = entre(v.a.vs, v.voletsK);
-    v.q = (v.ve / v.vs) ** 2;
-    v.vz = v.V * f[2];
-    v.gamma = Math.asin(clamp(f[2], -1, 1)) / RAD;
-    v.roulis = Math.atan2(-r[2], u[2]) / RAD;
-    if (Math.hypot(f[0], f[1]) > 0.12) v.cap = (Math.atan2(f[0], f[1]) / RAD + 360) % 360;
+    v.ta = Math.hypot(rel[0], rel[1], rel[2]);
+    v.al = v.ta > 2 ? Math.atan2(-dot(rel, U), Math.max(dot(rel, F), 0.5)) : 0;
+    v.be = v.ta > 2 ? Math.asin(clamp(dot(rel, R) / v.ta, -1, 1)) : 0;
+    v.ve = v.ta * Math.sqrt(v.sigma); v.vi = v.ve / KT; v.mach = v.ta / son(v.z);
+    v.V = Math.hypot(v.vel[0], v.vel[1], v.vel[2]);
+    v.vsol = Math.hypot(v.vel[0], v.vel[1]);
+    v.f = v.V > 1 ? v.vel.map((q) => q / v.V) : F.slice();
+    v.vz = v.vel[2];
+    v.gamma = v.V > 3 ? Math.asin(clamp(v.f[2], -1, 1)) / RAD : 0;
+    v.th = Math.asin(clamp(F[2], -1, 1)) / RAD;
+    v.roulis = Math.atan2(-R[2], U[2]) / RAD;
+    if (Math.hypot(F[0], F[1]) > 0.12) v.cap = (Math.atan2(F[0], F[1]) / RAD + 360) % 360;
+    v.route = v.vsol > 3 ? (Math.atan2(v.vel[0], v.vel[1]) / RAD + 360) % 360 : v.cap;
+    v.al0 = entre(a.al0, v.voletsK); v.clm = entre(a.clm, v.voletsK); v.vs = entre(a.vs, v.voletsK);
+    v.alpha = v.al / RAD; v.beta = v.be / RAD;
     v.sous = v.monde.sol(v.x, v.y);
-    v.h = v.z - roues(v) - v.sous.h;
+    const bas = hauteurTrain(v);
+    v.h = Infinity;
+    for (const [x, f] of a.roues) { const e = R[0] * x + F[0] * f - U[0] * bas, n = R[1] * x + F[1] * f - U[1] * bas; v.h = Math.min(v.h, v.z + R[2] * x + F[2] * f - U[2] * bas - v.sous.h - v.sous.pente[0] * e - v.sous.pente[1] * n); }
+  }
+  const hauteurTrain = (v) => v.a.pattes * (v.trainK > 0.9 ? 1 : 0.5); // train rentré : c'est le ventre qui touche
+
+  // Traînée, rapportée au poids (pour l'équilibre des gaz)
+  function trainee(v, n = 1) {
+    const { a } = v, q = Math.max(0.5 * RHO * v.ve * v.ve, 20), cl = (n * a.W) / (q * a.S);
+    return ((cd(v) + a.K * cl * cl) * q * a.S) / a.W;
+  }
+  function cd(v) { // tout ce qui freine, sauf la traînée due à la portance
+    const { a } = v, M = v.mach;
+    let c = a.cd0 + entre(a.tv, v.voletsK) + (a.fixe ? 0 : a.tt * v.trainK) + 0.045 * v.aero + 0.6 * Math.sin(v.be) ** 2;
+    if (a.cdw) c += a.cdw * doux(0.88, 1.12, M) * (1 + 0.35 * Math.exp(-(((M - 1.08) / 0.12) ** 2)));
+    else { const x = Math.max(0, M - (a.mach - 0.07)); c += 20 * x ** 4 + 1.2 * Math.max(0, M - a.mach - 0.01) ** 2; }
+    return c;
   }
 
-  // Poussée et traînée, rapportées au poids de l'avion
-  function poussee(v, N = 1) {
-    const { a } = v, t = a.pw ? Math.min(a.tw, a.pw / Math.max(v.V, 1)) * Math.pow(v.sigma, 0.6) : a.tw * Math.pow(v.sigma, 0.75) * (a.famille === 'chasse' ? 1 : 1 - 0.3 * Math.min(1, v.mach));
-    return t * N;
-  }
-  function trainee(v, n) {
-    const { a } = v, vmd = a.vs[0] * 1.35, k = Math.max(v.ve, 1) / vmd, r = (v.ve / (a.vref * KT)) ** 2;
-    const vite = Math.max(0, v.vi / a.vmax - 1, v.mach / a.mach - 1);
-    return (k * k + (n * n) / Math.max(k * k, 0.09)) / (2 * a.finesse) + r * ((a.fixe ? 0 : 0.024 * v.trainK) + entre([0, 0.013, 0.038], v.voletsK) + 0.06 * v.freinK) + 2.6 * vite + 8 * vite * vite;
-  }
-
+  // =====================================================================
+  // Un pas de calcul
+  // =====================================================================
   function pas(v, dt) {
     if (v.fini) return;
-    const { a } = v, S = v.sol;
-    v.voletsK += clamp(v.volets - v.voletsK, -dt * 0.35, dt * 0.35);
-    v.trainK += clamp((v.train ? 1 : 0) - v.trainK, -dt * 0.25, dt * 0.25);
-    v.freinK += ((v.frein ? 1 : 0) - v.freinK) * part(dt, 0.35);
+    const { a } = v, S = v.sol, [F, R, U] = v.ax, D = [-U[0], -U[1], -U[2]];
+    // Pièces lentes : volets, train, aérofreins, inverseurs
+    v.voletsK += clamp(v.volets - v.voletsK, -dt * 0.16, dt * 0.16) * (a.famille === 'leger' ? 1.6 : 1);
+    v.trainK = a.fixe ? 1 : v.trainK + clamp((v.train ? 1 : 0) - v.trainK, -dt * 0.13, dt * 0.13);
+    v.freinK += ((v.frein ? 1 : 0) - v.freinK) * part(dt, S ? 0.5 : 0.35);
+    const sorti = S && v.posee && v.gaz < 0.1 && a.aero ? 1 : !S && v.frein && a.aero ? 0.6 : 0;
+    v.aero += clamp(sorti - v.aero, -dt * 1.2, dt * 1.6);
+    v.inverse += clamp((S && v.posee && v.gaz < 0.05 && v.frein && v.V > 28 && (a.famille === 'ligne' || a.famille === 'gros' || a.famille === 'turbo') ? 1 : 0) - v.inverse, -dt * 0.8, dt * 0.6);
 
     // Moteurs. « auto » : la vitesse demandée est tenue toute seule
     if (v.auto && !S) {
-      const veut = trainee(v, v.n) + v.f[2] + clamp((v.auto - v.vi) * KT * 0.035, -0.12, 0.14);
-      v.gaz = clamp(veut / Math.max(poussee(v), 0.01), 0, 1);
+      const acc = clamp((v.auto - v.vi) * KT * 0.07, -0.9, 0.9), T = a.W * (trainee(v, clamp(v.n, 0.6, 2)) + clamp(v.gamma, -12, 12) * RAD + acc / G);
+      const veut = regimePour(v, T); v.gaz = clamp(v.N + (veut - v.N) * (a.spool > 3 ? 1.9 : 1.3), 0, a.Tpc ? 0.9 : 1); v.gaz = clamp(lerp(v.gazA ?? v.gaz, v.gaz, part(dt, 0.4)), 0, 1); v.gazA = v.gaz;
+    } else v.gazA = null;
+    v.plein = (v.aide || (a.fbw && a.famille !== 'chasse')) && !S && v.vi < (v.vs / KT) * (v.aide ? 1.12 : 1.05) && v.h > 15 && v.airT > 3; // trop lent : l'aide, ou l'ordinateur de bord, met les gaz à fond
+    const cible = v.plein ? 1 : v.gaz, lent = a.spool * lerp(0.42, 0.13, clamp(v.N / 0.6, 0, 1)); // au ralenti, un réacteur met du temps à répondre
+    v.N += clamp((cible - v.N) * part(dt, lent), -dt / (a.spool * 0.5), dt / (a.spool * 0.62));
+
+    air(v, dt);
+    const { al, be, ta } = v, q = 0.5 * RHO * v.ve * v.ve, qS = q * a.S, V = Math.max(ta, 8), [p, qq, r] = v.w;
+
+    // ----- Aile, par tranches -----
+    const hAile = Math.max(0.5, v.z - v.sous.h), e16 = (16 * hAile) / a.b, sol = (e16 * e16) / (1 + e16 * e16); // effet de sol : 1 loin du sol, presque 0 tout près
+    const M = v.mach, cla = a.cla * (M < 0.8 ? 1 / Math.sqrt(1 - M * M * 0.55) : a.cdw ? lerp(1.24, 0.8, doux(0.9, 1.6, M)) : 1.24) * (1 + 0.09 * (1 - sol)), lisse = 1 - (S ? 0.75 : 0.3) * v.aero;
+    const sb = Math.sin(be), face = 1 - sb * sb, tb = sb * Math.cos(be); // un vent venu de côté ne porte pas l'aile
+    let CL = 0, Cl = 0, Cn = 0, perdu = 0;
+    for (const cote of [-1, 1]) for (const [eta, part2] of TRANCHES) {
+      const y = cote * eta * a.b * 0.5, ai = al + ((p * a.kprog + v.vent.p) * y) / V + cote * v.decr + a.vrille * (0.457 - eta), k = clamp(1 - (r * y) / V, 0.4, 1.6) ** 2 * face;
+      const c = courbe(cla, v.al0, v.clm, ai, a.reste) * k * lisse, as = angleMax(a, v.al0, v.clm, cla), s = doux(as - 0.02, as + 0.14, ai);
+      CL += part2 * c; Cl -= (part2 * c * y) / a.b; Cn += (part2 * (a.K * c * c * sol + s * 1.1 * Math.sin(ai) ** 2) * y) / a.b; perdu += part2 * s;
     }
-    v.plein = v.aide && !S && v.vi < (v.vs / KT) * 1.12 && v.h > 15; // trop lent : l'aide met les gaz à fond
-    v.N += ((v.plein ? 1 : Math.max(0.05, v.gaz)) - v.N) * part(dt, a.regime);
-    if (S) roule(v, dt); else vole(v, dt);
+    if (perdu > 0.1 && !v.decr) v.decr = (Math.random() - 0.5) * (petit(a) ? 0.012 : 0.02); else if (perdu < 0.02) v.decr = 0; // une aile décroche toujours un peu avant l'autre
+    v.perdu = perdu;
+    const CD = cd(v) + a.K * CL * CL * lerp(0.45, 1, sol) + perdu * 1.1 * Math.sin(al) ** 2 + (S ? 0.05 * v.aero : 0);
+    const queue = (a.cme * v.de * a.c) / (0.47 * a.L) * (a.famille === 'chasse' ? -0.4 : 1); // pour lever le nez, l'empennage pousse la queue vers le bas
+
+    // ----- Moments aérodynamiques : [roulis, tangage, lacet] -----
+    const T = poussee(v) * (1 - 1.35 * v.inverse * (v.N < 0.3 ? 1 : 0)) + (v.inverse ? -0.1 * v.inverse * a.T0 * clamp(v.V / 60, 0, 1) * (a.wn ? 0.8 : 1) : 0);
+    const b2 = a.b / (2 * V), c2 = a.c / (2 * V), efficace = 1 - 0.6 * perdu, souffle = a.mono ? clamp((14 * T) / a.T0 * Math.exp(-V / 45), 0, 6) + 1 : 1; // un petit avion à hélice souffle sur ses gouvernes
+    const cma = a.cma * (a.cdw ? lerp(1, 2.2, doux(0.9, 1.2, M)) : 1), qb = qS * a.b, qc = qS * a.c;
+    const mCom = [qb * a.cld * efficace, qc * a.cme * (1 + 0.25 * (souffle - 1)), qb * a.cnd * (1 + 0.35 * (souffle - 1))]; // force des gouvernes braquées à fond
+    const nat = [
+      qb * (Cl + a.clb * tb * (0.55 + 0.5 * CL) + 0.01 * v.dr),
+      qc * (cma * (al - entre(a.al1, v.voletsK)) + a.cmq * qq * c2 - 0.35 * perdu - 0.03 * (1 - sol)) + T * a.zt * a.L,
+      qb * (Cn + a.cnb * tb + a.cnr * r * b2 - 0.05 * p * b2 * CL + a.cna * v.da * CL),
+    ];
+    if (a.mono) { const k = clamp(1.3 - V / (a.vref * 0.66), -0.12, 1); nat[2] -= 0.026 * T * a.b * k; nat[0] -= (a.P / a.eta) * v.N * 0.004 * k; } // souffle de l'hélice et couple du moteur : l'avion tire à gauche, surtout lent et plein gaz ; il est réglé pour voler droit en croisière
+
+    // ----- Forces, dans le monde -----
+    const ca = Math.cos(al), sa = Math.sin(al), X = qS * (-CD * ca + (CL - queue) * sa) + T, Z = qS * (CD * sa + (CL - queue) * ca), Y = qS * (a.cyb * sb - 0.13 * v.dr - CD * sb);
+    const Fo = [0, 0, -a.W];
+    for (let i = 0; i < 3; i++) Fo[i] += X * F[i] + Y * R[i] + Z * U[i];
+    v.n = Z / a.W; v.cote = (qS * a.cyb * sb) / a.W;
+    v.nl = v.n + (queue * (v.de - v.tr) * qS) / (Math.abs(v.de) < 0.01 ? 1e9 : v.de) / a.W; // la même, sans le petit coup de la profondeur : l'ordinateur ne doit pas courir après
+
+    // ----- Roues -----
+    const roues = v.h < 1.2 ? appuis(v, Fo, dt) : null, mo = nat.slice();
+    if (roues) for (let i = 0; i < 3; i++) mo[i] += roues.mo[i];
+    if (!roues) v.comp[0] = v.comp[1] = v.comp[2] = 0;
+    v.gx = (dot(Fo, F) + a.W * F[2]) / a.W; v.gy = (dot(Fo, R) + a.W * R[2]) / a.W; v.g = (dot(Fo, U) + a.W * U[2]) / a.W; // ce que sentent les passagers, en g
+
+    // ----- Gouvernes : ce que demande le pilote, ou l'ordinateur de bord -----
+    const f = part(dt, 0.1);
+    for (let i = 0; i < 3; i++) v.nat[i] += (mo[i] - v.nat[i]) * f; // l'ordinateur sent les forces avec un léger retard
+    const C = gouvernes(v, dt, { q, qS, V, CL, cla, sol, mCom });
+    const vite = a.famille === 'gros' ? 2 : a.famille === 'ligne' ? 2.6 : 4;
+    for (const [k, veut, m] of [['da', C.da, 1], ['de', C.de, -0.75], ['dr', C.dr, 1]]) v[k] = clamp(v[k] + clamp((clamp(veut, k === 'de' ? m : -1, 1) - v[k]) * part(dt, 0.05), -vite * dt, vite * dt), -1, 1);
+    mo[0] += mCom[0] * v.da; mo[1] += mCom[1] * v.de; mo[2] += mCom[2] * v.dr;
+
+    // ----- Rotation, puis déplacement -----
+    const w = v.w;
+    w[0] = clamp(p + ((mo[0] + (a.Iy - a.Iz) * qq * r) / a.Ix) * dt, -7, 7);
+    w[1] = clamp(qq + ((mo[1] + (a.Iz - a.Ix) * p * r) / a.Iy) * dt, -3, 3);
+    w[2] = clamp(r + ((mo[2] + (a.Ix - a.Iy) * p * qq) / a.Iz) * dt, -3, 3);
+    for (let i = 0; i < 3; i++) v.vel[i] += (Fo[i] / a.m) * dt;
+    if (v.cale) { v.vel[0] = v.vel[1] = 0; w[2] = 0; if (v.gaz > 0.08 || !v.sol) v.cale = false; } // frein de parc
+    else if (v.sol && v.vsol < 0.25 && v.gaz < 0.08) v.cale = true;
+    const tour = [0, 1, 2].map((i) => w[0] * F[i] + w[1] * R[i] + w[2] * D[i]), an = Math.hypot(...tour) * dt;
+    if (an > 1e-9) {
+      const k = norme(tour), c = Math.cos(an), s = Math.sin(an), tourne = (u) => { const kx = croix(k, u), kd = dot(k, u) * (1 - c); return [u[0] * c + kx[0] * s + k[0] * kd, u[1] * c + kx[1] * s + k[1] * kd, u[2] * c + kx[2] * s + k[2] * kd]; };
+      const F2 = norme(tourne(F)), R1 = tourne(R), R2 = norme(ajoute(R1, -dot(R1, F2), F2));
+      v.ax = [F2, R2, croix(R2, F2)];
+    }
+    const de = v.vel.map((q, i) => q * dt - a.cgx * (v.ax[0][i] - F[i])); // le point dessiné n'est pas tout à fait le centre de gravité
+    v.monde.bouge(v, de[0], de[1]);
+    v.z += de[2];
+    v.roule += v.vsol * dt;
     mesure(v);
-    v.secoue *= Math.exp(-dt / 0.25);
+    if (!v.sol) v.haut += v.vz * dt;
+    evenements(v, roues, dt);
+    v.secoue = v.secoue * Math.exp(-dt / 0.25);
+    const trem = clamp((perdu - 0.03) * 2.2, 0, 0.8) + (a.cdw ? 0 : clamp((M - a.mach - 0.005) * 14, 0, 0.7)) + (v.aero > 0.3 && !v.sol ? 0.12 : 0);
+    if (trem > v.secoue) v.secoue = trem;
   }
 
-  // En vol
-  function vole(v, dt) {
-    const { a, f, u } = v, w = Math.min(1.2, G / Math.max(v.V, 12)), cosg = Math.max(0.05, Math.hypot(f[0], f[1]));
-    let { sx, sy } = v;
-    const maxN = Math.min(v.q, a.g);
+  // ---------------------------------------------------------------------
+  // Train : ressort, amortisseur et pneus de chaque appui. Ajoute les forces à Fo et renvoie les moments
+  // ---------------------------------------------------------------------
+  function appuis(v, Fo, dt) {
+    const { a, sous } = v, [F, R, U] = v.ax, train = v.trainK > 0.9, bas = hauteurTrain(v), d0 = train ? a.am : 0.08, n = norme([-sous.pente[0], -sous.pente[1], 1]);
+    const tour = [0, 1, 2].map((i) => v.w[0] * F[i] + v.w[1] * R[i] - v.w[2] * U[i]), mo = [0, 0, 0], N = [0, 0, 0], herbe = !sous.piste;
+    let choc = 0;
+    for (let i = 0; i < 3; i++) {
+      const [x, f] = a.roues[i], off = [0, 1, 2].map((j) => R[j] * x + F[j] * f - U[j] * bas), b = [0, 1, 2].map((j) => off[j] - a.cgx * F[j]);
+      // Petites bosses de la piste, plus fortes dans l'herbe
+      const s = v.roule + f, bosse = v.vsol < 1 ? 0 : (herbe ? 0.022 : 0.0022) * (Math.sin(s * 0.9 + i) + Math.sin(s * 0.37 + 2 * i) + 0.6 * Math.sin(s * 2.3));
+      const h = v.z + off[2] - sous.h - sous.pente[0] * off[0] - sous.pente[1] * off[1] - bosse, d = d0 - h;
+      v.comp[i] = Math.max(0, d / d0);
+      if (d <= 0) continue;
+      const vp = ajoute(v.vel, 1, croix(tour, b)), vn = dot(vp, n), N0 = a.W * a.part[i], x0 = d / d0;
+      choc = Math.max(choc, -vn);
+      N[i] = clamp(N0 * (x0 + 0.5 * Math.max(0, x0 - 1.6) ** 2) - (vn < 0 ? 1.1 : 1.6) * (N0 / Math.sqrt(G * d0)) * vn, 0, 9 * N0);
+      // Pneu : il roule vers l'avant, il accroche de côté
+      const braque = i === 0 ? v.braque : 0, c = Math.cos(braque), si = Math.sin(braque);
+      let t = [0, 1, 2].map((j) => F[j] * c + R[j] * si); t = norme(ajoute(t, -dot(t, n), n));
+      const co = croix(t, n), vl = dot(vp, t), vc = dot(vp, co), frein = i || !train ? a.frein * v.freinK * (herbe ? 0.65 : 1) : 0;
+      let fl = -(train ? (herbe ? 0.05 : 0.014) + frein : 0.42) * clamp(vl / 0.3, -1, 1), fc = -(i ? 0.72 : 0.6) * (herbe ? 0.7 : 1) * clamp(vc / Math.max(0.35, 0.11 * Math.abs(vl)), -1, 1);
+      const l = Math.hypot(fl, fc); if (l > 0.8) { fl *= 0.8 / l; fc *= 0.8 / l; }
+      const fw = [0, 1, 2].map((j) => N[i] * (n[j] + fl * t[j] + fc * co[j])), m = croix(b, fw);
+      for (let j = 0; j < 3; j++) Fo[j] += fw[j];
+      mo[0] += dot(m, F); mo[1] += dot(m, R); mo[2] -= dot(m, U);
+    }
+    return N[0] + N[1] + N[2] > 0 ? { mo, N, choc, principal: N[1] + N[2] > 0 } : null;
+  }
 
-    // Roulis. Avec l'aide : l'inclinaison est limitée, et l'avion se remet à plat quand on lâche
-    let p;
+  // Quitter le sol, le toucher, rebondir, casser
+  function evenements(v, roues, dt) {
+    const { a } = v;
+    if (roues?.principal || roues && v.sol) {
+      if (!v.sol) touche(v, roues.choc);
+      v.airT = 0;
+    } else v.airT += dt;
+    if (v.sol && v.airT > 0.25 && v.h > 0.15) {
+      v.sol = false;
+      if (v.posee && v.gaz < 0.6) v.rebonds++; else { v.decolle = v.monte = true; v.contact = null; v.rebonds = 0; v.haut = 0; }
+      v.posee = v.rotation = false; v.tient = null;
+    }
+    if (v.sol && v.posee && v.gaz >= 0.6) v.posee = false; // on remet les gaz : nouveau décollage
+    if (v.sol && !v.fini) {
+      if (v.sous.eau && !v.sous.piste) v.fini = 'eau';
+      else if (Math.abs(v.roulis) > (petit(a) ? 26 : 16)) v.fini = 'aile';
+      else if (v.th > a.queue + 0.4) { v.queue = Math.max(v.queue || 0, v.th - a.queue); v.w[1] = Math.min(v.w[1], 0); v.secoue = Math.max(v.secoue, 0.7); } // la queue frotte
+      if (!v.sous.piste) v.secoue = Math.max(v.secoue, clamp(v.V / 90, 0, 0.35));
+    }
+    const serre = (v.al - v.al0) / (angleMax(a, v.al0, v.clm) - v.al0); // 1 : au bord du décrochage
+    v.tropLent = !v.sol && v.h > 2 && (v.perdu > 0.2 || (serre > 0.93 && !v.aide && !a.fbw));
+    if (v.h < -2.5 - v.V * dt) v.fini = 'relief';
+  }
+  const petit = (a) => a.famille === 'leger' || a.famille === 'rapide';
+  // L'avion touche quelque chose : atterrissage ou accident ?
+  function touche(v, descente) {
+    const { sous, a } = v, avant = v.rebonds ? v.contact : null;
+    if (descente < 0.6 && v.gaz > 0.6 && !sous.eau && !v.posee && v.airT < 4) { v.sol = true; return; } // les roues frôlent le sol au décollage
+    v.contact = { descente: Math.max(descente, avant?.descente || 0), rebonds: v.rebonds, vi: avant?.vi ?? v.vi, roulis: v.roulis, x: v.x, y: v.y, cap: v.cap, piste: avant ? avant.piste : sous.piste || null, assiette: v.th };
+    const non = sous.eau && !sous.piste ? 'eau' : !sous.piste && descente > 9 ? 'relief' : v.trainK < 0.9 && descente > 3.2 ? 'ventre-dur' : Math.abs(v.roulis) > (petit(a) ? 24 : 15) ? 'aile' : v.th < -5 ? 'nez' : descente > 5.5 ? 'dur' : !sous.piste && Math.hypot(...sous.pente) > 0.25 ? 'relief' : !sous.piste && !petit(a) && v.V > 45 ? 'hors-piste' : null;
+    if (non) { v.fini = non; return; }
+    v.sol = v.posee = true;
+    if (v.aide && v.gaz < 0.6) v.gaz = 0;
+    v.secoue = clamp(descente / 3, 0.1, 1);
+    v.auto = null;
+  }
+
+  // ---------------------------------------------------------------------
+  // Gouvernes. Renvoie le braquage voulu : da (ailerons), de (profondeur), dr (direction), entre -1 et 1
+  // ---------------------------------------------------------------------
+  // Commandes électriques et aide : on choisit une vitesse de rotation, l'ordinateur trouve le braquage qui la donne
+  const braquage = (v, c, i, inertie, k, veut) => (inertie * k * (veut - v.w[i]) - v.nat[i]) / Math.max(c.mCom[i], 1);
+  function gouvernes(v, dt, c) {
+    if (v.sol) return auSol(v, dt, c);
+    v.iL = 0;
+    const { a, sx, sp } = v, [, R, U] = v.ax, { V, qS } = c, sage = a.famille !== 'chasse', electrique = v.aide || a.fbw, ro = v.roulis;
+    v.braque += -v.braque * part(dt, 0.4);
+    if (!electrique) return direct(v, dt, c);
+
+    v.redresse = Boolean(v.aide && v.axe && v.sous.proche && v.h < (petit(a) ? 4 : 7) && !sp);
+
+    // ----- Roulis -----
+    let P; // degrés par seconde
     if (v.aide) {
       let veut = sx * a.bank * clamp((v.h + 3) / 40, 0.25, 1);
-      if (v.axe && Math.abs(sx) < 0.05) { // presque aligné avec la piste, manche lâché : l'aide garde l'axe, en penchant très peu
-        const vise = v.axe.cap - clamp((v.axe.cote * 4.4) / Math.max(v.V, 20), -10, 10); // revenir vers l'axe en une dizaine de secondes
-        veut = clamp(ecart(v.cap, vise) * 1.5, -12, 12) * clamp((v.h - 2) / 25, 0.2, 1);
+      if (v.axe && Math.abs(sx) < 0.05) { // presque aligné, manche lâché : l'aide garde l'axe de la piste. Elle suit la route, pas le nez : par vent de travers, l'avion vole un peu en crabe
+        const vise = v.axe.cap - clamp((v.axe.cote * 6) / Math.max(v.vsol, 20), -14, 14);
+        veut = clamp(ecart(v.route, vise) * 1.4, -14, 14) * clamp((v.h - 1) / 20, 0.3, 1);
+        if (v.redresse) veut += clamp(-v.cote / RAD, -1, 1) * Math.min(Math.abs(v.cote / RAD), petit(a) ? 10 : 5); // nez dans l'axe, aile basse du côté du vent
       }
-      p = clamp(ecart(v.roulis, veut) * clamp(0.9 / a.tau, 1.6, 3.6), -a.roulis, a.roulis); // un petit avion répond plus vite qu'un gros
-    } else p = sx * a.roulis;
-    p *= clamp(v.q / 1.2, 0.25, 1); // gouvernes molles à basse vitesse
-    v.p += (p - v.p) * part(dt, a.tau * 0.25);
-
-    const marge = (v.vi * KT) / v.vs, perd = poussee(v, v.N) - trainee(v, v.n) - f[2] < 0.005; // marge avant le décrochage ; l'avion perd-il de la vitesse ?
-    // Tangage. Sans toucher au manche, l'avion garde sa pente
-    if (v.aide) {
-      if (sy > 0) sy *= clamp((a.monte - v.gamma) / 4, 0, 1) * clamp((marge - 1.12) / 0.14, 0, 1);
-      if (sy < 0) sy *= clamp((v.gamma - a.pique) / 4, 0, 1);
+      else if (!sx && Math.abs(ro) < 2) { v.tientC ??= v.cap; veut = clamp(ecart(v.cap, v.tientC) * 0.8, -3, 3); } // manche lâché : le cap est gardé
+      if (sx || v.axe) v.tientC = null;
+      P = clamp(ecart(ro, veut) * a.kp * 0.4, -a.roulis, a.roulis);
+      v.tientR = null;
+    } else {
+      P = sx * a.roulis;
+      if (Math.abs(sx) > 0.04) { v.tientR = null; if (sage && sx * ro > 0) P *= clamp((67 - Math.abs(ro)) / 12, 0, 1); } // jamais plus de 67 degrés
+      else if (sage && Math.abs(ro) > 33) { P = -Math.sign(ro) * Math.min(a.roulis, (Math.abs(ro) - 32) * 0.8); v.tientR = null; } // au-delà de 33 degrés, il revient à 33 quand on lâche
+      else { v.tientR ??= Math.abs(ro) < 1.5 ? 0 : ro + (v.w[0] / RAD) * 0.25; P = clamp(ecart(ro, v.tientR), -4, 4); }
     }
-    const raide = Math.abs(v.roulis) > 66;
-    let droit = raide ? u[2] : cosg / Math.max(0.4, Math.cos(v.roulis * RAD)); // portance qui garde la pente
-    if (raide) droit = Math.max(droit, 0);
-    const dn = Math.min(a.g - 0.8, (a.tangage * RAD) / w);
-    let n = droit + sy * (sy > 0 ? dn : Math.min(dn, v.aide ? 0.7 : 1.8));
-    // Manche lâché : la pente est tenue exactement ; presque à plat, l'avion se met en palier
-    if (Math.abs(sy) > 0.04 || v.plein || v.tropLent || raide || !v.aide) v.tient = null;
+    const da = braquage(v, c, 0, a.Ix, a.kp, P * RAD);
+
+    // ----- Tangage : on demande une charge (en g), donc une courbe de la trajectoire -----
+    const nz = v.nz += ((v.aide ? chargeAide(v, dt) : chargeElec(v, dt)) - v.nz) * part(dt, sage ? 0.35 : 0.12), parG = a.W / Math.max(qS * c.cla, 1), haut = angleMax(a, v.al0, v.clm, c.cla);
+    const plafond = v.al0 + (haut - v.al0) * (v.aide ? 0.84 : sage ? 0.92 : 0.95), vise = clamp(v.al + clamp((nz - v.nl) * parG, -0.12, 0.12), -haut * 0.7, plafond);
+    let Q = (G / V) * (nz - U[2]) + a.kq * 0.5 * (vise - v.al);
+    if (v.al > plafond) Q = Math.min(Q, (plafond - v.al) * a.kq);
+    const lim = (sage ? 1.6 : 1.3) * a.tangage * RAD + 0.05, de = braquage(v, c, 1, a.Iy, a.kq * 1.6, clamp(Q, -lim, lim));
+    v.tr += (clamp(v.de, -0.75, 1) - v.tr) * part(dt, 5); // le compensateur suit tout seul
+
+    // ----- Lacet : virage coordonné ; le palonnier met l'avion en travers -----
+    let rc = (G * -R[2]) / V + 0.9 * (v.be + sp * (sage ? 0.12 : 0.08));
+    if (v.redresse) rc = ecart(v.cap, v.axe.cap) * RAD * 0.9; // juste avant de toucher, le nez revient dans l'axe de la piste
+    const dr = braquage(v, c, 2, a.Iz, sage ? 1.6 : 3, clamp(rc, -0.5, 0.5));
+    return { da, de, dr };
+  }
+
+  // Avion classique sans aide : les touches bougent directement les gouvernes. Plus on va vite, plus le manche est dur
+  function direct(v, dt, c) {
+    const { a, sx, sy, sp } = v, { V, qS } = c, [, R] = v.ax;
+    v.tient = v.tientR = null;
+    const taux = ((a.cld / Math.abs(a.clp)) * 2 * V) / a.b / RAD, da = sx * clamp((a.roulis * 1.25) / Math.max(taux, 1), 0.1, 1);
+    const stable = Math.abs(a.cma) + (Math.abs(a.cmq) * 0.25 * RHO * v.sigma * a.S * a.c * G * c.cla) / a.W, gParDe = ((a.cme / stable) * c.cla * qS) / a.W;
+    // Manche en butée : de quoi dépasser un peu le décrochage, ou environ 1,5 g de plus, pas davantage. Un vrai pilote sent l'effort et ne tire pas plus
+    const reste = angleMax(a, v.al0, v.clm) - (entre(a.al1, v.voletsK) + (a.cme * v.tr) / Math.abs(a.cma)), butee = Math.min(clamp((Math.min(a.g - 1, 2.6) * 0.62) / Math.max(gParDe, 0.1), 0.08, 1), (Math.max(reste, 0.07) * 1.2 * Math.abs(a.cma)) / a.cme);
+    const de = v.tr + (sy < 0 ? 0.55 : 1) * sy * butee;
+    const plat = (G * -R[2]) / V, petitAvion = petit(a);
+    const dr = petitAvion && !v.piedsAuto ? sp : sp * clamp(60 / V, 0.15, 1) + clamp(braquage(v, c, 2, a.Iz, 1.4, plat + (v.piedsAuto ? 0.9 * v.be : 0)), v.piedsAuto ? -1 : -0.3, v.piedsAuto ? 1 : 0.3); // amortisseur de lacet
+    return { da, de, dr };
+  }
+
+  // Charge qui garde la pente quand l'avion penche
+  const droit = (v, max) => (Math.abs(v.roulis) > 90 ? Math.max(0, v.ax[2][2]) : Math.cos(v.gamma * RAD) / Math.max(Math.cos(max * RAD), Math.cos(v.roulis * RAD)));
+
+  // Sans l'aide, commandes électriques : manche lâché, l'avion garde sa pente ; près du sol, il faut tirer doucement pour arrondir
+  function chargeElec(v) {
+    const { a, sy } = v, sage = a.famille !== 'chasse', d = droit(v, sage ? 33 : 60), parDeg = (Math.max(v.ta, 20) * RAD) / G;
+    if (Math.abs(sy) > 0.04) {
+      v.tient = null;
+      const max = (sage && v.voletsK > 0.5 ? 2 : a.g) - 1, dn = Math.min(max, a.tangage * parDeg);
+      return clamp(d + sy * (sy > 0 ? dn : Math.min(dn, sage ? 1.2 : 3)), sage ? -0.2 : -2.5, max + 1);
+    }
+    v.tient ??= v.gamma + (v.w[1] / RAD) * 0.2;
+    if (sage && v.h < 15 && v.vz < 0 && v.trainK > 0.9) return d - 0.012; // comme sur un Airbus : à 50 pieds, le nez veut redescendre un peu
+    return d + clamp((v.tient - v.gamma) * 0.7 * parDeg, -0.25, 0.25);
+  }
+
+  // Avec l'aide : pente limitée, vitesse surveillée, arrondi automatique
+  function chargeAide(v, dt) {
+    const { a, f } = v, parDeg = (Math.max(v.ta, 20) * RAD) / G, marge = v.ve / v.vs, reste = poussee(v) / a.W - trainee(v, clamp(v.n, 0.7, 2)) - f[2], perd = reste < 0.005, raide = Math.abs(v.roulis) > 66;
+    const dispo = (reste + f[2]) / RAD; // pente que les moteurs peuvent tenir sans perdre de vitesse
+    let { sy } = v;
+    if (sy > 0) sy *= clamp((Math.min(a.monte, dispo + Math.max(0, marge - 1.16) * 50) - v.gamma) / 4, 0, 1) * clamp((marge - 1.14) / 0.12, 0, 1);
+    if (sy < 0) sy *= clamp((v.gamma - a.pique) / 4, 0, 1);
+    const d = droit(v, 66), dn = Math.min(a.g - 0.8, a.tangage * parDeg);
+    let n = d + sy * (sy > 0 ? dn : Math.min(dn, 0.7));
+    // Manche lâché : la pente est tenue ; presque à plat, l'avion se met en palier
+    if (Math.abs(sy) > 0.04 || v.plein || v.perdu > 0.2 || raide) v.tient = null;
     else {
       v.tient ??= Math.abs(v.gamma) < 0.7 ? 0 : v.gamma;
-      if (v.monte && v.gaz > 0.6) v.tient = Math.max(v.tient, Math.min(8, a.monte * 0.6)); // juste après le décollage, l'aide continue à monter
-      if (v.tient > 1 && marge < 1.3 && perd && v.gamma < v.tient + 1.5 + v.tient * 0.1) { v.tient -= dt * (3 + v.tient * 0.4); v.monte = false; } // montée trop raide : l'aide baisse un peu le nez
-      n += clamp(((v.tient - v.gamma) * RAD * 0.7) / w, -0.12, 0.12);
+      if (v.monte && v.gaz > 0.6) v.tient += (clamp(dispo + (marge - 1.34) * 25, 0.8, Math.min(8, a.monte * 0.6)) - v.tient) * part(dt, 1.2); // juste après le décollage, l'aide continue à monter, en gardant une bonne vitesse
+      else if (v.tient > 0.5 && marge < 1.32) v.tient += (Math.min(v.tient, Math.max(0, dispo + (marge - 1.24) * 25)) - v.tient) * part(dt, 1.2); // montée trop raide : l'aide baisse un peu le nez
+      n += clamp((v.tient - v.gamma) * 0.75 * parDeg, a.g > 5 ? -0.6 : -0.22, 0.22);
     }
-    if (v.aide && v.plein && v.gamma > -4) n = Math.min(n, droit - 0.06 - 0.3 * clamp(1.12 - (v.vi * KT) / v.vs, 0, 0.3)); // trop lent : le nez descend un peu
-    if (v.aide && perd && marge < 1.24 && v.gamma > 1) n = Math.min(n, droit - clamp((1.24 - marge) * 1.5, 0, 0.16));
-    // Arrondi automatique : juste avant de toucher, l'aide freine la descente
-    // Hauteur et pente de la piste elle-même, pas celles du ravin juste avant
-    const { hPiste, pentePiste: pp = v.sous.pente } = v.sous, hp = hPiste == null ? v.h : v.z - hPiste - roues(v), pente = pp[0] * f[0] + pp[1] * f[1], approche = v.vz - v.V * pente; // vitesse par rapport au sol, même en pente (Lukla monte de 12 %)
-    if (v.aide && v.trainK > 0.9 && hp < Math.max(22, -3.5 * approche) && approche < 0 && sy > -0.3 && v.sous.proche) {
-      const doux = -(0.7 + (0.2 + 2.5 * Math.max(0, pente)) * Math.max(0, hp)) + v.V * pente;
-      if (v.vz < doux) n = Math.max(n, droit + clamp((doux - v.vz) * 0.22, 0, 0.35 + Math.max(0, pente)));
-      else if (pente > 0.02) n = Math.min(n, droit + clamp((doux - v.vz) * 0.22, -0.15, 0)); // piste qui monte : ne pas flotter au-dessus
-      if (v.h < 5 && v.auto) { v.gaz = Math.min(v.gaz, 0.6); v.auto = null; }
-      if (v.h < 5 && v.gaz < 0.7) v.gaz = Math.max(0, v.gaz - dt * 0.4);
+    if (v.plein && v.gamma > -4) n = Math.min(n, d - 0.05 - 0.4 * clamp(1.12 - marge, 0, 0.3)); // trop lent : le nez descend un peu
+    if (perd && marge < 1.24 && v.gamma > 1) n = Math.min(n, d - clamp((1.24 - marge) * 1.5, 0, 0.16));
+    if (v.haut > 120) v.monte = false;
+    // Arrondi : juste avant de toucher, l'aide freine la descente. Hauteur et pente de la piste elle-même, pas celles du ravin juste avant
+    const { hPiste, pentePiste: pp = v.sous.pente } = v.sous, hp = hPiste == null ? v.h : v.h + v.sous.h - hPiste, pente = pp[0] * f[0] + pp[1] * f[1], sol = v.V * pente, approche = v.vz - sol;
+    if (v.trainK < 0.9 || hp > 25 || v.gaz > 0.9 || !v.sous.proche) v.arrondi = false;
+    else if (hp < Math.max(petit(a) ? 7 : 11, -3.4 * approche) && approche < 0) v.arrondi = true;
+    if (v.arrondi && v.sy > -0.3) {
+      const doux = -(0.55 + (0.2 + 2.5 * Math.max(0, pente)) * Math.max(0, hp)) + sol, ne = v.nl - d, vif = 1 + 12 * Math.max(0, pente), e = doux - v.vz - ((petit(a) ? 0.3 : 0.55) * G * ne) / vif; // on tient compte de ce que l'avion est déjà en train de faire : sinon, il ondule
+      if (e > 0) n = Math.max(n, d + clamp(e * 0.13 * vif, 0, (petit(a) || a.g > 5 ? 0.35 : 0.22) + 2 * Math.max(0, pente)));
+      else n = Math.min(n, d + clamp(e * (pente > 0.02 ? 0.16 : 0.1), -0.12, 0)); // ne pas flotter au-dessus de la piste
+      if (v.h < (petit(a) ? 4 : 9)) { if (v.auto) { v.gaz = Math.min(v.gaz, 0.6); v.auto = null; } if (v.gaz < 0.7) v.gaz = Math.max(0, v.gaz - dt * 0.3); }
+      v.tient = null;
     }
-    n = clamp(n, -Math.min(v.q * 0.6, a.g * 0.4), maxN);
-    v.n += (n - v.n) * part(dt, a.tau);
-    v.n = Math.min(v.n, maxN);
-    if (v.h > 120) v.monte = false;
-    v.tropLent = droit > v.q * 0.97 && v.h > 2;
-    if (v.tropLent) v.secoue = Math.max(v.secoue, 0.5);
-
-    // Forces : portance vers u, poids vers le bas, poussée et traînée dans l'axe
-    const Vn = clamp(v.V + G * (poussee(v, v.N) - trainee(v, v.n) - f[2]) * dt, 4, 900);
-    const tourne = [v.n * u[0] + f[2] * f[0], v.n * u[1] + f[2] * f[1], v.n * u[2] - 1 + f[2] * f[2]];
-    v.f = norme(ajoute(f, w * dt, tourne));
-    let haut = norme(ajoute(u, -dot(u, v.f), v.f));
-    const r = croix(v.f, haut), d = v.p * RAD * dt;
-    haut = ajoute(haut.map((q) => q * Math.cos(d)), Math.sin(d), r);
-    v.u = norme(haut);
-    v.V = Vn;
-    v.monde.bouge(v, v.f[0] * v.V * dt, v.f[1] * v.V * dt);
-    v.z += v.f[2] * v.V * dt;
-    mesure(v);
-    const veut = angle(v, v.q);
-    v.alpha += (veut - v.alpha) * part(dt, 0.12);
-    v.th = Math.asin(clamp(v.f[2] * Math.cos(v.alpha * RAD) + v.u[2] * Math.sin(v.alpha * RAD), -1, 1)) / RAD;
-    if (v.h <= 0) touche(v);
+    return clamp(n, 0.1, a.g);
   }
 
-  // L'avion touche quelque chose : atterrissage ou accident ?
-  function touche(v) {
-    const { sous, f } = v, pente = sous.pente[0] * f[0] + sous.pente[1] * f[1], descente = v.V * (pente - f[2]), petit = v.a.famille === 'leger' || v.a.famille === 'rapide';
-    if (descente < 0.5 && v.gaz > 0.5 && !v.sous.eau) { v.z = sous.h + roues(v); return; } // les roues frôlent le sol au décollage
-    v.contact = { descente, vi: v.vi, roulis: v.roulis, x: v.x, y: v.y, cap: v.cap, piste: sous.piste || null, assiette: v.th };
-    const non = sous.eau && !sous.piste ? 'eau' : !sous.piste && descente > 9 ? 'relief' : v.trainK < 0.9 && descente > 3.2 ? 'ventre-dur' : Math.abs(v.roulis) > (petit ? 24 : 15) ? 'aile' : v.th < -5 ? 'nez' : descente > 5.5 ? 'dur' : !sous.piste && Math.hypot(...sous.pente) > 0.13 ? 'relief' : !sous.piste && !petit && descente > 3 ? 'hors-piste' : null;
-    if (non) { v.fini = non; v.z = sous.h + roues(v); return; }
-    v.sol = true;
-    v.secoue = clamp(descente / 3, 0.15, 1);
-    v.auto = null;
-    v.roule = 0;
-    v.f = norme([f[0], f[1], pente * Math.hypot(f[0], f[1])]);
-    v.V *= Math.hypot(f[0], f[1]);
-    v.posee = true;
-  }
-
-  // Au sol : décollage, freinage, roulage
-  function roule(v, dt) {
-    const { a, sx, sy } = v, sous = v.monde.sol(v.x, v.y), r = v.V, plat = norme([v.f[0], v.f[1], 0]);
-    let cap = Math.atan2(plat[0], plat[1]);
-    // Direction : la roue avant tourne moins vite quand l'avion roule vite
-    const vire = Math.min(20 * RAD, 1.5 / Math.max(r, 1)) * clamp(r / 1.5, 0, 1);
-    if (Math.abs(sx) > 0.03) cap += sx * vire * dt;
-    else if (v.aide && sous.piste && r > 12) { // l'aide garde l'axe de la piste
-      const { axe, cote } = sous.piste, vise = axe - clamp(cote * 0.25, -4, 4);
-      cap += clamp(ecart(cap / RAD, vise) * RAD * 0.8, -vire, vire) * dt;
+  // Au sol : roue avant, direction, et lever du nez au décollage
+  function auSol(v, dt, c) {
+    const { a, sx, sy, sp } = v, { piste } = v.sous, V = v.vsol, [, qq, r] = v.w, ordre = clamp(sx + sp, -1, 1);
+    v.tient = v.tientR = null;
+    const vire = petit(a) ? 0.14 : 0.2, maxR = Math.min(0.24, (vire * G) / Math.max(V, 1)), maxB = clamp(Math.atan((1.2 * vire * G * a.empat) / Math.max(V * V, 1)), 0.012, 1.05); // plus on roule vite, moins la roue avant tourne
+    let rc = ordre * maxR, br = V < 4 ? ordre * maxB : clamp(Math.atan(((rc + 0.6 * (rc - r)) * a.empat) / V), -maxB, maxB), dr = clamp((rc - r) * 6 + rc * 3, -1, 1); // les pieds du pilote amortissent les embardées
+    if (v.aide) {
+      if (Math.abs(ordre) < 0.03 && piste && V > 2.5) { // l'aide garde l'axe de la piste
+        const vise = piste.axe - clamp(piste.cote * 0.45, -5, 5) * clamp(40 / Math.max(V, 1), 0.4, 1);
+        const e = ecart(v.cap, vise) * RAD; v.iL = clamp(v.iL + e * dt * 0.8, -0.12, 0.12); // l'hélice ou le vent tirent toujours du même côté : l'aide s'y habitue
+        rc = clamp(e * 0.9 + v.iL, -maxR, maxR);
+      }
+      br = clamp(Math.atan(((rc + 0.6 * (rc - r)) * a.empat) / Math.max(V, 1.5)), -maxB, maxB);
+      dr = clamp((rc - r) * 9 + rc * 3 + v.iL * 5, -1, 1);
     }
-    const h = [Math.sin(cap), Math.cos(cap)], pente = sous.pente[0] * h[0] + sous.pente[1] * h[1], glisse = v.trainK < 0.9;
-    // Nez : il se lève quand la vitesse suffit. Avec l'aide, un seul appui suffit : elle finit de le lever, et
-    // le lève aussi toute seule si l'on attend trop. Sans elle, il retombe doucement dès qu'on lâche.
-    const assez = v.vi > a.vr * 0.88 && !glisse && !v.posee, doux = a.famille === 'gros' || a.famille === 'ligne' ? 3.4 : a.famille === 'turbo' || a.famille === 'affaires' ? 4 : 6;
-    if (!assez || !v.aide || sy < -0.3 || v.gaz < 0.6) v.rotation = false;
-    else if (sy > 0.3 || v.vi > a.vr * 1.1) v.rotation = true;
-    const leve = v.vi > a.vr * 0.88 && !glisse ? Math.max(sy > 0.05 ? sy : 0, v.rotation ? 0.85 : 0) : 0;
-    v.th = clamp(v.th + (leve ? doux * leve : -(v.posee ? 2 : v.vi > a.vr ? 1.2 : 3)) * dt, 0, a.queue);
-    v.alpha = v.th - Math.atan(pente) / RAD;
-    // Après l'atterrissage, les aérofreins sortent : l'aile ne porte plus
-    const a0 = entre(a.a0, v.voletsK), porte = v.posee && v.gaz < 0.6 ? 0 : v.q * clamp((v.alpha - a0) / (a.as - a0), 0, 1);
-    if (v.posee && v.gaz >= 0.6) v.posee = r > a.vr * KT * 0.9 ? false : v.posee; // on remet les gaz : nouveau décollage
-    if (porte > 1.0 && v.ve > v.vs) {
-      v.sol = false; v.n = 1; v.contact = null; v.posee = false;
-      v.f = norme([h[0], h[1], pente]); v.u = norme(croix(croix(v.f, [0, 0, 1]), v.f)); v.p = 0;
-      v.decolle = v.monte = true; v.rotation = false;
-      return;
-    }
-    const ferme = Math.max(0, 1 - porte), herbe = sous.piste ? 0 : 0.05;
-    let frein = 0.018 + herbe + (v.frein ? (sous.piste ? 0.36 : 0.22) : 0) + (glisse ? 0.38 : 0);
-    if (v.posee && v.gaz < 0.1 && r > 30) frein += 0.1; // aérofreins et inverseurs
-    const acc = G * (poussee(v, v.gaz < 0.1 && (v.posee || r < 8) ? 0 : v.N) - trainee(v, Math.min(porte, 1)) * clamp(r / 20, 0, 1) - pente);
-    const arret = G * frein * ferme * dt;
-    let V = r + acc * dt;
-    V = Math.abs(V) <= arret ? 0 : V - Math.sign(V) * arret;
-    v.V = Math.max(0, V); // pas de marche arrière
-    if (!sous.piste) v.secoue = Math.max(v.secoue, clamp(v.V / 60, 0, 0.6));
-    v.f = norme([h[0], h[1], pente]);
-    v.u = norme(croix(croix(v.f, [0, 0, 1]), v.f));
-    v.monde.bouge(v, v.f[0] * v.V * dt, v.f[1] * v.V * dt);
-    const ici = v.monde.sol(v.x, v.y);
-    v.roule += v.V * dt;
-    if (ici.h - sous.h > 1.5 + v.V * dt * 0.25 && v.V > 8) { v.fini = 'relief'; return; } // un mur devant
-    if (sous.h - ici.h > 2 + v.V * dt * 0.12 && v.V > a.vs[1]) { v.sol = false; v.n = 0.5; v.posee = false; return; } // le sol se dérobe, assez vite pour planer
-    v.z = ici.h + roues(v);
-    if (ici.eau && !ici.piste) v.fini = 'eau';
+    v.braque += clamp(br - v.braque, -0.7 * dt, 0.7 * dt);
+    const da = clamp(-v.roulis * 0.12 + (v.aide ? 0 : sx * 0.4), -1, 1); // tant que les roues touchent, les ailes restent à plat
+
+    // Nez : il se lève quand la vitesse suffit. Avec l'aide, un seul appui suffit, et elle le lève aussi si l'on attend trop
+    const assez = v.vi > a.vr * 0.94 && v.trainK > 0.9 && !v.posee, gros = a.famille === 'gros' || a.famille === 'ligne';
+    if (!v.aide || !assez || sy < -0.3 || v.gaz < 0.6) v.rotation = false;
+    else if (sy > 0.3 || v.vi > a.vr * 1.08) v.rotation = true;
+    const taux = gros ? 3 : petit(a) ? 5 : a.famille === 'chasse' ? 7 : 4, limite = a.queue - (v.airT > 0 ? 1 : 2.2), leve = braquage(v, c, 1, a.Iy, a.kq, 0);
+    let de;
+    if (v.aide) {
+      if (v.rotation) de = leve + (a.Iy * a.kq * clamp((limite - v.th) * 1.2, -2, taux) * RAD) / Math.max(c.mCom[1], 1);
+      else if (v.posee && v.th > 1) de = leve - (a.Iy * a.kq * 2 * RAD) / Math.max(c.mCom[1], 1); // la roue avant est reposée en douceur
+      else de = v.vi > a.vr * 0.5 && !petit(a) ? -0.22 : 0;
+    } else if (a.fbw && v.vi > a.vr * 0.8 && (sy > 0.05 || v.th > 2.5) && !(v.posee && sy < 0.05)) de = leve + (a.Iy * a.kq * (sy > 0.05 ? Math.min(sy * taux * 1.3, (a.queue + 3 - v.th) * 1.5) : -1.2) * RAD) / Math.max(c.mCom[1], 1);
+    else de = v.tr * (a.fbw ? 0 : 1) + sy - (sy > 0 ? Math.max(0, qq / RAD - taux) * 0.09 + Math.max(0, v.th - limite + 3) * 0.12 : 0) - (Math.abs(sy) < 0.05 && v.posee ? 0.05 : 0);
+    void qq;
+    return { da, de, dr };
   }
 
-  // Axes de l'avion dessiné : gauche, haut, avant (l'aile attaque l'air avec un angle « alpha »)
-  function axes(v) {
-    const c = Math.cos(v.alpha * RAD), s = Math.sin(v.alpha * RAD), { f, u } = v;
-    return [croix(u, f), ajoute(u.map((q) => q * c), -s, f), ajoute(f.map((q) => q * c), s, u)];
-  }
+  // Axes de l'avion dessiné : gauche, haut, avant
+  const axes = (v) => [v.ax[1].map((q) => -q), v.ax[2], v.ax[0]];
 
-  return { fiche, cree, pas, axes, poussee, trainee, connus: Object.keys(AVIONS), KT, FT, G };
+  return { fiche, cree, pas, axes, poussee, pousseeMax, trainee, densite, son, connus: Object.keys(AVIONS), KT, FT, G };
 })();

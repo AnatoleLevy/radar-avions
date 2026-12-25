@@ -506,7 +506,7 @@ window.Suivi3D = (function () {
     cam.az += turn(cam.az, cam.azTo) * part(dt, 0.35);
     cam.angle += (cam.angleTo - cam.angle) * part(dt, 0.25);
     cam.dist *= Math.pow(cam.distTo / cam.dist, part(dt, 0.25));
-    cam.hdg += turn(cam.hdg, pose.hdg) * part(dt, pilote ? 0.7 : 1.1); // la caméra suit les virages avec un peu de souplesse
+    cam.hdg += turn(cam.hdg, pilote ? pilote.vers() : pose.hdg) * part(dt, pilote ? 0.7 : 1.1); // la caméra suit les virages avec un peu de souplesse
     const { m } = view;
     placeHeight(dt);
 
@@ -517,6 +517,8 @@ window.Suivi3D = (function () {
       const [l, u, f] = planeAxes(view.THREE), e = view.engine;
       for (const d of ['x', 'y', 'z']) focus[d] = focus.k * (l[d] * e.x + u[d] * e.y + f[d] * e.z);
     }
+    // Simulateur : la caméra reste un peu en arrière quand l'avion accélère, freine ou tourne
+    if (pilote) { const q = pilote.recule(), a = view.engine ? focus : { x: 0, y: 0, z: 0 }; focus.x = a.x + q[0]; focus.y = a.y + q[1]; focus.z = a.z + q[2]; }
 
     // Angle du regard : jamais de caméra sous une montagne
     const bearing = cam.hdg + cam.az;
@@ -680,6 +682,7 @@ window.Suivi3D = (function () {
     const [l, u, f] = planeAxes(THREE), side = look.mode === 'hublot' ? look.side : 1;
     const at = (x, y, z) => new THREE.Vector3().addScaledVector(l, x).addScaledVector(u, y).addScaledVector(f, z);
     const eyeAt = at((room.pos[0] + room.oeil[0]) * side, room.pos[1] + room.oeil[1], room.pos[2] + room.oeil[2]);
+    if (pilote) { const t = pilote.tete(); eyeAt.add(at(t[0], t[1], t[2])); } // la tête bouge avec les accélérations
     // Barre du haut ou réglages ouverts en bas : on vise plus haut ou plus bas pour rester au milieu de la place libre
     // (décaler l'image de la carte ferait disparaître le sol au loin)
     const eye = (0.5 * ui.map.clientHeight) / Math.tan((look.fov * RAD) / 2);
@@ -1492,11 +1495,22 @@ window.Suivi3D = (function () {
     // Train sorti au sol et en finale. C'est une déduction : les données ne le disent pas.
     const out = pilote ? pilote.train() : pose.air < 0.99 || (pose.height != null && (pose.height < 60 || (pose.height < 500 && pose.vs < 200))) ? 1 : 0;
     view.gearOut += (out - view.gearOut) * part(dt, 0.8);
-    for (const g of view.gear) { g.visible = view.gearOut > 0.03; g.scale.y = view.gearOut; }
+    foldGear();
     for (const g of view.stowed) g.visible = view.gearOut < 0.25;
     if (ts - slowAt > 60000 || !slowAt) { slowAt = ts; placeSun(); }
     updateHud(ts);
     keepSmooth(ts);
+  }
+
+  // Train qui se replie autour de son attache : la roue avant et le train des avions de combat ou des nacelles
+  // d'hélice partent vers l'avant, les jambes principales se couchent vers le fuselage
+  function foldGear() {
+    const nez = view.gear.reduce((m, g) => Math.max(m, g.position.z), -1e9), t = 1 - view.gearOut, fold = t * t * (3 - 2 * t) * 1.5;
+    for (const g of view.gear) {
+      g.visible = view.gearOut > 0.03;
+      const x = g.position.x, forward = Math.abs(x) < 0.25 || view.foldForward || (view.spinning.some((o) => /^helice/.test(o.name) && Math.abs(Math.abs(o.position.x) - Math.abs(x)) < 0.6));
+      if (forward || g.position.z === nez) g.rotation.x = -fold; else g.rotation.z = -Math.sign(x) * fold;
+    }
   }
 
   // Appareil trop lent (moins de 28 images par seconde pendant 4 secondes) : la carte est dessinée un
@@ -1584,6 +1598,7 @@ window.Suivi3D = (function () {
     view.scene.add(view.trail);
     view.trail.visible = !pilote; // au simulateur, le trait passerait dans la caméra
     view.model = name;
+    view.foldForward = view.mats.some((m) => m.name === 'peau');
     view.wake = buildWake(THREE);
     buildMarks(THREE, p.shape);
     await new Promise((ok) => { m.once('style.load', ok); });
