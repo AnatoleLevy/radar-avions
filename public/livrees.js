@@ -13,7 +13,7 @@
 // =====================================================================
 window.LIVREES = (() => {
   const MARGE = 0.02; // bande de sécurité autour de chaque moitié d'image (comme dans outils/modeles3d.mjs)
-  const borne = (v, a, b) => Math.min(b, Math.max(a, v));
+  const borne = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
   const toile = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
   // Lecture d'une table [[clé, valeur…], …] entre deux lignes (prolongée en ligne droite aux deux bouts)
   const lis = (t, x, k = 1) => {
@@ -109,13 +109,15 @@ window.LIVREES = (() => {
     for (let i = 0; i < 6; i++) yb = haut(lis(der, yb));
     yb = Math.min(yb, der[der.length - 1][0] - 0.5);
     const yt = der[der.length - 1][0], corde = lis(der, yb, 2) - lis(der, yb);
+    // Le sommet arrondi ne compte pas : au-dessus de 85 %, on prolonge les bords droits de la dérive
+    const y5 = yb + (yt - yb) * 0.5, y8 = yb + (yt - yb) * 0.85, bord = (y, k) => (y <= y8 ? lis(der, y, k) : lis(der, y8, k) + ((lis(der, y8, k) - lis(der, y5, k)) * (Math.min(y, yt) - y8)) / (y8 - y5));
     const rang = hub[0], rang2 = hub.find((h) => h !== rang && Math.abs(h[2] - rang?.[2]) > 1);
     const yh = rang ? rang[2] : H * 0.25, dh = rang ? rang[4] / 2 + 0.08 : 0.2;
     const avant = por.length ? Math.min(...por.map((p) => p[1])) : plan.cock + 0.8;
     return {
       ...plan, haut, bas, H, B, R: (H - B) / 2, yb, yt, corde, yh, dh, avant, aile: ail[0][1], y2: rang2 && rang2[2] > yh ? rang2[2] - 0.4 : null,
       // Point de la dérive : u = 0 au bord d'attaque, 1 au bord de fuite ; v = 0 au pied, 1 en haut
-      F: ([u, v]) => { const y = yb + (yt - yb) * v, a = lis(der, y); return [a + (lis(der, y, 2) - a) * u, y]; },
+      F: ([u, v]) => { const y = yb + (yt - yb) * v, a = bord(y, 1); return [a + (bord(y, 2) - a) * u, y]; },
       // Point du fuselage : f = 0 au nez, 1 à la queue ; h = 1 en haut, 0 à l'axe, −1 sous le ventre
       C: ([f, h]) => [f * L, h >= 0 ? h * H : -h * B],
     };
@@ -238,6 +240,19 @@ window.LIVREES = (() => {
     if (ailes) { x.fill(new Path2D('M92 40C108 -16 168 -52 246 -86C186 -44 142 -8 122 36Z')); x.fill(new Path2D('M132 34C150 -4 196 -28 258 -44C208 -16 176 8 160 36Z')); }
     return im;
   };
+  // Croix suisse sur la dérive : [u, v] du centre, demi-hauteur en fraction de celle de la dérive
+  const croix = (d, u, v, k, e = 0.31) => { if (d.zone !== 'derive') return; const [s, y] = d.G.F([u, v]), c = (d.G.yt - d.G.yb) * k; d.x.fillStyle = '#fff'; d.x.fillRect(s - c, y - e * c, 2 * c, 2 * e * c); d.x.fillRect(s - e * c, y - c, 2 * e * c, 2 * c); };
+  // Pied de la dérive vu du fuselage : a = bord d'attaque, c = corde, en fraction de la longueur
+  const pied = ({ G }) => ({ a: G.F([0, 0])[0] / G.L, c: G.corde / G.L });
+  // Bandes collées au bord d'attaque ou au bord de fuite de la dérive : on suit la partie droite du bord,
+  // sans l'arête basse qui part loin devant ni l'arrondi du sommet. e = largeur, en fraction de la corde au pied
+  const droit = ({ G }, u, v) => { const [a, y0] = G.F([u, 0.45]), [b, y1] = G.F([u, 0.85]); return [a + ((b - a) * (v - 0.45)) / 0.4, y0 + ((y1 - y0) * (v - 0.45)) / 0.4]; };
+  const lisere = (d, c, u, e) => { if (d.zone !== 'derive') return; const [a, y0] = droit(d, u, -0.6), [b, y1] = droit(d, u, 1.4), k = e * d.G.corde, loin = u ? 30 : -30; d.forme(c, [[a + loin, y0], [b + loin, y1], [b + k, y1], [a + k, y0]], (p) => p); };
+  // Mot écrit en deux couleurs, sans espace entre les deux
+  const duo = (a, ca, b, cb, o) => { const A = mot(a, ca, o), B = mot(b, cb, o), h = Math.max(A.height, B.height), r = toile(A.width + B.width - 8, h), x = r.getContext('2d'); x.drawImage(A, 0, 0); x.drawImage(B, A.width - 8, 0); return r; };
+  const FEDEX = { gras: 800, esp: -0.05, police: 'Futura, "Avenir Next", "Century Gothic", "Helvetica Neue", Arial, sans-serif' };
+  // Logo « en creux » : ce qui était plein devient vide, et l'inverse
+  const inverse = (l) => { if (!l) return null; const r = toile(l.width, l.height), x = r.getContext('2d', { willReadFrequently: true }); x.drawImage(l, 0, 0); const px = x.getImageData(0, 0, r.width, r.height), t = px.data; let c = null; for (let i = 0; i < t.length && !c; i += 4) if (t[i + 3] > 200) c = [t[i], t[i + 1], t[i + 2]]; for (let i = 0; i < t.length; i += 4) { t[i + 3] = 255 - t[i + 3]; if (c) [t[i], t[i + 1], t[i + 2]] = c; } x.putImageData(px, 0, 0); return r; };
   const simple = (derive, e, t, o = {}) => ({
     t, ...o,
     p(d) {
@@ -302,7 +317,7 @@ window.LIVREES = (() => {
         d.fond(W); d.derive('#ff6600');
         d.fus('#ff6600', [[0.05, 1.7], [0.06, 0.85], [0.085, 0.42], [0.14, 0.29], [0.34, 0.31], [0.48, 0.55], [0.6, 1.1], [0.66, 1.7]], 0.12);
         d.fus('#ff6600', [[0.69, -1.8], [0.8, -0.6], [0.87, 0.6], [0.885, 1.6], [LOIN, 1.6], [LOIN, -1.8]], 0.1);
-        d.emb(d.logo(0, 1, W), 0.5, 0.48, 0.27, 'lu', -0.98);
+        if (d.zone === 'derive') { const im = d.logo(0, 1, W) || mot('easyJet', W, { gras: 800 }), [s, y] = d.G.F([0.5, 0.47]), w = (d.G.yt - d.G.yb) * 1.02; d.pose(im, s, y, w, (w * im.height) / im.width, 'lu', -0.95); }
       },
     },
     RYR: {
@@ -408,24 +423,39 @@ window.LIVREES = (() => {
       },
     },
     VIR: simple('#d0112b', [0.79, 1, W, 0.36, 0.5, 0.55], { l: [0, 0.79], c: '#5f4b6b', pos: 'plein', k: 0.66, dy: 0.2, a: 0.46 }, { moteur: '#d0112b', ailette: '#d0112b', queue: ['#d0112b', 0.93, 0.87], imm: '#5f4b6b' }),
-    DLH: simple('#05164d', [0, 0.175, W, 0.5, 0.52, 0.5], { l: [0.28, 1], c: '#05164d', pos: 'plein', k: 0.4, dy: 0.4, a: 0.4 }, { queue: ['#05164d', 0.9, 0.82, 0.008], imm: '#05164d', moteur: W }),
+    DLH: {
+      t: { l: [0.28, 1], c: '#05164d', pos: 'plein', k: 0.36, dy: 0.4, a: 0.4 }, imm: '#05164d', moteur: W,
+      p(d) { // le bleu de la dérive descend sur tout l'arrière, limite penchée vers l'avant ; pointe de la queue blanche
+        const { a, c } = pied(d); d.fond(W);
+        d.fus('#05164d', [[a - 0.02, LOIN], [a - 0.02, 1], [a - 0.14 * c, 0.4], [a - 0.3 * c, -0.4], [a - 0.42 * c, -1], [a - 0.42 * c, -LOIN], [0.955, -LOIN], [0.965, LOIN]]);
+        d.derive('#05164d'); d.emb(d.logo(0, 0.175, W), 0.52, 0.42, 0.5);
+      },
+    },
     GEC: simple('#05164d', [0, 0.175, W, 0.5, 0.52, 0.5], { l: [0.28, 1], c: '#05164d', mot2: 'Cargo' }, { logo: 'LH', queue: ['#05164d', 0.9, 0.82, 0.008], cargo: true }),
     SWR: {
-      t: { mot: 'SWISS', c: '#e2001a', gras: 800, pos: 'plein', k: 0.48, dy: 0.2, a: 0.4, esp: 0.01 }, imm: '#333',
+      t: { mot: 'SWISS', c: '#e2001a', gras: 800, pos: 'plein', k: 0.48, dy: 0.2, a: 0.4, esp: 0.01 }, imm: '#333', ailette: (type) => (/^(BCS|A2\dN)/.test(type) ? '#e2001a' : W),
+      p(d) { // rouge sur la dérive seulement : le pied et le bout restent blancs
+        d.fond(W); d.derive(W); d.haut('#e2001a', [[-1.5, 0.09], [2, 0.09], [2, 0.94], [-1.5, 0.94]]);
+        if (d.G.L < 30) lisere(d, W, 0, 0.07); // Avro RJ : bord d'attaque blanc
+        croix(d, 0.53, 0.5, 0.22);
+      },
+    },
+    OAW: {
+      t: { mot: 'helvetic', c: '#63676c', gras: 800, ital: true, pos: 'plein', k: 0.62, dy: 0.2, a: 0.42 }, imm: '#4a4d52', ailette: '#d8161f', moteur: W,
       p(d) {
-        d.fond(W); d.derive('#e2001a'); d.der('#e2001a', [[-0.7, -0.02], [0.1, -0.12], [1.3, -0.1], [1.3, 0.1]]);
-        const [s, y] = d.G.F([0.52, 0.52]), c = (d.G.yt - d.G.yb) * 0.25, e = c * 0.34;
-        if (d.zone === 'derive') { d.x.fillStyle = '#fff'; d.x.fillRect(s - c, y - e, 2 * c, 2 * e); d.x.fillRect(s - e, y - c, 2 * e, 2 * c); }
+        const { a, c } = pied(d); d.fond(W); d.derive('#d8161f');
+        d.fus('#d8161f', [[a - 0.05 * c, LOIN], [a - 0.05 * c, 1], [a - 0.18 * c, 0.45], [a - 0.42 * c, -0.25], [a - 0.75 * c, -0.75], [a - 1.05 * c, -1.02], [a - 1.05 * c, -LOIN], [0.955, -LOIN], [0.955, LOIN]]);
+        croix(d, 0.52, 0.47, 0.235, 0.34);
       },
     },
     EDW: simple('#d7182a', [0, 0.17, W, 0.5], { l: [0.2, 1], c: '#1c2c6b' }, { queue: ['#d7182a', 0.92, 0.86] }),
     AUA: {
-      t: { l: [0.2, 0.78], c: '#d81e05', pos: 'plein', k: 0.5, dy: 0.25, de: 0.14, a: 0.42 }, imm: '#444', moteur: W,
+      t: { l: [0.1655, 0.78], c: '#d81e05', pos: 'plein', k: 1, a: 0.4 }, imm: '#d81e05', moteur: W, ailette: '#d81e05',
       p(d) {
-        d.fond(W); d.derive('#d81e05');
-        d.haut(W, [[-0.5, 0.36], [1.5, 0.36], [1.5, 0.64], [-0.5, 0.64]]);
-        d.emb(d.logo(0.79, 1, '#d81e05'), 0.5, 0.5, 0.22, 'd');
-        d.der('#d81e05', [[-0.5, -0.1], [1.5, -0.1], [1.5, 0.02], [-0.5, 0.02]]);
+        const { a, c } = pied(d); d.fond(W); d.derive('#d81e05');
+        d.fus('#d81e05', [[a - 0.12 * c, LOIN], [a - 0.12 * c, 1], [a + 0.12 * c, 0.62], [a + 0.29 * c, 0.05], [a + 0.38 * c, -0.5], [a + 0.42 * c, -1], [a + 0.42 * c, -LOIN], [LOIN, -LOIN], [LOIN, LOIN]]);
+        d.haut(W, [[-0.5, 0.25], [0, 0.21], [1, 0.07], [1.5, 0], [1.5, 0.49], [1, 0.55], [0, 0.64], [-0.5, 0.69]]);
+        d.emb(d.logo(0.79, 1, '#d81e05'), 0.48, 0.36, 0.23, 'd');
       },
     },
     BEL: {
@@ -438,7 +468,7 @@ window.LIVREES = (() => {
         d.fond('#0e9bd8');
         d.fus('#dfe5ea', [[-0.1, -0.35], [0.03, -0.42], [0.1, -0.26], [LOIN, -0.26], [LOIN, -2], [-0.1, -2]], 0.1);
         d.fus('#0b3d7f', [[-0.1, -0.35], [0.03, -0.42], [0.1, -0.26], [LOIN, -0.26], [LOIN, -0.18], [0.1, -0.18], [0.025, -0.3], [-0.1, -0.2]], 0.1);
-        d.derive(W); d.emb(d.logo(0, 0.36, '#0e9bd8'), 0.55, 0.62, 0.3);
+        d.derive(W); d.emb(d.logo(0, 0.36, '#0e9bd8'), 0.5, 0.57, 0.25);
       },
     },
     IBE: {
@@ -474,8 +504,13 @@ window.LIVREES = (() => {
       },
     },
     SAS: {
-      t: { mot: 'Scandinavian', c: '#8d949e', gras: 500, pos: 'plein', k: 0.34, dy: 0.5, a: 0.4 }, base: '#eceae6', moteur: '#e8502e', imm: '#17329c', ailette: '#17329c',
-      p(d) { d.fond('#eceae6'); d.derive('#17329c'); queue(d, '#17329c', 0.95, 0.89); d.emb(d.logo(0, 1, '#ffffff'), 0.52, 0.5, 0.36); },
+      t: { l: [0, 1], c: '#b4bac2', pos: 'bas', k: 1.1, a: 0.42 }, base: '#eef0f2', moteur: '#eef0f2', surMoteur: ['Scandinavian', '#8d949e', { gras: 500 }], imm: '#1f2a70', ailette: '#23256e',
+      p(d) { // nouvelle livrée : grand « SAS » argenté en bas à l'avant, bleu nuit de la dérive jusque sous le ventre
+        const { a, c } = pied(d); d.fond('#eef0f2'); d.derive('#23256e');
+        d.fus('#23256e', [[a, LOIN], [a, 1], [a - 0.1 * c, 0.4], [a - 0.3 * c, -0.35], [a - 0.5 * c, -1], [a - 0.5 * c, -LOIN], [0.965, -LOIN], [0.965, LOIN]]);
+        lisere(d, '#eef0f2', 0, 0.035);
+        d.emb(d.logo(0, 1, '#ffffff'), 0.53, 0.34, 0.46);
+      },
     },
     FIN: {
       t: { l: [0, 1], c: '#0b1560', pos: 'plein', k: 0.56, a: 0.42, dy: 0.15 }, imm: '#0b1560',
@@ -486,8 +521,19 @@ window.LIVREES = (() => {
       },
     },
     ICE: {
-      t: { l: [0, 0.7], c: '#001b71', pos: 'plein', k: 0.66, a: 0.5, dy: 0.15 }, moteur: '#001b71', imm: '#fff', ailette: '#001b71',
-      p(d) { d.fond(W); queue(d, '#001b71', 0.84, 0.77, 0.01); d.derive('#001b71'); d.para('#00b388', -0.05, 0.17, -0.2); },
+      t: { l: [0, 0.7], c: '#0f2b8c', pos: 'plein', k: 1, a: 0.46 }, moteur: '#0f2b8c', imm: '#0f2b8c', ailette: '#0f2b8c',
+      p(d) { // bande vert clair le long du bord d'attaque, qui continue sur le fuselage devant le bleu
+        const { a, c } = pied(d), b = droit(d, 0, 0)[0] / d.G.L + 0.16 * c, bord = (f) => [[f, LOIN], [f, 1], [f - 0.23 * c, 0.3], [f - 0.47 * c, -0.4], [f - 0.62 * c, -1], [f - 0.62 * c, -LOIN]];
+        d.fond(W); d.fus('#a5e3c3', [...bord(a), [0.935, -LOIN], [0.935, LOIN]]); d.fus('#0f2b8c', [...bord(Math.max(b, a + 0.12 * c)), [0.935, -LOIN], [0.935, LOIN]]);
+        d.derive('#0f2b8c'); lisere(d, '#a5e3c3', 0, 0.16); d.haut('#a5e3c3', [[-1, 0.92], [2, 0.92], [2, 1], [2, 1.4], [-1, 1.4], [-1, 1]]);
+        
+        if (d.zone === 'derive') { // drapeau ondulé en trois morceaux, relevé sur une photo (repère : fraction de la hauteur de la dérive, vers l'arrière et vers le haut)
+          const [s, y] = d.G.F([0.6, 0.3]), H = d.G.yt - d.G.yb, M = ([a, b]) => [s + a * H, y + b * H];
+          d.forme(W, [[-0.125, 0.152], [-0.09, 0.156], [-0.03, 0.146], [0.05, 0.166], [0.13, 0.17], [0.205, 0.145], [0.14, 0.032], [0.08, 0.042], [0, 0.046], [-0.09, 0.008], [-0.195, 0.022]], M, 0.13);
+          d.forme(W, [[-0.198, 0.004], [-0.09, -0.012], [0, 0.026], [0.08, 0.022], [0.138, 0.012], [0.098, -0.074], [0.04, -0.066], [-0.03, -0.068], [-0.1, -0.098], [-0.17, -0.106], [-0.21, -0.1]], M, 0.13);
+          d.forme(W, [[-0.212, -0.108], [-0.15, -0.112], [-0.095, -0.104], [-0.115, -0.135], [-0.15, -0.158], [-0.205, -0.152]], M, 0.13);
+        }
+      },
     },
     EIN: {
       t: { l: [0, 0.8], c: '#006272', k: 1 }, moteur: '#006272', imm: '#fff',
@@ -593,16 +639,17 @@ window.LIVREES = (() => {
       },
     },
     UAE: {
-      t: { l: [0, 1], c: '#b88a2d', pos: 'plein', k: 0.66, a: 0.4, dy: 0.2 }, imm: '#d71a21', moteur: W,
-      p(d) {
-        d.fond('#f3f2ee');
-        d.haut('#d71a21', [[0.02, -0.25], [0.2, 0.06], [0.47, 0.66], [0.2, 0.7], [-0.5, 0.5], [-0.5, -0.25]]);
-        d.der('#d71a21', [[-0.75, -0.16], [-0.2, 0.1], [0.2, 0.06], [0.02, -0.2]]);
-        d.haut('#00843d', [[0.3, 0.38], [0.6, 0.48], [1.4, 0.64], [1.4, 0.94], [0.7, 0.78], [0.47, 0.66]], 0.1);
-        d.haut('#141414', [[0.14, 0.06], [0.5, 0.18], [1.4, 0.28], [1.4, 0.54], [0.6, 0.4], [0.25, 0.28]], 0.1);
+      t: { l: [0, 1], c: '#a8803a', pos: 'plein', k: 1, a: 0.42 }, imm: '#8a6a2f', moteur: W, ailette: '#d3121f',
+      p(d) { // drapeau ondulé : le rouge descend de la dérive jusqu'aux hublots, puis sous le ventre
+        const { a, c } = pied(d); d.fond('#f5f4f1');
+        d.fus('#c8102e', [[a - 0.02 * c, LOIN], [a - 0.02 * c, 1], [a - 0.14 * c, 0.6], [a - 0.36 * c, 0.1], [a - 0.62 * c, -0.3], [a - 0.95 * c, -0.72], [a - 0.5 * c, -0.72], [a - 0.2 * c, -0.35], [a + 0.04 * c, 0.1], [a + 0.2 * c, 0.6], [a + 0.32 * c, 1], [a + 0.32 * c, LOIN]], 0.05);
+        d.haut('#c8102e', [[-0.05, -0.4], [-0.04, 0], [0, 0.16], [0.07, 0.38], [0.27, 0.57], [0.265, 0.4], [0.27, 0.3], [0.33, 0.14], [0.27, 0], [0.24, -0.4]], 0.1);
+        d.der('#1b1b1d', [[0.2, -0.14], [0.27, 0.02], [0.29, 0.15], [0.46, 0.2], [0.6, 0.33], [0.75, 0.43], [1.05, 0.49], [1.05, 0.24], [0.85, 0.18], [0.68, 0.15], [0.58, 0.03], [0.47, -0.08]], 0.12);
+        d.haut('#0a7a3a', [[1.05, 1.02], [0.75, 0.97], [0.55, 0.88], [0.6, 0.78], [0.54, 0.69], [0.27, 0.58], [0.265, 0.39], [0.46, 0.475], [0.6, 0.55], [0.74, 0.68], [1.05, 0.73]], 0.12);
+        if (d.zone === 'derive') { const { x, G } = d; x.save(); x.globalAlpha = 0.16; x.strokeStyle = '#fff'; x.lineWidth = (G.yt - G.yb) * 0.004; for (let i = -6; i < 48; i++) { const v = i / 44; x.beginPath(); x.moveTo(...G.F([-0.05, v - 0.03])); x.quadraticCurveTo(...G.F([0.45, v + 0.02]), ...G.F([1.05, v + 0.05])); x.stroke(); } x.restore(); }
       },
     },
-    QTR: simple('#f0f0ee', [0.7, 1, '#5c0632', 0.95, 0.52, 0.46, 'd'], { l: [0, 0.68], c: '#5c0632', mot: 'QATAR', police: 'Georgia, serif', pos: 'plein', k: 0.6, a: 0.42, dy: 0.15, esp: 0.06 }, { base: '#d5d6d8', imm: '#5c0632', plus(d) { d.derive('#d5d6d8'); } }),
+    QTR: simple('#e4e5e7', [0.7, 1, '#5c0632', 0.95, 0.52, 0.42, 'd'], { l: [0, 0.68], c: '#5c0632', mot: 'QATAR', police: 'Georgia, serif', pos: 'plein', k: 1, a: 0.42, esp: 0.06 }, { base: '#d9dadc', imm: '#5c0632', moteur: '#d9dadc', ailette: (type) => (type === 'A35K' || type === 'A359' ? '#5c0632' : '#d9dadc'), plus(d) { d.ventre('#f1f2f3', -0.5); } }),
     ETD: {
       t: { mot: 'ETIHAD', c: '#a8803b', esp: 0.08, pos: 'plein', k: 0.4, dy: 0.4, a: 0.4, gras: 600 }, imm: '#a8803b', base: '#e9e3d6',
       p(d) {
@@ -647,16 +694,17 @@ window.LIVREES = (() => {
       },
     },
     DAL: {
-      t: { l: [0.25, 1], c: '#0b1f41', pos: 'plein', k: 0.36, dy: 0.42, a: 0.36 }, moteur: '#0b1f41', imm: '#0b1f41',
-      p(d) {
-        d.fond(W); d.ventre('#0b1f41', -0.62); d.derive('#0b1f41'); queue(d, '#0b1f41', 0.97, 0.9);
-        d.haut('#c8102e', [[-0.2, -0.3], [0.5, -0.3], [0.78, 0.42], [0.62, 0.95], [0.35, 0.6], [0.05, 0.1]]);
-        d.haut('#8e1128', [[0.5, -0.3], [0.78, 0.42], [0.62, 0.95], [0.52, 0.4]]);
+      t: { l: [0, 1], pos: 'plein', k: 0.36, dy: 0.3, a: 0.4 }, moteur: '#0b1f41', imm: '#0b1f41', ailette: '#0b1f41',
+      p(d) { // ventre marine en fuseau, du train avant à l'arrière de l'aile ; queue blanche ; triangle en deux rouges sur la dérive
+        d.fond(W); d.fus('#0b1f41', [[0.07, -1.3], [0.09, -0.98], [0.16, -0.84], [0.3, -0.72], [0.45, -0.62], [0.58, -0.56], [0.67, -0.56], [0.72, -0.66], [0.755, -0.86], [0.765, -1.3]], 0.1);
+        d.derive('#0b1f41');
+        d.haut('#d9203f', [[0.06, 0.73], [1.2, 0.73], [1.2, 0.6], [0.98, 0.6], [0.56, 0.44], [0.08, 0.53]]); d.haut('#a5152f', [[0.08, 0.53], [0.56, 0.44], [0.76, 0.0], [0.65, -0.05], [0.09, 0.38]]);
+        d.haut('#d9203f', [[1.2, 0.51], [0.99, 0.49], [0.76, 0.38], [0.99, 0.3], [1.2, 0.27]]); d.haut('#a5152f', [[0.76, 0.38], [0.86, 0.07], [0.89, -0.05], [1.2, -0.05], [1.2, 0.27], [0.99, 0.3]]);
       },
     },
     UAL: {
       t: { l: [0, 0.73], c: '#0033a0', pos: 'plein', k: 0.5, a: 0.4, dy: 0.2 }, moteur: '#0033a0', imm: '#0033a0', ailette: '#0033a0',
-      p(d) { d.fond(W); d.fus('#bfc7cf', [[-0.1, -2], [-0.1, -0.5], [0.2, -0.55], [0.6, -0.75], [0.85, -0.5], [LOIN, 0.2], [LOIN, -2]], 0.1); d.fus('#0033a0', [[-0.1, -0.42], [0.2, -0.5], [0.6, -0.7], [0.85, -0.4], [LOIN, 0.4], [LOIN, 0.2], [0.85, -0.5], [0.6, -0.78], [0.2, -0.57], [-0.1, -0.5]], 0.1); d.derive(['#0b3fae', '#4aa3df', [0.2, 0], [0.7, 1]]); queue(d, '#0033a0', 0.95, 0.87); d.emb(d.logo(0.765, 1, '#cfe4f7'), 0.6, 0.45, 0.8); },
+      p(d) { d.fond(W); d.fus('#bfc7cf', [[-0.1, -2], [-0.1, -0.5], [0.2, -0.55], [0.6, -0.75], [0.85, -0.5], [LOIN, 0.2], [LOIN, -2]], 0.1); d.fus('#0033a0', [[-0.1, -0.42], [0.2, -0.5], [0.6, -0.7], [0.85, -0.4], [LOIN, 0.4], [LOIN, 0.2], [0.85, -0.5], [0.6, -0.78], [0.2, -0.57], [-0.1, -0.5]], 0.1); d.derive(['#0b3fae', '#4aa3df', [0.2, 0], [0.7, 1]]); queue(d, '#0033a0', 0.95, 0.87); d.emb(inverse(d.logo(0.765, 1, '#cfe4f7')), 0.58, 0.42, 0.72, 'g'); },
     },
     ACA: simple('#17181a', [0, 0.14, '#e2001a', 0.5], { l: [0.17, 1], c: '#17181a' }, { ventre: ['#17181a', -0.62], queue: ['#17181a', 0.94, 0.88], imm: '#17181a' }),
     TSC: simple(['#4bb4e2', '#1d66b5', [0, 1], [0.6, 0]], [0, 0.235, W, 0.62], { l: [0.22, 1], c: '#0a3d8f', pos: 'plein', k: 0.48, dy: 0.2, a: 0.42 }, { queue: ['#1d66b5', 0.85, 0.79, 0.01], imm: '#0a3d8f' }),
@@ -689,7 +737,11 @@ window.LIVREES = (() => {
     // --- Asie et Océanie ---
     SIA: {
       t: { mot: 'SINGAPORE AIRLINES', c: '#101f49', k: 0.85, gras: 600, esp: 0.03, a: 0.5 }, imm: '#101f49',
-      p(d) { d.fond(W); d.ventre(W, -0.34, ['#101f49', 0.1], [W, 0.04], ['#f2a900', 0.06]); d.derive('#101f49'); d.emb(d.logo(0.74, 1, '#f2a900'), 0.5, 0.5, 0.62, 'g'); },
+      p(d) { // bande marine à la hauteur des hublots, filet orange, puis bande dorée ; elles partent derrière la première porte
+        const { G } = d, k = G.R / 2.95, h = (y) => (y >= 0 ? y / G.H : -y / G.B), f = (G.avant + 0.25) / G.L, ligne = (c, y1, y0, p = 0) => d.fus(c, [[f + p, h(y1)], [LOIN, h(y1)], [LOIN, h(y0)], [f + p + 0.006, h(y0)]]);
+        d.fond(W); ligne('#101f49', G.yh + 0.36 * k, G.yh - 0.36 * k); ligne('#ef7d00', G.yh - 0.42 * k, G.yh - 0.52 * k, 0.006); ligne('#b98d2c', G.yh - 0.6 * k, G.yh - 1.78 * k, 0.008);
+        d.derive('#101f49'); lisere(d, '#ef9a1a', 1, -0.05); d.haut(W, [[-1, -1], [2, -1], [2, 0.02], [-1, 0.02]]); d.emb(d.logo(0.74, 1, '#d9ad3c'), 0.48, 0.38, 0.66, 'g');
+      },
     },
     CPA: {
       t: { l: [0.14, 1], c: '#23514b', pos: 'plein', k: 0.34, dy: 0.45, a: 0.42 }, imm: '#23514b',
@@ -730,8 +782,13 @@ window.LIVREES = (() => {
     CAL: simple('#c8a2d6', [0, 0.2, '#e0447c', 0.5], { l: [0.22, 1], c: '#1b2a6b' }, { ventre: ['#a98fd0', -0.5, ['#1b2a6b', 0.05]], queue: ['#c8a2d6', 0.93, 0.87] }),
     EVA: simple('#0a8a4c', [0.71, 1, W, 0.4], { l: [0, 0.7], c: '#0a8a4c', k: 1 }, { queue: ['#0a8a4c', 0.9, 0.8, 0.015], imm: '#0a8a4c', ailette: '#0a8a4c' }),
     THA: {
-      t: { l: [0.33, 1], c: '#4b1f7a', k: 0.95 }, imm: '#4b1f7a',
-      p(d) { d.fond(W); queue(d, '#e9408b', 0.86, 0.75, 0.02); queue(d, '#f2a900', 0.885, 0.78, 0.02); queue(d, '#4b1f7a', 0.91, 0.8, 0.02); d.derive('#4b1f7a'); d.emb(d.logo(0, 0.31), 0.5, 0.5, 0.44); },
+      t: { l: [0, 1], k: 1 }, imm: W, moteur: W,
+      p(d) { // grandes vagues violette, magenta, or et blanche, du dessus du fuselage vers le bas de la queue
+        const v = (c, pts) => d.fus(c, [[pts[0][0], LOIN], ...pts, [pts.at(-1)[0] + 0.02, -LOIN], [LOIN, -LOIN], [LOIN, LOIN]], 0.08), or = [[0.644, 1], [0.712, 0.55], [0.787, 0.05], [0.849, -0.45], [0.89, -0.95]];
+        d.fond(W); v('#43197a', [[0.596, 1], [0.65, 0.7], [0.712, 0], [0.75, -0.5], [0.79, -1]]);
+        v('#b01a6a', or.map(([f, h]) => [f - 0.014, h])); v('#c2a14d', or); v(W, [[0.719, 1], [0.774, 0.75], [0.822, 0.25], [0.863, -0.25], [0.9, -0.85]]); v('#43197a', [[0.767, 1], [0.815, 0.8], [0.856, 0.25], [0.89, -0.3], [0.925, -0.9]]);
+        d.derive('#43197a'); d.emb(d.logo(0, 0.31), 0.54, 0.44, 0.5);
+      },
     },
     MAS: simple('#12306b', [0.76, 1, W, 0.4], { l: [0, 0.75], c: '#12306b', k: 1 }, { ventre: [W, -0.36, ['#d7000f', 0.07], ['#12306b', 0.07]], queue: ['#12306b', 0.94, 0.88] }),
     GIA: simple('#0a6f8f', [0.8, 1, W, 0.5], { l: [0, 0.8], c: '#12406b' }, { queue: ['#0a6f8f', 0.92, 0.85] }),
@@ -742,8 +799,16 @@ window.LIVREES = (() => {
 
     // --- Fret ---
     FDX: {
-      cargo: true, t: { l: [0, 1], pos: 'plein', k: 0.8, de: 0.28, a: 0.52 }, moteur: W, imm: '#fff', stab: '#4d148c',
-      p(d) { d.fond(W); d.fus('#4d148c', [[0.6, -2], [0.72, -0.6], [0.8, 0.5], [0.84, 1.6], [LOIN, 1.6], [LOIN, -2]], 0.1); d.derive('#4d148c'); d.emb(d.logo(0, 1, W), 0.5, 0.45, 0.2); },
+      cargo: true, t: null, moteur: W, surMoteur: ['FedEx', '#4d148c', FEDEX], imm: '#fff', stab: '#c6cbd1', ailette: W,
+      p(d) { // sur le MD-11, le nom est sur le réacteur de queue et non sur la dérive
+        const f = Math.abs(d.G.L - 58.5) < 0.2 ? 0.83 : pied(d).a; d.fond(W); d.fus('#4d148c', [[f, LOIN], [f, 1], [f - 0.03, 0.45], [f - 0.09, -0.35], [f - 0.18, -1], [f - 0.18, -LOIN], [LOIN, -LOIN], [LOIN, LOIN]]); d.derive('#4d148c');
+        const nom = () => duo('Fed', W, 'Ex', '#ff6200', FEDEX), central = Math.abs(d.G.L - 58.5) < 0.2, { G } = d;
+        if (d.zone === 'fuselage') { // grand nom, puis « Express » en gris dessous, à droite
+          const im = duo('Fed', '#4d148c', 'Ex', '#ff6200', FEDEX), e = mot('Express', '#7b7f86', { gras: 400, police: FEDEX.police }), h = (G.H - G.B) * 0.5, w = (h * im.width) / im.height, s = 0.295 * G.L, y = G.B + (G.H - G.B) * 0.57, he = h * 0.4, we = (he * e.width) / e.height, fin = d.cote === 'd' ? 0 : w - we;
+          d.pose(im, s + w / 2, y, w, h); d.pose(e, s + (d.cote === 'd' ? we / 2 : fin + we / 2), y - h * 0.62, we, he);
+        }
+        if (d.zone === 'derive') { if (central) { const im = nom(); d.pose(im, 53, 4.75, 4.4, (4.4 * im.height) / im.width); } else d.emb(nom(), 0.5, 0.45, 0.2); }
+      },
     },
     UPS: {
       cargo: true, logo: '', t: { mot: 'Worldwide Services', c: '#4a2c1a', k: 0.8, gras: 600 }, moteur: W, imm: '#fff', stab: W,
@@ -803,7 +868,16 @@ window.LIVREES = (() => {
     },
     ASA: {
       t: { l: [0, 1], c: '#01426a', pos: 'plein', k: 0.78, dy: 0.1, a: 0.42 }, imm: W, moteur: '#01426a', ailette: '#01426a',
-      p(d) { d.fond(W); vague(d, '#b7d432', 0.7); vague(d, '#4ba3d9', 0.715); vague(d, '#0b6aa6', 0.745); vague(d, '#01426a', 0.78); d.derive('#01426a'); d.disque('#dfe8ee', [0.5, 0.52], 0.27); d.disque('#01426a', [0.5, 0.5], 0.2); d.disque('#dfe8ee', [0.47, 0.47], 0.135); d.haut('#01426a', [[0.3, 0.5], [0.42, 0.52], [0.42, 0.49], [0.3, 0.47]]); d.haut('#01426a', [[0.5, 0.52], [0.62, 0.5], [0.62, 0.47], [0.5, 0.49]]); d.haut('#01426a', [[0.36, 0.4], [0.58, 0.4], [0.54, 0.375], [0.4, 0.375]]); },
+      p(d) { d.fond(W); vague(d, '#b7d432', 0.7); vague(d, '#4ba3d9', 0.715); vague(d, '#0b6aa6', 0.745); vague(d, '#01426a', 0.78); d.derive('#01426a'); 
+        if (d.zone === 'derive') { // visage dans son capuchon de fourrure, tourné vers l'avant
+          const { x, G } = d, [s, y] = G.F([0.52, 0.47]), r = (G.yt - G.yb) * 0.31, P = (a, b) => [s + a * r, y + b * r], arc = (a, b, q, a0, a1, e, c) => { x.strokeStyle = c; x.lineWidth = e * r; x.beginPath(); x.arc(...P(a, b), q * r, a0, a1); x.stroke(); };
+          x.lineCap = 'round'; d.rond('#e6edf2', [s, y], r); // fourrure
+          for (let i = 0; i < 22; i++) { const a = i * 0.2856; x.strokeStyle = '#01426a'; x.lineWidth = 0.05 * r; x.beginPath(); x.moveTo(...P(0.8 * Math.cos(a), 0.8 * Math.sin(a))); x.lineTo(...P(1.02 * Math.cos(a + 0.12), 1.02 * Math.sin(a + 0.12))); x.stroke(); }
+          d.rond('#01426a', P(-0.04, 0), 0.74 * r); d.rond('#e6edf2', P(-0.08, -0.1), 0.58 * r);
+          d.forme('#01426a', [[-0.68, 0.08], [-0.5, 0.42], [-0.08, 0.56], [0.36, 0.4], [0.54, 0.04], [0.3, 0.22], [-0.1, 0.26], [-0.45, 0.2]].map(([a, b]) => P(a, b)), (p) => p, 0.12); // cheveux
+          arc(-0.36, -0.12, 0.13, 0.5, 2.6, 0.07, '#01426a'); arc(0.12, -0.12, 0.14, 0.5, 2.6, 0.07, '#01426a'); // yeux plissés
+          arc(-0.16, -0.2, 0.1, 3.6, 5.6, 0.05, '#01426a'); arc(-0.12, -0.22, 0.27, 3.7, 5.9, 0.07, '#01426a'); // nez, sourire
+        } },
     },
     TKJ: { t: { l: [0, 1], c: '#1f5fd0', pos: 'plein', k: 0.62, dy: 0.12, a: 0.36 }, imm: '#1f5fd0', moteur: '#39b6ee', ailette: '#39b6ee', p(d) { d.fond(W); d.derive(['#1f5fd0', '#49c4f5', [0.1, 0], [0.7, 0.9]]); vague(d, '#39b6ee', 0.8); d.emb(d.logo(0, 0.3, W), 0.5, 0.5, 0.42); } },
     CEB: {
@@ -848,8 +922,19 @@ window.LIVREES = (() => {
       p(d) { d.fond(W); d.ventre('#c5cbd1', -0.45, ['#b98a3c', 0.05]); d.derive('#0b3f8c'); queue(d, '#0b3f8c', 0.93, 0.87); d.emb(d.logo(0.805, 1, '#dfe8f5'), 0.55, 0.45, 0.62); },
     },
     TGW: {
-      t: { mot: 'scoot', c: '#1a1a1a', gras: 800, police: '"Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif', pos: 'plein', k: 0.6, dy: 0.15, a: 0.3 }, imm: '#1a1a1a', moteur: W, ailette: '#ffd900',
-      p(d) { d.fond(W); d.fus('#ffd900', [[-0.1, -2], [-0.1, -0.62], [0.3, -0.5], [0.55, 0.1], [0.66, 1.5], [LOIN, 1.5], [LOIN, -2]], 0.1); d.derive('#ffd900'); d.emb(mot('scoot', '#1a1a1a', { gras: 800, police: '"Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif' }), 0.5, 0.48, 0.2, 'lu', -0.95); },
+      t: null, imm: '#3a3a3a', moteur: W, ailette: W,
+      p(d) { // avant jaune en pointe, quelques traits blancs, et grand « scoot » blanc bordé de gris le long de la dérive
+        const { a } = pied(d), J = '#fcb913'; d.fond('#eef3f6');
+        d.fus(J, [[-0.1, LOIN], [0.6, LOIN], [0.58, 0.97], [0.44, 0.93], [0.37, 0.7], [0.32, 0.2], [0.27, -0.35], [0.2, -0.8], [0.13, -1.05], [0.1, -LOIN], [-0.1, -LOIN]], 0.06);
+        for (const [f, h] of [[0.2, 0.78], [0.25, 0.86]]) d.fus('#eef3f6', [[f, h - 0.32], [f + 0.05, h - 0.02], [f + 0.13, h + 0.1], [f + 0.13, h + 0.07], [f + 0.055, h - 0.08]], 0.08);
+        d.fus(J, [[a - 0.015, LOIN], [a - 0.02, 1], [a - 0.035, -1], [a - 0.035, -LOIN], [0.95, -LOIN], [0.95, LOIN]]); d.derive(J);
+        if (d.fus.length) titre(d, mot('flyscoot.com', W, { gras: 800, police: '"Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif' }), { pos: 'bas', k: 0.8, de: 0.075, a: 0.3 }); // pas de nom blanc quand une livrée spéciale ne reprend que la dérive (fuselage remplacé par une fonction vide)
+        if (d.zone === 'derive') {
+          const o = { gras: 800, police: '"Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif' }, clair = mot('scoot', W, o), sombre = mot('scoot', '#4b4f55', o), im = toile(clair.width + 20, clair.height + 20), x = im.getContext('2d');
+          for (let i = 0; i < 16; i++) x.drawImage(sombre, 10 + 8 * Math.cos(i * 0.3927), 10 + 8 * Math.sin(i * 0.3927)); x.drawImage(clair, 10, 10);
+          const [s, y] = d.G.F([0.47, 0.42]), w = (d.G.yt - d.G.yb) * 1.02; d.pose(im, s, y, w, (w * im.height) / im.width, 'lu', -0.95);
+        }
+      },
     },
     LNI: { t: { l: [0, 1], c: '#e31e24', pos: 'plein', k: 0.62, dy: 0.15, de: 0.12, a: 0.46 }, imm: '#e31e24', moteur: '#e31e24', ailette: '#e31e24', p(d) { d.fond(W); d.ventre('#e31e24', -0.72); d.derive(W); d.emb(d.logo(0.44, 0.67, '#e31e24'), 0.54, 0.52, 0.62); } },
     KAC: { t: { mot: 'KUWAIT', c: '#0a2a5e', gras: 700, pos: 'plein', k: 0.54, dy: 0.2, a: 0.34 }, imm: W, moteur: W, ailette: '#0a2a5e', p(d) { d.fond(W); vague(d, '#4fa8dc', 0.68); vague(d, '#0a4ea2', 0.71); vague(d, '#0a2a5e', 0.78); d.derive('#0a2a5e'); d.haut('#4fa8dc', [[-0.4, 0.1], [0.5, 0.5], [1.4, 0.95], [1.4, 0.75], [0.6, 0.32], [-0.4, -0.1]], 0.1); d.emb(d.logo(0, 0.3, W), 0.5, 0.68, 0.22); } },
@@ -872,8 +957,19 @@ window.LIVREES = (() => {
     CSC: simple('#e2231a', [0, 0.29, W, 0.5], { l: [0.33, 1], c: '#1a1a1a', pos: 'plein', k: 0.42, dy: 0.36, a: 0.36 }, { ventre: ['#d5d9dd', -0.42, ['#e2231a', 0.16]], queue: ['#e2231a', 0.91, 0.84], imm: W, ailette: '#e2231a' }),
     ABY: { t: { l: [0, 1], c: '#e31b23', pos: 'plein', k: 0.48, dy: 0.28, de: 0.16, a: 0.46 }, imm: '#5b6168', moteur: W, ailette: '#e31b23', p(d) { d.fond(W); d.derive(W); d.haut('#e31b23', [[-0.5, -0.3], [0.5, -0.3], [0.82, 0.35], [0.6, 0.7], [0.75, 1.4], [0.2, 1.4], [0.02, 0.6], [-0.5, 0.2]], 0.1); d.haut('#8a9099', [[0.6, -0.3], [0.92, 0.35], [0.7, 0.7], [0.82, 1.4], [0.92, 1.4], [0.8, 0.72], [1.04, 0.35], [0.75, -0.3]], 0.1); vague(d, '#e31b23', 0.86); } },
     GTI: {
-      cargo: true, t: { mot: 'ATLAS AIR', c: '#14275c', gras: 800, pos: 'plein', k: 0.5, dy: 0.12, de: 0.3, a: 0.6 }, imm: W, moteur: '#14275c', ailette: '#14275c',
-      p(d) { d.fond(W); d.ventre('#14275c', -0.4, ['#d9a441', 0.06]); vague(d, '#d9a441', 0.74); vague(d, '#14275c', 0.76); d.derive('#14275c'); d.emb(d.logo(0.62, 1), 0.52, 0.5, 0.62); },
+      cargo: true, t: { mot: 'ATLAS AIR', c: '#0f2a7a', gras: 900, ital: true, pos: 'plein', k: 0.56, dy: 0.1, de: 0.12, a: 0.44 }, imm: W, moteur: '#14226b', ailette: '#14226b',
+      p(d) {
+        const { a, c } = pied(d), B = '#14226b'; d.fond(W);
+        d.fus(B, [[a - 0.05 * c, LOIN], [a - 0.05 * c, 1], [a - 0.3 * c, 0.4], [a - 0.65 * c, -0.1], [a - 1.2 * c, -0.6], [a - 1.8 * c, -1], [a - 1.8 * c, -LOIN], [LOIN, -LOIN], [LOIN, LOIN]]);
+        d.derive(B); 
+        const l = d.zone === 'derive' && d.logo(0.575, 1); // le logo contient la dérive entière : on n'en garde que le globe et la statue dorés
+        if (l) {
+          const im = toile(l.width, l.height), x = im.getContext('2d', { willReadFrequently: true }); x.drawImage(l, 0, 0);
+          const px = x.getImageData(0, 0, im.width, im.height), t = px.data; for (let i = 0; i < t.length; i += 4) if (t[i] < 150) t[i + 3] = 0;
+          x.putImageData(px, 0, 0); x.clearRect(0, im.height * 0.74, im.width * 0.2, im.height);
+          const [s, y] = d.G.F([1, 0]), k = (d.G.yt - y) / im.height; d.pose(im, s + (im.width * 0.5 - im.width * 0.648) * k, (d.G.yt + y) / 2, im.width * k, im.height * k, 'g');
+        }
+      },
     },
     SKY: { t: { l: [0, 0.6], c: '#0b1f6b', pos: 'plein', k: 0.6, dy: 0.15, a: 0.34 }, imm: '#0b1f6b', moteur: W, ailette: W, p(d) { d.fond(W); queue(d, '#0b1f6b', 0.94, 0.88); d.derive('#0b1f6b'); d.emb(mot('★', '#ffc61a', { gras: 400 }), 0.55, 0.5, 0.56); } },
     IBB: { t: { l: [0, 1], c: '#43a02a', pos: 'plein', k: 0.6, dy: 0.15, a: 0.4 }, imm: '#43a02a', moteur: W, ailette: '#43a02a', p(d) { d.fond(W); d.derive(W); for (const [c, a] of [['#43a02a', 0], ['#9bd04a', 0.22], ['#43a02a', 0.44], ['#9bd04a', 0.66]]) d.haut(c, [[-0.5, a - 0.42], [0.4, a - 0.12], [1.5, a + 0.42], [1.5, a + 0.54], [0.4, a], [-0.5, a - 0.32]], 0.1); } },
@@ -881,7 +977,17 @@ window.LIVREES = (() => {
     NKS: { t: { l: [0, 1], c: '#1a1a1a', pos: 'plein', k: 0.7, dy: 0.1, a: 0.42 }, base: '#ffe600', imm: '#1a1a1a', moteur: '#ffe600', ailette: '#ffe600', p(d) { d.fond('#ffe600'); d.derive('#ffe600'); } },
     SBI: { t: { mot: 'S7 Airlines', c: W, gras: 600, pos: 'plein', k: 0.56, dy: 0.2, a: 0.42 }, base: '#a6ce38', imm: W, moteur: '#a6ce38', ailette: '#a6ce38', p(d) { d.fond('#a6ce38'); d.derive('#a6ce38'); d.disque(W, [0.52, 0.5], 0.2); d.emb(mot('S7', '#a6ce38', { gras: 800 }), 0.52, 0.5, 0.2, 'lu'); } },
     KNE: simple('#00a99d', [0, 1, W, 0.17], { l: [0, 1], c: '#00a99d', pos: 'plein', k: 0.56, dy: 0.2, a: 0.36 }, { queue: ['#00a99d', 0.9, 0.82], imm: W, ailette: '#00a99d' }),
-    POE: simple('#0c2340', [0, 1, W, 0.16], { l: [0, 1], c: '#0c2340', pos: 'plein', k: 0.56, dy: 0.2, a: 0.36 }, { queue: ['#0c2340', 0.92, 0.85], imm: '#0c2340', ailette: '#0c2340' }),
+    POE: {
+      t: { l: [0, 1], c: '#0c2340', pos: 'bas', k: 0.85, a: 0.3 }, imm: '#0c2340', moteur: W, ailette: W,
+      p(d) { // dérive marine couverte du mot « porter » ; filets gris et ventre gris
+        d.fond(W); d.ventre('#8d9197', -0.72); for (const h of [-0.66, -0.56]) d.fus('#8d9197', [[-0.1, h], [1.1, h], [1.1, h - 0.045], [-0.1, h - 0.045]]);
+        d.derive('#0c2340');
+        if (d.zone === 'derive') {
+          const o = { gras: 500 }, mots = [mot('porter', '#f4f6f8', o), mot('porter', '#5b9cc4', o)], e = (d.G.yt - d.G.yb) / 6.2, w = e * 1.75, [s0, y0] = d.G.F([0.5, 0.5]);
+          for (let i = -6; i <= 6; i++) for (let j = -5; j <= 5; j++) { const im = mots[(i + 60) % 2], u = j * w * 1.18 + (i % 3) * w * 0.4, v = i * e * 0.72, a = 0.66 * (d.cote === 'd' ? -1 : 1); d.pose(im, s0 + u * Math.cos(a) + v * Math.sin(a), y0 - u * Math.sin(a) + v * Math.cos(a), w, (w * im.height) / im.width, 'lu', 0.66); }
+        }
+      },
+    },
     OCN: { logo: '', t: { mot: 'DISCOVER', c: '#0c1f3f', gras: 600, esp: 0.08, pos: 'plein', k: 0.36, dy: 0.4, a: 0.36 }, imm: W, moteur: W, ailette: '#0c1f3f', p(d) { d.fond(W); vague(d, '#e9b44c', 0.76); vague(d, '#0c1f3f', 0.775); d.derive('#0c1f3f'); } },
     ROU: simple('#c8102e', [0, 1, W, 0.2], { l: [0, 1], c: '#c8102e', pos: 'plein', k: 0.95, a: 0.34 }, { queue: ['#c8102e', 0.92, 0.85], imm: '#c8102e', moteur: '#c8102e', ailette: '#c8102e' }),
     // --- Ajouts de décembre 2026, d'après des photos (Juneyao sans photo) ---
@@ -1264,8 +1370,21 @@ window.LIVREES = (() => {
     const v = (k) => (a.y < b.y ? haut + ((bas - haut) * k) / N : bas + ((haut - bas) * k) / N);
     return { y: v(mieux.i + mieux.n / 2), h: ((haut - bas) * mieux.n) / N };
   }
+  // Hublot : cadre clair, vitre sombre, reflet ; ou store baissé
+  function hublot(x, s, y, l, h, store) {
+    x.fillStyle = 'rgba(214,219,225,.9)'; arrondi(x, s - l / 2 - 0.035, y - h / 2 - 0.035, s + l / 2 + 0.035, y + h / 2 + 0.035, l / 2); x.fill();
+    x.fillStyle = store ? '#8b929b' : '#141b26'; arrondi(x, s - l / 2, y - h / 2, s + l / 2, y + h / 2, l * 0.46); x.fill();
+    if (!store) { x.fillStyle = 'rgba(120,150,185,.32)'; arrondi(x, s - l * 0.36, y + h * 0.06, s + l * 0.36, y + h * 0.42, l * 0.3); x.fill(); }
+  }
+  // Clarté de la peinture en plusieurs points [s, y] : lue d'un seul coup, c'est bien plus rapide
+  function tons(x, pts) {
+    if (!pts.length) return [];
+    const l = toile(pts.length, 1).getContext('2d', { willReadFrequently: true }), M = x.getTransform();
+    pts.forEach((q, i) => { const p = M.transformPoint(new DOMPoint(...q)); l.drawImage(x.canvas, p.x, p.y, 1, 1, i, 0, 1, 1); });
+    const q = l.getImageData(0, 0, pts.length, 1).data; return pts.map((_, i) => (0.3 * q[i * 4] + 0.59 * q[i * 4 + 1] + 0.11 * q[i * 4 + 2]) / 255);
+  }
   function details(d, o, immat) {
-    const { x, G, cote } = d, { L, H, B, R, hub, por, yh, dh } = G;
+    const { x, G, cote } = d, { L, H, B, R, hub, yh, dh } = G, por = G.por.filter((p) => !p[6] || p[6] === cote); // à droite, les portes de service sont souvent plus petites
     // Dessous un peu sali, dessus un peu plus clair
     const om = x.createLinearGradient(0, B, 0, B * 0.35);
     om.addColorStop(0, 'rgba(70,60,50,.16)'); om.addColorStop(1, 'rgba(70,60,50,0)');
@@ -1278,32 +1397,45 @@ window.LIVREES = (() => {
     x.strokeStyle = 'rgba(40,50,62,.3)'; x.beginPath(); const nez = G.nez ?? R * 0.52; x.moveTo(nez, B - 2); x.quadraticCurveTo(nez + R * 0.08, 0, nez, H); x.stroke();
     // Hublots
     if (!o.cargo && !o.sobre && !o.aveugle || o.sobre && !o.aveugle) {
-      const clair = 'rgba(214,219,225,.9)';
-      for (const [de, a, y, l, h, pas, sauf] of hub) {
-        let i = 0;
-        for (let s = de; s <= a; s += pas, i++) {
-          if (sauf.some(([p, q]) => s > p && s < q) || por.some(([p, q, y0, y1, t]) => t !== 1 && s > p - l && s < q + l && y > y0 && y < y1)) continue;
-          x.fillStyle = clair; arrondi(x, s - l / 2 - 0.035, y - h / 2 - 0.035, s + l / 2 + 0.035, y + h / 2 + 0.035, l / 2); x.fill();
-          const store = ((i * 7919 + (cote === 'g' ? 3 : 8)) % 13) < 2; // quelques stores baissés
-          x.fillStyle = store ? '#8b929b' : '#141b26'; arrondi(x, s - l / 2, y - h / 2, s + l / 2, y + h / 2, l * 0.46); x.fill();
-          if (!store) { x.fillStyle = 'rgba(120,150,185,.32)'; arrondi(x, s - l * 0.36, y + h * 0.06, s + l * 0.36, y + h * 0.42, l * 0.3); x.fill(); }
+      for (const [de, a, y, l, h, pas, sauf, listeG, listeD] of hub) {
+        const liste = cote === 'd' && listeD || listeG; // sur certains avions, les deux côtés diffèrent
+        for (let i = 0, s = liste ? liste[0] : de; liste ? i < liste.length : s <= a; i++, s = liste ? liste[i] : s + pas) { // positions relevées une par une, ou pas régulier
+          if (sauf.some(([p, q]) => s > p && s < q) || por.some(([p, q, y0, y1]) => s > p - l * 0.7 && s < q + l * 0.7 && y > y0 && y < y1)) continue;
+          hublot(x, s, y, l, h, ((i * 7919 + (cote === 'g' ? 3 : 8)) % 13) < 2); // quelques stores baissés
         }
       }
     }
     if (o.cocarde) { const [pays, f, h, r, doux] = o.cocarde, [cs, cy] = [f * L, h >= 0 ? h * H : -h * B]; cocarde(x, pays, cs, cy, r * R, doux); }
-    // Portes, issues de secours et soutes
-    const bord = 'rgba(38,46,60,.62)';
-    for (const [s0, s1, y0, y1, t] of por) {
-      if (o.cargo && t !== 1 && s0 > L * 0.2) continue;
-      if (o.cargo && t === 1) continue;
-      x.strokeStyle = bord; x.lineWidth = t === 1 ? 0.025 : 0.035; arrondi(x, s0, y0, s1, y1, 0.14); x.stroke();
-      if (t !== 1) {
-        x.fillStyle = '#1a212c'; arrondi(x, (s0 + s1) / 2 - 0.1, y0 + (y1 - y0) * 0.68, (s0 + s1) / 2 + 0.1, y0 + (y1 - y0) * 0.68 + 0.26, 0.09); x.fill();
-        x.fillStyle = 'rgba(38,46,60,.5)'; x.fillRect(s0 + 0.1, y0 + (y1 - y0) * 0.5, 0.2, 0.05);
+    // Portes, issues de secours et soutes : le joint est foncé sur une peinture claire, clair sur une peinture sombre
+    const visibles = por.filter((p) => !(o.cargo && (p[4] === 1 || p[0] > L * 0.2))), clartes = tons(x, visibles.map(([s0, s1, y0, y1]) => [(s0 + s1) / 2, lerp(y0, y1, 0.22)]));
+    visibles.forEach(([s0, s1, y0, y1, t, pen = 0, , pf], i) => { // pf : hublot propre à cette porte (0 = sans hublot)
+      const [fu, fdy, fl, fh] = pf || G.pf || [0.5, 0.02, 0.2, 0.27], fr = Math.min(fl, fh) / 2;
+      const f = clartes[i] > 0.42, trait = f ? 'rgba(38,46,60,.6)' : 'rgba(232,236,241,.62)', yv = borne(yh, y0 + 0.3, y1 - 0.3);
+      x.save(); x.transform(1, 0, pen, 1, -pen * yv, 0); // porte un peu penchée quand le fuselage s'amincit
+      x.strokeStyle = trait; x.lineWidth = t === 1 ? 0.03 : 0.036; arrondi(x, s0, y0, s1, y1, t === 1 ? 0.13 : 0.15); x.stroke();
+      if (t === 1) { if (!o.cargo && !o.aveugle && hub.length) hublot(x, (s0 + s1) / 2, yh, hub[0][3], hub[0][4], false); }
+      else {
+        const sv = lerp(s0, s1, fu);
+        x.fillStyle = f ? 'rgba(190,196,203,.8)' : 'rgba(225,229,234,.7)'; arrondi(x, sv - fl / 2 - 0.03, yv + fdy - fh / 2 - 0.03, sv + fl / 2 + 0.03, yv + fdy + fh / 2 + 0.03, fr + 0.03); if (pf !== 0) x.fill();
+        x.fillStyle = '#141b26'; arrondi(x, sv - fl / 2, yv + fdy - fh / 2, sv + fl / 2, yv + fdy + fh / 2, fr); if (pf !== 0) x.fill();
+        x.strokeStyle = f ? 'rgba(38,46,60,.45)' : 'rgba(232,236,241,.5)'; x.lineWidth = 0.018; const sp = lerp(s0, s1, fu > 0.5 ? 0.3 : 0.7); arrondi(x, sp - 0.13, yv - 0.42, sp + 0.13, yv - 0.3, 0.05); x.stroke(); // poignée
+        x.fillStyle = 'rgba(70,77,86,.75)'; arrondi(x, s0 - 0.05, y0 - 0.1, s1 + 0.05, y0 - 0.045, 0.027); x.fill(); // tôle du seuil, où s'appuie la passerelle
       }
+      x.restore();
+    });
+    if (G.plq && !o.camo) { // plaque de métal où l'empennage s'enfonce dans le fuselage : il pivote, la peinture n'y tiendrait pas
+      const P = G.plq, m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; x.beginPath(); x.moveTo(...m(P[P.length - 1], P[0])); P.forEach((p, i) => x.quadraticCurveTo(...p, ...m(p, P[(i + 1) % P.length]))); x.closePath();
+      x.fillStyle = '#a9afb5'; x.fill(); x.strokeStyle = 'rgba(38,46,60,.5)'; x.lineWidth = 0.03; x.stroke();
     }
     x.strokeStyle = 'rgba(38,46,60,.42)'; x.lineWidth = 0.028;
-    if (cote === 'd' && R > 1.5 && hub.length) for (const f of [G.avant + R * 1.5, L * 0.69]) { arrondi(x, f, B * 0.82, f + R * 0.95, B * 0.22, 0.1); x.stroke(); }
+    if (R > 1.5 && hub.length) for (const [s0, s1, y0, y1, c = 'd'] of G.sou || [G.avant + R * 1.5, L * 0.69].map((f) => [f, f + R * 0.95, B * 0.82, B * 0.22])) if (c === cote) { arrondi(x, s0, y0, s1, y1, 0.1); x.stroke(); } // les grandes portes de soute sont à droite, celle du vrac parfois à gauche
+    // Petites trappes, prises et évacuations, à peine visibles
+    if (R > 1.5 && hub.length && !o.camo) {
+      x.lineWidth = 0.016; x.strokeStyle = 'rgba(38,46,60,.3)';
+      for (const [s, y, l, h] of [[G.cock * 0.72, B * 0.3, 0.24, 0.2], [G.avant + 1.3, B * 0.62, 0.34, 0.2], [L * 0.32 - 1, B * 0.5, 0.3, 0.24], [L * 0.62, B * 0.55, 0.4, 0.26], [L * 0.7, B * 0.34, 0.26, 0.26], [L * 0.8, B * 0.3, 0.3, 0.22]]) { arrondi(x, s, y, s + l, y + h, 0.05); x.stroke(); }
+      x.fillStyle = 'rgba(28,33,41,.62)'; arrondi(x, G.avant + 1.38, B * 0.62 + 0.06, G.avant + 1.56, B * 0.62 + 0.14, 0.04); x.fill();
+      x.fillStyle = 'rgba(120,126,133,.5)'; for (const s of [G.cock * 0.86, G.cock + 0.5]) { x.beginPath(); x.arc(s, B * 0.42, 0.05, 0, 7); x.fill(); } // prises de pression
+    }
     if (o.cargo && cote === 'g' && R > 1.2) { const s = G.avant + R * 1.1; x.lineWidth = 0.04; arrondi(x, s, yh - dh - R * 0.42, s + R * 1.8, Math.min(H * 0.84, G.y2 || 99), 0.12); x.stroke(); }
     // Immatriculation, à l'arrière sous les hublots
     if (immat && !G.imo && o.imm !== false) {
@@ -1361,7 +1493,7 @@ window.LIVREES = (() => {
     if (o.cocarde && o.gris && o.cocarde[0] !== 'US' && X > 4) { const [q, a] = P(0.72, 0.45), [, b] = P(0.72, 1), [, c] = P(0.72, 0); cocarde(x, o.cocarde[0], q, a, Math.min(0.9, (b - c) * 0.26), o.cocarde[4]); }
     if (X < 8) return; // petite aile : pas d'aérofreins ni de trappes visibles
     if (dessus) for (const [a, b] of [[0.1, 0.27], [0.33, 0.42], [0.42, 0.51], [0.51, 0.6], [0.6, 0.69]]) { zone(o.gris || '#adb3bb', a, b, 0.6, 0.735); x.stroke(); }
-    else for (let e = 0.08; e < 0.93; e += 0.055) { const [a, b] = P(e, 0.38); x.beginPath(); x.ellipse(a, b, 0.2, 0.34, 0, 0, 7); x.stroke(); } // trappes des réservoirs
+    else { x.strokeStyle = 'rgba(38,44,54,.17)'; x.lineWidth = 0.022; for (let e = 0.08; e < 0.93; e += 0.055) { const [a, b] = P(e, 0.38); x.beginPath(); x.ellipse(a, b, 0.26, 0.17, 0, 0, 7); x.stroke(); } } // trappes des réservoirs
     x.strokeStyle = 'rgba(38,44,54,.2)'; x.lineWidth = 0.022;
     for (const c of [0.3, 0.46]) { x.beginPath(); x.moveTo(...P(0.02, c)); x.lineTo(...P(0.97, c)); x.stroke(); }
     for (const e of [0.18, 0.36, 0.54, 0.7, 0.85]) { x.beginPath(); x.moveTo(...P(e, 0.1)); x.lineTo(...P(e, 0.6)); x.stroke(); }
@@ -1373,9 +1505,13 @@ window.LIVREES = (() => {
     const g = x.createLinearGradient(0, -dia * 0.5, 0, -dia * 0.1);
     g.addColorStop(0, 'rgba(60,52,45,.2)'); g.addColorStop(1, 'rgba(60,52,45,0)'); x.fillStyle = g; x.fillRect(-1, -dia, l + 2, dia);
     x.strokeStyle = clarte(c) > 0.35 ? 'rgba(38,46,60,.45)' : 'rgba(225,230,238,.4)'; x.lineWidth = 0.03;
-    for (const u of [0.3, 0.62]) { x.beginPath(); x.moveTo(u * l, -dia); x.lineTo(u * l, dia); x.stroke(); }
-    x.lineWidth = 0.02; arrondi(x, l * 0.4, -dia * 0.1, l * 0.52, dia * 0.08, 0.05); x.stroke();
-    x.fillStyle = '#c8102e'; x.fillRect(l * 0.305, -dia * 0.28, 0.05, dia * 0.22); // repère rouge « danger »
+    for (const u of [0.2, 0.64]) { x.beginPath(); x.moveTo(u * l, -dia); x.lineTo(u * l, dia); x.stroke(); }
+    x.lineWidth = 0.016; arrondi(x, l * 0.27, dia * 0.02, l * 0.35, dia * 0.11, 0.04); x.stroke(); x.beginPath(); x.moveTo(l * 0.2, -dia * 0.36); x.lineTo(l * 0.64, -dia * 0.36); x.stroke();
+    // Étiquettes de sécurité, en bas du capot : verrous, « ne pas approcher », point d'huile
+    const yv = -dia * 0.24; for (const [u, t] of [[0.36, 0], [0.42, 1], [0.48, 2]]) {
+      if (t === 1) { x.fillStyle = '#f3f4f5'; x.beginPath(); x.arc(u * l, yv, 0.06, 0, 7); x.fill(); x.strokeStyle = '#c8102e'; x.lineWidth = 0.014; x.stroke(); }
+      else { x.fillStyle = t ? '#c8102e' : '#f3f4f5'; x.fillRect(u * l - 0.05, yv - 0.045, 0.1, 0.09); x.strokeStyle = 'rgba(38,46,60,.5)'; x.lineWidth = 0.01; x.strokeRect(u * l - 0.05, yv - 0.045, 0.1, 0.09); }
+    }
     if (o.surMoteur) { const im = mot(o.surMoteur[0], o.surMoteur[1], o.surMoteur[2] || {}), h = Math.min(dia * 0.26, (l * 0.5 * im.height) / im.width), w = (h * im.width) / im.height; x.save(); x.translate(l * 0.46, dia * 0.22); x.scale(cote === 'd' ? -1 : 1, -1); x.drawImage(im, -w / 2, -h / 2, w, h); x.restore(); }
   }
 
@@ -1413,6 +1549,7 @@ window.LIVREES = (() => {
   }
   // Renvoie tout de suite les images (nom écrit simplement), puis les repeint quand le logo est arrivé
   function peins(THREE, plan, q, { maxi = 4096, net = 1, change } = {}) {
+    if (plan.peau) return CHASSEURS.peins(THREE, plan, q, { maxi, net, pays: q.pays || paysDe(q.hex) || null }); // avions de combat détaillés : chasse.js
     const G = mesures(plan), sel = choix(q), { boites } = plan;
     const K = Math.min(105 * net, (maxi - 4) / G.L); // points par mètre
     const C = {};
@@ -1446,7 +1583,7 @@ window.LIVREES = (() => {
           if (o.t) {
             const t = Array.isArray(o.t) ? { l: o.t } : o.t;
             const nomCie = t.mot || (window.AIRLINES?.[sel.code || q.code] || '').replace(/ \(.*/, '');
-            const im = t.l && img ? d.logo(t.l[0], t.l[1], t.c) : nomCie ? mot(nomCie, t.c || '#1d2531', t) : null;
+            const im = t.im ? t.im() : t.l && img ? d.logo(t.l[0], t.l[1], t.c) : nomCie ? mot(nomCie, t.c || '#1d2531', t) : null;
             titre(d, im, t);
           }
           details(d, o, q.immat);
@@ -1454,7 +1591,7 @@ window.LIVREES = (() => {
       }
       if (C.aile) { const [, s0, X, s1] = boites.aile; moities(C.aile, [0, s0, X, s1], (x, cote) => peinsAile(x, plan, cote === 'g', o)); }
       if (C.moteur) { const [l, dia] = plan.mot; moities(C.moteur, [0, dia * 0.53, l, -dia * 0.53], (x, cote) => peinsMoteur(x, plan.mot, plan.imo && q.immat && !o.surMoteur ? { ...o, surMoteur: [q.immat, clarte(o.moteur || W) > 0.5 ? '#1d2531' : '#f4f6f8', { gras: 600, esp: 0.02 }] } : o, cote)); }
-      return { ailette: o.ailette || o.base || W, stab: o.stab || '#c6cbd1', carene: o.gris || (G.hub.length || plan.mot ? '#b3b9c0' : o.base || W), blanc: o.base || W };
+      return { ailette: (typeof o.ailette === 'function' ? o.ailette(q.type || '') : o.ailette) || o.base || W, stab: o.stab || '#c6cbd1', carene: o.gris || (G.hub.length || plan.mot ? '#b3b9c0' : o.base || W), blanc: o.base || W };
     };
     const couleurs = dessine(null), images = {};
     for (const nom in C) {

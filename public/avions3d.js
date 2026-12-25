@@ -23,11 +23,15 @@ window.AVIONS3D = (function () {
     document.getElementById('police-cockpit') ? null : new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { id: 'police-cockpit', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&display=swap', onload: ok, onerror: ok })); setTimeout(ok, 4000); }),
   ]).then(() => Promise.race([Promise.all(['400', '700'].map((w) => document.fonts.load(`${w} 20px "B612 Mono"`))).catch(() => {}), new Promise((ok) => { setTimeout(ok, 3000); })]));
 
-  const MODELES = 18; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 22; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
+  let brush = null; // chasse.js, le pinceau des avions de combat : chargé avec le premier modèle qui en a besoin
   function loadModel(L3, name) {
     if (!models.has(name)) {
-      const job = new L3.GLTFLoader().loadAsync(`modeles/${name}.glb?v=${MODELES}`);
+      const job = new L3.GLTFLoader().loadAsync(`modeles/${name}.glb?v=${MODELES}`).then(async (gltf) => {
+        if (gltf.scene.children[0]?.userData.plan?.peau && typeof CHASSEURS === 'undefined') { await (brush ||= loadScript('chasse.js')); if (typeof CHASSEURS === 'undefined') brush = null; }
+        return gltf;
+      });
       job.catch(() => models.delete(name));
       models.set(name, job);
     }
@@ -63,17 +67,18 @@ window.AVIONS3D = (function () {
     const y0 = ys.reduce((a, b) => Math.min(a, b)), y1 = ys.reduce((a, b) => Math.max(a, b)), z0 = zs.reduce((a, b) => Math.min(a, b)), z1 = zs.reduce((a, b) => Math.max(a, b));
     const top = glass.find((q) => q[1] === y1)[2], cock = plan?.cock ? zOf(plan.cock) : z0;
     const eye = { ligne: [lerp(y0, y1, 0.62), lerp(z1, z0, 0.8)], leger: [y1 - 0.24, cock - 0.3], helico: [y1 - 0.3, cock + 0.05], chasse: [y1 - 0.2, name === 'h64' ? z0 + 0.75 : top - 0.2] }[genre]; // Apache : le haut de la verrière est tout au bout, derrière le pilote
-    const seats = { genre, name, cockpit: [0, ...eye], hublot: null, why: '' };
+    const seats = { genre, name, cockpit: plan?.oeil ? [plan.oeil[0], yOf(plan.oeil[1]), zOf(plan.oeil[2])] : [0, ...eye], hublot: null, why: '' }; // « oeil » : place du pilote donnée par le modèle
     // Demi-largeur de la cabine à une hauteur et une distance données
     const halfAt = (y, z) => { const w = hull.filter((q) => q[0] > 0.2 && Math.abs(q[1] - y) < 0.3 && Math.abs(q[2] - z) < 3).map((q) => q[0]).sort((a, b) => a - b); return w.length ? w[w.length >> 1] : null; };
     const hub = plan?.hub?.[0];
     if (cat === 'cargo') seats.why = 'Cet avion transporte des marchandises : il n\'a pas de hublots';
     else if (hub) {
       // Siège choisi un peu derrière le bout de l'aile, pour la voir en entier par le hublot
-      const [de, a, y, l, h, pas, sauf = []] = hub, tip = plan.ail[plan.ail.length - 1], tipS = (tip[1] + tip[2]) / 2;
-      const good = [];
-      for (let s = de, i = 0; s <= a; s = de + ++i * pas) if (s > de + pas && s < a - pas && !sauf.some(([p, q]) => s > p && s < q)) good.push(s);
-      const want = tipS + tip[0] * 0.24, s = good.reduce((b, c) => (Math.abs(c - want) < Math.abs(b - want) ? c : b), good[0] ?? (de + a) / 2);
+      const [de, a, y, l, h, pas, sauf = [], liste] = hub, tip = plan.ail[plan.ail.length - 1], tipS = (tip[1] + tip[2]) / 2;
+      const good = liste ? liste.filter((s) => !plan.por.some(([p, q, y0, y1, , , cote]) => cote !== 'd' && s > p - l && s < q + l && y > y0 && y < y1)) : [];
+      if (!liste) for (let s = de, i = 0; s <= a; s = de + ++i * pas) if (s > de + pas && s < a - pas && !sauf.some(([p, q]) => s > p && s < q)) good.push(s);
+      // Pas à côté d'un moteur : ni contre un réacteur posé à l'arrière du fuselage, ni contre le long fuseau du Dash 8
+      const libres = plan.arr ? good.filter((q) => q < plan.arr - 1.5) : good, want = name === 'dh8d' ? a : tipS + tip[0] * 0.24, s = (libres.length ? libres : good).reduce((b, c) => (Math.abs(c - want) < Math.abs(b - want) ? c : b), (libres.length ? libres : good)[0] ?? (de + a) / 2);
       const at = (x) => { const i = Math.max(1, plan.ail.findIndex((q) => q[0] >= x)), [p, q] = [plan.ail[i - 1], plan.ail[i]], u = (x - p[0]) / (q[0] - p[0] || 1); return lerp(p[1] + p[2], q[1] + q[2], u) / 2; };
       const half = halfAt(yOf(y), zOf(s)) || 0;
       const aim = clamp(Math.atan2((s - at(tip[0] * 0.78)) * kl, tip[0] * 0.78 - half), -10 * RAD, 24 * RAD); // vers la moitié extérieure de l'aile
@@ -86,7 +91,7 @@ window.AVIONS3D = (function () {
     return seats;
   }
   // Les avions de ligne ont deux postes : manche en forme de volant (Boeing et autres), minimanche sur le côté (Airbus)
-  const VOLANT = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|c56x|h25b|lj35|phenom|learjet|gulf|glob|crj|rearjet)/;
+  const VOLANT = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|c56x|h25b|lj35|phenom|learjet|gulf|glob|crj|rearjet|b146)/;
   const postOf = ({ genre, name }) => (genre === 'ligne' ? (/^b74/.test(name) ? 'jumbo' : VOLANT.test(name) ? 'boeing' : 'airbus') : name === 'glider' ? 'planeur' : genre);
   const POSTES = 5; // à augmenter quand les fichiers « cabine-… » changent (voir MODELES)
   const loadPost = (L3, seats) => Promise.all([new L3.GLTFLoader().loadAsync(`modeles/cabine-${postOf(seats)}.glb?v=${POSTES}`), loadCockpit()]).then(([gltf]) => gltf);
@@ -102,7 +107,7 @@ window.AVIONS3D = (function () {
     if (nose.length) root.traverse((o) => { if (o.isMesh && /^(fuselage|verre|sombre|blanc|metal)$/.test(o.material.name)) hidden.push(o); });
     // Le poste a ses propres vitres et essuie-glaces. Et depuis un avion de ligne, les pilotes ne voient pas leur nez : seulement les ailes
     const skin = seats.genre === 'ligne' ? /^(essuie|fuselage|verre|cadre|masque|sombre)$/ : /^essuie$/;
-    root.traverse((o) => { if (o.isMesh && skin.test(o.material.name) && !hidden.includes(o)) hidden.push(o); });
+    root.traverse((o) => { if (o.isMesh && skin.test(o.material.name) && !hidden.includes(o)) hidden.push(o); if (o.name === 'habitacle') hidden.push(o); }); // « habitacle » : le pilote et son poste, modelés avec l'avion
     return Object.assign(room, { pos: seats.cockpit, own, hidden });
   }
 
@@ -166,14 +171,20 @@ window.AVIONS3D = (function () {
   function dress(THREE, gltf, { nom: name, cat, livery = null, colors = {}, spec = null }) {
     const root = gltf.scene.clone(true);
     const mats = new Map(); // matières propres à cette vue : le fichier reste intact pour les suivantes
+    const detaille = (root.children[0] || root).userData.plan?.peau;
     root.traverse((o) => {
+      if (o.name.startsWith('option_')) o.visible = !!livery?.options?.includes(o.name.slice(7)); // fumigènes d'une patrouille…
       if (!o.isMesh) return;
       if (!mats.has(o.material)) {
         let mat = o.material.clone();
         const image = livery?.images[mat.name];
-        if (image) { // peinture vernie, sauf sur les ailes
+        if (image && mat.name === 'peau') { // avion de combat : peinture mate, ombres des creux déjà dans les points du modèle
+          mat = new THREE.MeshPhysicalMaterial({ name: 'peau', map: image, vertexColors: true, clearcoatRoughness: 0.15, ...livery.matiere });
+        } else if (mat.name === 'verre' && detaille) { // verrière : le reflet garde toute sa force, seul ce qu'on voit au travers est teinté
+          Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false, envMapIntensity: 0.9 });
+        } else if (image) { // peinture vernie, sauf sur les ailes
           const gloss = mat.name !== 'aile';
-          mat = new THREE.MeshPhysicalMaterial({ name: mat.name, map: image, metalness: 0, roughness: gloss ? 0.36 : 0.5, clearcoat: gloss ? 0.6 : 0, clearcoatRoughness: 0.15 });
+          mat = new THREE.MeshPhysicalMaterial({ name: mat.name, map: image, vertexColors: Boolean(o.geometry.attributes.color), metalness: 0, roughness: gloss ? 0.36 : 0.5, clearcoat: gloss ? 0.6 : 0, clearcoatRoughness: 0.15 }); // vertexColors : ombres douces déjà dans les points du modèle
         } else if (colors[mat.name]) mat.color.set(colors[mat.name]);
         mat.userData.color = mat.color.clone();
         mats.set(o.material, mat);
@@ -186,11 +197,12 @@ window.AVIONS3D = (function () {
     root.scale.set(kw, (kl + kw) / 2, kl);
     const sizeM = Math.max((base.longueur || 38) * kl, (base.envergure || 36) * kw);
     const seats = seatsOf(THREE, root, base, name, cat, kl, (kl + kw) / 2);
-    const spinning = [], fans = [], gear = [];
+    const spinning = [], fans = [], gear = [], stowed = []; // stowed : roues rentrées, visibles quand le train ne l'est plus
     root.traverse((o) => {
       if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true;
       if (/^(helice|rotor|soufflante)/.test(o.name)) spinning.push(o);
       if (/^soufflante/.test(o.name)) fans.push(o);
+      else if (/^rentre_/.test(o.name)) stowed.push(o);
       else if (/^train_/.test(o.name)) gear.push(o); // les trains fixes (« trainFixe ») restent toujours visibles
     });
     // Soufflantes : à pleine vitesse, l'œil ne distingue plus les aubes. Un disque flou les remplace peu à peu.
@@ -225,7 +237,7 @@ window.AVIONS3D = (function () {
     const left = spinning.filter((o) => o.userData.r && o.position.x > -0.01).sort((a, b) => a.position.x - b.position.x);
     const e = left.find((o) => o.position.x > 0.1) || left[0];
     const engine = e ? { x: e.position.x * kw, y: e.position.y * ((kl + kw) / 2), z: e.position.z * kl, r: e.userData.r * (kl + kw) / 2, flat: e.userData.axe === 'y', kind: e.name.split('_')[0] } : null;
-    return { root, sizeM, livery, blades, blur, engine, seats, props, power: null, mats: [...mats.values()], legs: -(base.sol || -3) * ((kl + kw) / 2), spinning, gear, gearOut: 0 };
+    return { root, sizeM, livery, blades, blur, engine, seats, props, power: null, mats: [...mats.values()], legs: -(base.sol || -3) * ((kl + kw) / 2), spinning, gear, stowed, gearOut: 0 };
   }
 
   return { loadScript, loadPaint, loadCabin, loadModel, forget, loadPost, buildRoom, buildLights, turnEngines, dress };
