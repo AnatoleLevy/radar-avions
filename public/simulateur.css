@@ -68,14 +68,14 @@ body.simu-page { overflow: hidden; }
 @keyframes sm-tour { to { transform: rotate(1turn); } }
 
 /* ---------------- En vol ---------------- */
-#v3d.pilote { inset: 0; z-index: 2900; }
+#v3d.pilote { inset: 0; z-index: 2900; animation: none; }
 #v3d.pilote .v3d-free, #v3d.pilote .v3d-ctl { display: none; }
 #v3d:not(.pilote) #sm { display: none; }
 #sm { --fond: rgba(14,18,24,.72); position: absolute; inset: 0; pointer-events: none; color: #eef2f6; font-family: var(--sans); -webkit-user-select: none; user-select: none; }
 #sm [hidden] { display: none !important; }
 #sm button { color: inherit; }
 .sm-haut { position: absolute; top: calc(12px + var(--safe-t)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; }
-.sm-vals { display: flex; border-radius: 12px; background: var(--fond); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); overflow: hidden; }
+.sm-vals { display: flex; border-radius: 12px; background: var(--fond); overflow: hidden; }
 .sm-vals > div { width: 112px; padding: 8px 13px 9px; box-sizing: border-box; }
 .sm-vals > div:nth-child(4) { width: 82px; }
 .sm-vals > div + div { border-left: 1px solid rgba(255,255,255,.08); }

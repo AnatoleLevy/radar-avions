@@ -373,20 +373,25 @@ Comment c'est fait (tout est gratuit, sans clé ni compte) :
   il est plus lourd. Ici il n'y en a qu'un seul, à orienter et à éclairer avec soin.
 - **Le relief** vient de [Mapterhorn](https://mapterhorn.com/attribution) (données publiques ouvertes).
 - **Les avions 3D** (dossier `public/modeles/`, format glTF) ont été créés pour ce projet et sont libres
-  de droits (CC0). Pour les modifier : change les mesures dans `outils/modeles3d.mjs`, puis lance
-  `node outils/modeles3d.mjs`. Augmente ensuite le nombre `MODELES` dans `public/avions3d.js`, sinon les
+  de droits (CC0). Les 45 avions de ligne et les 12 avions de combat ont été mesurés sur des photos, puis comparés
+  à ces photos : ils sont proches du vrai avion, sans en être la copie exacte. Pour modifier un avion de ligne : change
+  les mesures dans `outils/modeles3d.mjs`, puis lance `node outils/modeles3d.mjs a350` (ou un autre nom de fichier).
+  Pour un avion de combat : sa forme est dans `outils/chasse/`, et le programme est `outils/chasseurs.mjs`. Augmente ensuite le nombre `MODELES` dans `public/avions3d.js`, sinon les
   navigateurs gardent les anciens pendant un jour.
 - **Les cockpits** (fichiers `public/modeles/cabine-….glb`) sont aussi créés pour ce projet et libres de droits (CC0).
   Les formes sont dans `outils/cabines3d.mjs` ; la lumière du ciel y est calculée à l'avance, comme pour un dessin
   animé. Pour les refaire : `node outils/cabines3d.mjs airbus` (ou `boeing`, `leger`, `helico`, `chasse`, `planeur`),
   une à trois minutes chacun, ou quelques secondes avec `--brouillon`. Augmente ensuite le nombre `POSTES` dans
   `public/avions3d.js`. Les écrans utilisent la police **B612 Mono** (licence libre OFL), créée avec Airbus pour les cockpits.
-- **Les livrées** sont dans `public/livrees.js` : le site peint l'avion au moment où tu le suis. Les logos
+- **Les livrées** sont dans `public/livrees.js` : le site peint l'avion au moment où tu le suis. Les camouflages et les
+  cocardes des avions de combat sont dans `public/chasse.js`. Les logos
   viennent de pics.avs.io ; sans eux, le nom est écrit en lettres simples. Les noms, logos et couleurs des
   compagnies restent leur propriété : ils servent ici seulement à reconnaître les avions.
-- **Les livrées spéciales** sont dans `public/speciales.js`. La liste `LISTE`, en haut, donne une ligne par avion :
-  immatriculation, dessin, compagnie, modèle du hangar, type et nom. Un avion a été repeint ? Enlève sa ligne, et il retrouve
-  la peinture normale de sa compagnie. Le même dessin peut servir à plusieurs avions.
+- **Les livrées spéciales** sont dans `public/speciales.js` : 720 peintures, portées par 1 120 vrais avions de 184 compagnies.
+  La liste `LISTE`, en haut, donne une ligne par peinture : compagnie, dessin, nom, puis les avions qui la portent, rangés
+  par type (`A320 D-AICH D-AICS, A321 D-AIAD`). Un avion a été repeint ? Enlève son immatriculation, et il retrouve la peinture
+  normale de sa compagnie. Les motifs sont redessinés à la main d'après des photos, en simplifié. Les personnages protégés
+  (Pokémon, Disney…) ne sont pas dessinés : seules leurs couleurs le sont, et le nom porte alors « (couleurs) ».
 
 ### Partager un avion
 
@@ -478,8 +483,12 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
 - **Téléphone et tablette** : manche à droite, gaz à gauche, et un bouton pour chaque commande.
 - **Guide d'atterrissage** : une flèche mène à la piste assez longue la plus proche, puis des cadres bleus dessinent la bonne
   pente. Les quatre feux à côté de la piste marchent comme les vrais : deux blancs et deux rouges, c'est la bonne hauteur.
-- **Aide au pilotage** (allumée au départ) : l'avion se remet à plat, garde sa vitesse et adoucit le contact. La cinquième
-  étoile de l'atterrissage se gagne sans elle.
+- **Aide au pilotage** (allumée au départ) : l'avion se remet à plat, garde sa vitesse et adoucit le contact. Au décollage,
+  un seul appui sur `↑` suffit : elle finit de lever le nez, et le lève même toute seule si l'on attend trop. En approche,
+  une fois l'avion presque aligné, elle garde l'axe de la piste quand on lâche le manche. La cinquième étoile de
+  l'atterrissage se gagne sans elle.
+- **Fluidité** : si l'appareil descend sous 50 images par seconde, l'image devient un peu moins fine, par petits pas ; si cela
+  n'accélère rien, l'image nette revient. Le vol commence quand les photos du sol sont arrivées (5 secondes d'attente au plus).
 - **Ce qui est vrai** : le relief, les photos du sol, la place, la longueur et la largeur des pistes. **Ce qui est simplifié** :
   les vitesses sont arrondies, il n'y a ni vent, ni carburant, ni autres avions, ni bâtiments en 3D. C'est fait pour
   s'amuser, pas pour apprendre à piloter.
@@ -704,12 +713,14 @@ public/suivi3d.js    la vue 3D du bouton « Suivre cet avion »
 public/avions3d.js   ce que cette vue et le hangar ont en commun : modèles, moteurs, places à l'intérieur
 public/hangar.html   le hangar 3D (avec hangar.js et hangar.css)
 public/livrees.js    la peinture des avions en 3D : une livrée par compagnie
+public/chasse.js     la peinture des avions de combat : camouflages, cocardes, lignes de tôles
 public/speciales.js  les livrées spéciales : de vrais avions décorés, reconnus à leur immatriculation
 public/cockpit.js    le cockpit en 3D : écrans, cadrans, soleil, ombres et reflets
 public/cabine.js     la cabine des passagers en 3D, vue du hublot
 public/trainee.js    la traînée blanche des moteurs en 3D
 public/modeles/      les avions et les cockpits en 3D (glTF, libres de droits)
-outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D
+outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D (avec formes.mjs, ligne.mjs, reacteurs.mjs et trains.mjs)
+outils/chasseurs.mjs   celui des avions de combat (avec chasse/, sculpture.mjs, pieces.mjs et atelier.mjs)
 outils/cabines3d.mjs   le programme qui fabrique les cockpits (avec atelier-cabine.mjs)
 public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
 render.yaml          la recette pour l'hébergeur gratuit Render (version en ligne)

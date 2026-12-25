@@ -241,18 +241,24 @@ window.SIMULATEUR = (function () {
     if (!d) { d = { a, pistes: a.pistes.map(creePiste) }; decors.set(a.code, d); }
     return d;
   }
+  // Renvoie « true » s'il reste des pistes à dessiner : pendant le vol, une seule à la fois, pour que l'image ne se fige pas
   function majDecors() {
-    if (!vue) return;
+    if (!vue) return false;
+    let faites = 0, reste = false;
     const lat = O.latOf(vol.y), lon = O.lonOf(vol.x);
-    const pres = aeros.map((a) => [metres(lat, lon, a.lat, a.lon), a]).filter(([d]) => d < 16000).sort((a, b) => a[0] - b[0]).slice(0, 3);
+    const pres = aeros.filter((a) => Math.abs(a.lat - lat) < 0.16).map((a) => [metres(lat, lon, a.lat, a.lon), a]).filter(([d]) => d < 16000).sort((a, b) => a[0] - b[0]).slice(0, 3);
     for (const [, a] of pres) decor(a);
     for (const [code, d] of decors) {
       if (d.a !== cible?.a && metres(lat, lon, d.a.lat, d.a.lon) > 26000) { for (const p of d.pistes) if (p.groupe) { jetteGroupe(p.groupe); for (const j of p.jette) j.dispose(); } decors.delete(code); continue; }
       for (const p of d.pistes) {
-        if (!p.groupe && profil(p)) vue.scene.add(dessinePiste(vue.THREE, p));
+        if (!p.groupe && profil(p)) {
+          if (faites && enVol) { reste = true; continue; }
+          vue.scene.add(dessinePiste(vue.THREE, p)); faites++;
+        }
         if (p.groupe) p.cache = masque(p);
       }
     }
+    return reste;
   }
   // Une montagne entre l'avion et la piste ? Alors on ne dessine pas la piste (elle se verrait à travers)
   function masque(p) {
@@ -318,7 +324,7 @@ window.SIMULATEUR = (function () {
   // =====================================================================
   // Le vol
   // =====================================================================
-  let vol = null, vue = null, ui = null, depart = null, tour = 0, pause = false, attente = false, bilan = null, lent = 0, fixe = false, ouvert = false;
+  let vol = null, vue = null, ui = null, depart = null, tour = 0, pause = false, attente = false, bilan = null, lent = 0, fixe = false, ouvert = false, enVol = false; // enVol : le voile de départ est levé
   const touches = new Set(), doigt = { x: 0, y: 0, on: false, frein: false };
 
   const pilote = {
@@ -342,7 +348,7 @@ window.SIMULATEUR = (function () {
       montrePose(pose, dt);
       placeDecors();
       const t = performance.now();
-      if (t - lent > 700) { lent = t; majDecors(); if (cible?.montre && !couloir && cible.p.k) { couloir = { p: cible.p, sens: cible.sens, g: dessineCouloir(vue.THREE, cible.p, cible.sens) }; vue.scene.add(couloir.g); } relief(); }
+      if (t - lent > 700) { lent = majDecors() ? t - 600 : t; if (cible?.montre && !couloir && cible.p.k) { couloir = { p: cible.p, sens: cible.sens, g: dessineCouloir(vue.THREE, cible.p, cible.sens) }; vue.scene.add(couloir.g); } relief(); }
       instruments(t);
       bruits.maj();
     },
@@ -372,7 +378,7 @@ window.SIMULATEUR = (function () {
     const k = (...c) => c.some((q) => touches.has(q)), bas = (k('ArrowDown') ? 1 : 0) - (k('ArrowUp') ? 1 : 0);
     let x = (k('ArrowRight') ? 1 : 0) - (k('ArrowLeft') ? 1 : 0), y = choix.inverse ? bas : -bas;
     if (doigt.on) { x = doigt.x; y = choix.inverse ? doigt.y : -doigt.y; }
-    const vite = part(dt, doigt.on ? 0.07 : 0.22);
+    const vite = part(dt, doigt.on ? 0.05 : 0.12);
     vol.sx += (x - vol.sx) * vite; vol.sy += (y - vol.sy) * vite;
     if (!x && Math.abs(vol.sx) < 0.03) vol.sx = 0;
     if (!y && Math.abs(vol.sy) < 0.03) vol.sy = 0;
@@ -380,6 +386,8 @@ window.SIMULATEUR = (function () {
     if (g && !pause) { vol.auto = null; vol.gaz = clamp(vol.gaz + g * dt * 0.6, 0, 1); }
     vol.frein = k('Space') || doigt.frein;
     vol.aide = choix.aide;
+    const q = choix.aide && cible?.montre && !vol.sol ? versPiste() : null; // aligné, ou presque : l'aide garde l'axe de la piste
+    vol.axe = q?.enFace && Math.abs(q.cote) < 60 + q.d * 0.008 && Math.abs(ecart(vol.cap, q.axe)) < 25 ? { cap: q.axe, cote: q.cote } : null;
   }
   const actions = {
     f: () => volets(1), d: () => volets(-1), g: () => train(), a: () => vitesseAuto(), l: () => guide(), c: () => changeVue(), m: () => coupeSon(), p: () => mettrePause(!pause), r: () => lance(depart),
@@ -472,6 +480,7 @@ window.SIMULATEUR = (function () {
     if (vol.sol) {
       if (vol.V < 2 && vol.gaz < 0.5) return `Mets les gaz à fond : ${touche('maintiens Z', 'pousse la manette de gauche vers le haut')}`;
       if (vol.vi < a.vr * 0.9) return vol.gaz > 0.5 ? `Garde l'axe avec ${touche('← →', 'le manche')}. On décolle à ${vKt(a.vr)}` : '';
+      if (vol.rotation) return 'Le nez se lève : l\'avion va décoller';
       return `Lève le nez : ${touche(`maintiens ${haut}`, haut)}`;
     }
     const q = versPiste();
@@ -482,7 +491,7 @@ window.SIMULATEUR = (function () {
         if (vol.volets < 2 && q.d < 8000) return `Encore un cran de volets${touche(' : F', '')}`;
         if (!vol.auto && vol.vi > a.vref + 22 && q.d < 9000) return `Trop vite : réduis les gaz${touche(' (S)', '')}. Vise ${vKt(a.vref + 5)}`;
         if (vol.h < 12) return choix.aide ? 'Laisse l\'avion se poser, garde-le bien au milieu' : `Coupe les gaz et lève doucement le nez`;
-        if (Math.abs(q.cote) > 25 + q.d * 0.05) return `La piste est plus à ${q.cote > 0 ? 'gauche' : 'droite'}`;
+        if (Math.abs(q.cote) > 25 + q.d * 0.018) return `La piste est plus à ${q.cote > 0 ? 'gauche' : 'droite'}${vol.axe ? ' : l\'aide t\'y ramène' : ` : tourne un peu${touche(q.cote > 0 ? ' avec ←' : ' avec →', '')}`}`;
         if (q.angle > 3.7) return 'Trop haut : descends un peu plus';
         if (q.angle < 2.4 && q.d > 900) return 'Trop bas : remonte un peu';
         return q.d > 2500 ? 'Bien aligné. Garde cette pente' : 'Parfait, continue comme ça';
@@ -543,7 +552,7 @@ window.SIMULATEUR = (function () {
       <section class="sm-carte sm-bilan" hidden></section>
       <section class="sm-carte sm-pause" hidden></section>
       <p class="sm-simule">Simulateur : ce vol n'est pas réel</p>`;
-    O.racine().append(r);
+    O.racine().append(r); hVu = '';
     const q = (s) => r.querySelector(s);
     ui = { r, val: (k) => q(`[data-v="${k}"]`), sub: (k) => q(`[data-s="${k}"]`), piste: q('.sm-piste'), alerte: q('.sm-alerte'), conseil: q('.sm-conseil'), gaz: q('.sm-gaz'), horizon: q('.sm-horizon'), manche: q('.sm-manche'), pret: q('.sm-pret'),
       bilan: q('.sm-bilan'), pause: q('.sm-pause'), b: (a) => q(`[data-a="${a}"]`), vols: q('.sm-volets small'), vz: q('[data-l="vz"]') };
@@ -610,8 +619,11 @@ window.SIMULATEUR = (function () {
     }
   }
   // Petit horizon : l'aile de l'avion ne bouge pas, c'est le ciel et la terre qui penchent
+  let hVu = '';
   function horizon() {
-    const c = ui.horizon; if (!c.offsetParent) return;
+    const c = ui.horizon, vu = `${vol.roulis.toFixed(1)}/${vol.th.toFixed(1)}`;
+    if (vu === hVu || O.mode() !== 'dehors') return; // rien n'a bougé, ou horizon caché
+    hVu = vu;
     const x = c.getContext('2d'), R = 130, k = 4.2, a = -vol.roulis * RAD;
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 260, 260); x.save(); x.beginPath(); x.arc(R, R, R - 3, 0, 7); x.clip();
     x.translate(R, R); x.rotate(a); const y = clamp(vol.th, -60, 60) * k;
@@ -632,7 +644,7 @@ window.SIMULATEUR = (function () {
   const TOUCHES = [['↑ ↓', 'Monter, descendre'], ['← →', 'Tourner'], ['Z / S', 'Plus ou moins de gaz'], ['F / D', 'Sortir, rentrer les volets'], ['G', 'Train d\'atterrissage'], ['Espace', 'Freins, aérofreins en vol'], ['A', 'Vitesse automatique'], ['L', 'Guide d\'atterrissage'], ['C', 'Changer de vue'], ['M', 'Son'], ['R', 'Recommencer'], ['P', 'Pause']];
   const listeTouches = () => `<dl class="sm-touches">${TOUCHES.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>`;
   const bascule = (o, t, d) => `<label class="switch"><input type="checkbox" data-o="${o}" ${choix[o] ? 'checked' : ''}><i></i><span>${t}<small>${d}</small></span></label>`;
-  const reglages = () => bascule('aide', 'Aide au pilotage', 'L\'avion se remet à plat tout seul, ne décroche pas et adoucit l\'atterrissage') + bascule('inverse', 'Comme un vrai manche', touche('↓ pour monter, ↑ pour descendre', 'Tirer vers le bas pour monter'));
+  const reglages = () => bascule('aide', 'Aide au pilotage', 'L\'avion se remet à plat, garde l\'axe de la piste, ne décroche pas et se pose en douceur') + bascule('inverse', 'Comme un vrai manche', touche('↓ pour monter, ↑ pour descendre', 'Tirer vers le bas pour monter'));
   function mettrePause(on) {
     if (!vol || bilan?.arret) return;
     pause = on; touches.clear();
@@ -724,7 +736,7 @@ window.SIMULATEUR = (function () {
   async function lance(d) {
     if (!d) return;
     const my = ++tour, relance = ouvert && depart && d.modele === depart.modele && d.peinture === depart.peinture;
-    depart = d; pause = false; bilan = null; touches.clear(); danger = false; dit.fin = 0;
+    depart = d; pause = enVol = false; bilan = null; touches.clear(); danger = false; dit.fin = 0;
     bruits.ouvre();
     if (ui) { ui.bilan.hidden = ui.pause.hidden = true; ui.pret.hidden = true; }
     voile('Préparation du vol…');
@@ -768,11 +780,13 @@ window.SIMULATEUR = (function () {
       lent = 0;
       attente = !vol.sol;
       ferme();
-      // Laisse les images du sol arriver, puis attend le pilote si l'avion est déjà en l'air
-      const m = vue.m, vus = await jusqua(() => m.areTilesLoaded(), 6000);
+      // Laisse les photos du sol et le relief arriver, puis attend le pilote si l'avion est déjà en l'air.
+      // On interroge les deux sources : juste après l'ouverture, « areTilesLoaded » répond oui alors que rien n'est encore demandé
+      const m = vue.m, sources = [...vue.groundIds, 'relief'];
+      if (relance) await attends(150); // l'avion vient d'être replacé : la carte doit d'abord le suivre
+      await jusqua(() => sources.every((id) => m.getSource(id) && m.isSourceLoaded(id)), 5000);
       if (my !== tour) return;
-      if (!vus) await attends(200);
-      voile(null);
+      voile(null); enVol = true;
       if (attente) { ui.pret.hidden = false; ui.pret.innerHTML = `<b>${d.direct ? `${esc(d.nom)} : à toi les commandes` : d.mode === 'approche' ? 'Tu es en approche' : 'Tu es en vol'}</b><span>${touche('Appuie sur une touche', 'Touche l\'écran')} pour commencer</span>`; }
     } catch (e) {
       console.warn('Simulateur impossible :', e);
@@ -823,7 +837,7 @@ window.SIMULATEUR = (function () {
   // =====================================================================
   // Écran de choix
   // =====================================================================
-  let page = null, choisi = false; // choisi : la personne a pris elle-même un bout de piste
+  let page = null, avance = 0, choisi = false; // choisi : la personne a pris elle-même un bout de piste
   const avionDe = (id) => AVIONS.find((p) => p.id === id) || AVIONS.find((p) => p.id === 'narrow');
   function creePage() {
     page = document.createElement('section');
@@ -880,6 +894,8 @@ window.SIMULATEUR = (function () {
     const b = boutDe(a, choix.bout), F = VOL.fiche(p.id), besoin = pisteMini(F);
     q('#su-bout').innerHTML = bouts(a).map((o) => `<option value="${esc(o.nom)}" ${o === b || o.nom === b.nom ? 'selected' : ''}>${esc(o.nom)} · vers ${versQuoi(o.cap)} · ${nf0.format(o.L)} m</option>`).join('');
     const court = choix.mode !== 'vol' && b.L < besoin;
+    clearTimeout(avance);
+    avance = setTimeout(() => { if (!page.hidden) { Suivi3D.preload(p.id); const r = creePiste(a.pistes[b.i]); for (const u of [0, r.L / 2, r.L]) h12(...point(r, u)); } }, 350); // pendant que la personne choisit, on prend de l'avance
     q('.su-note').textContent = court ? `Piste courte pour cet avion : il lui faut environ ${nf0.format(besoin)} m. Tu peux essayer quand même.` : '';
   }
   const versQuoi = (c) => ['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'][Math.round(c / 45) % 8];

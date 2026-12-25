@@ -9,6 +9,9 @@
 //  Vol simplifié : pas de vent, pas de carburant, un poids habituel. Les vitesses de chaque avion sont
 //  arrondies : c'est fait pour s'amuser et comprendre, pas pour apprendre à piloter un vrai avion.
 //
+//  axe : { cap, cote }, donné par simulateur.js quand l'avion est presque aligné avec la piste visée ; cote en
+//  mètres à droite de l'axe. Avec l'aide, l'avion y reste tout seul quand on lâche le manche.
+//
 //  Repère : x et y sur la carte (voir monde.bouge), z en mètres au-dessus de la mer.
 //  Vecteurs [est, nord, haut] : f = où va l'avion, u = vers où ses ailes le portent.
 // =====================================================================
@@ -36,12 +39,12 @@ globalThis.VOL = (function () {
   // bank, monte, pique : limites de l'aide au pilotage ; as : angle de l'aile au décrochage ; regime : temps de réponse des moteurs
   // ---------------------------------------------------------------------
   const FAMILLES = {
-    ligne: { finesse: 17, tw: 0.29, g: 2.5, roulis: 16, tangage: 2.6, tau: 0.6, bank: 33, monte: 18, pique: -11, as: 13, a0: [-2, -4.5, -6], regime: 1.6, vmax: 345, mach: 0.85, queue: 11.5 },
-    gros: { finesse: 18, tw: 0.28, g: 2.5, roulis: 12, tangage: 2.1, tau: 0.8, bank: 30, monte: 16, pique: -10, as: 13, a0: [-2, -4.5, -6], regime: 1.9, vmax: 350, mach: 0.88, queue: 11 },
-    turbo: { finesse: 15, tw: 0.32, pw: 18, g: 2.5, roulis: 18, tangage: 3, tau: 0.5, bank: 33, monte: 15, pique: -11, as: 14, a0: [-2, -5, -7], regime: 0.8, vmax: 255, mach: 0.6, queue: 10 },
-    affaires: { finesse: 15, tw: 0.38, g: 2.8, roulis: 28, tangage: 3.4, tau: 0.45, bank: 38, monte: 22, pique: -13, as: 14, a0: [-2, -4, -5.5], regime: 1.2, vmax: 330, mach: 0.88, queue: 12 },
-    leger: { finesse: 9.5, tw: 0.3, pw: 11, g: 3.8, roulis: 45, tangage: 7, tau: 0.3, bank: 45, monte: 9, pique: -16, as: 16, a0: [-3, -5, -8], regime: 0.4, vmax: 170, mach: 0.4, queue: 12 },
-    rapide: { finesse: 12, tw: 0.33, pw: 17, g: 3.8, roulis: 40, tangage: 6, tau: 0.35, bank: 45, monte: 12, pique: -16, as: 15, a0: [-3, -5, -7], regime: 0.6, vmax: 250, mach: 0.55, queue: 12 },
+    ligne: { finesse: 17, tw: 0.29, g: 2.5, roulis: 21, tangage: 3.2, tau: 0.45, bank: 33, monte: 18, pique: -11, as: 13, a0: [-2, -4.5, -6], regime: 1.6, vmax: 345, mach: 0.85, queue: 11.5 },
+    gros: { finesse: 18, tw: 0.28, g: 2.5, roulis: 17, tangage: 2.7, tau: 0.55, bank: 30, monte: 16, pique: -10, as: 13, a0: [-2, -4.5, -6], regime: 1.9, vmax: 350, mach: 0.88, queue: 11 },
+    turbo: { finesse: 15, tw: 0.32, pw: 18, g: 2.5, roulis: 24, tangage: 3.6, tau: 0.4, bank: 33, monte: 15, pique: -11, as: 14, a0: [-2, -5, -7], regime: 0.8, vmax: 255, mach: 0.6, queue: 10 },
+    affaires: { finesse: 15, tw: 0.38, g: 2.8, roulis: 36, tangage: 4, tau: 0.36, bank: 38, monte: 22, pique: -13, as: 14, a0: [-2, -4, -5.5], regime: 1.2, vmax: 330, mach: 0.88, queue: 12 },
+    leger: { finesse: 9.5, tw: 0.3, pw: 11, g: 3.8, roulis: 60, tangage: 7, tau: 0.25, bank: 45, monte: 9, pique: -16, as: 16, a0: [-3, -5, -8], regime: 0.4, vmax: 170, mach: 0.4, queue: 12 },
+    rapide: { finesse: 12, tw: 0.33, pw: 17, g: 3.8, roulis: 52, tangage: 6.5, tau: 0.28, bank: 45, monte: 12, pique: -16, as: 15, a0: [-3, -5, -7], regime: 0.6, vmax: 250, mach: 0.55, queue: 12 },
     chasse: { finesse: 9, tw: 0.95, g: 7.5, roulis: 130, tangage: 15, tau: 0.22, bank: 60, monte: 55, pique: -45, as: 24, a0: [-1, -2, -3], regime: 0.9, vmax: 720, mach: 1.8, queue: 14 },
     ecole: { finesse: 11, tw: 0.45, g: 7, roulis: 100, tangage: 12, tau: 0.25, bank: 60, monte: 22, pique: -35, as: 17, a0: [-2, -4, -6], regime: 0.9, vmax: 480, mach: 0.85, queue: 13 },
   };
@@ -84,7 +87,7 @@ globalThis.VOL = (function () {
     const f = [Math.sin(c) * Math.cos(g), Math.cos(c) * Math.cos(g), Math.sin(g)], droite = [Math.cos(c), -Math.sin(c), 0], haut = croix(droite, f);
     const v = {
       a, monde, x, y, z, V: vitesse, f, u: ajoute(haut.map((q) => q * Math.cos(r)), Math.sin(r), droite), n: Math.cos(g), p: 0, N: gaz, gaz, sol, th: 0, alpha: 0,
-      volets, voletsK: volets, train, trainK: train ? 1 : 0, frein: false, freinK: 0, pattes, recul, aide, auto: null, fini: null, contact: null, plein: false, tropLent: false, cap, sx: 0, sy: 0, secoue: 0, roule: 0,
+      volets, voletsK: volets, train, trainK: train ? 1 : 0, frein: false, freinK: 0, pattes, recul, aide, auto: null, axe: null, fini: null, contact: null, plein: false, tropLent: false, cap, sx: 0, sy: 0, secoue: 0, roule: 0,
     };
     mesure(v);
     if (!sol) { v.n = Math.cos(g); v.alpha = angle(v, v.q); v.th = pente + v.alpha; }
@@ -149,11 +152,15 @@ globalThis.VOL = (function () {
     // Roulis. Avec l'aide : l'inclinaison est limitée, et l'avion se remet à plat quand on lâche
     let p;
     if (v.aide) {
-      const veut = sx * a.bank * clamp((v.h + 3) / 40, 0.25, 1);
-      p = clamp(ecart(v.roulis, veut) * 1.3, -a.roulis, a.roulis);
+      let veut = sx * a.bank * clamp((v.h + 3) / 40, 0.25, 1);
+      if (v.axe && Math.abs(sx) < 0.05) { // presque aligné avec la piste, manche lâché : l'aide garde l'axe, en penchant très peu
+        const vise = v.axe.cap - clamp((v.axe.cote * 4.4) / Math.max(v.V, 20), -10, 10); // revenir vers l'axe en une dizaine de secondes
+        veut = clamp(ecart(v.cap, vise) * 1.5, -12, 12) * clamp((v.h - 2) / 25, 0.2, 1);
+      }
+      p = clamp(ecart(v.roulis, veut) * clamp(0.9 / a.tau, 1.6, 3.6), -a.roulis, a.roulis); // un petit avion répond plus vite qu'un gros
     } else p = sx * a.roulis;
     p *= clamp(v.q / 1.2, 0.25, 1); // gouvernes molles à basse vitesse
-    v.p += (p - v.p) * part(dt, a.tau * 0.4);
+    v.p += (p - v.p) * part(dt, a.tau * 0.25);
 
     const marge = (v.vi * KT) / v.vs, perd = poussee(v, v.N) - trainee(v, v.n) - f[2] < 0.005; // marge avant le décrochage ; l'avion perd-il de la vitesse ?
     // Tangage. Sans toucher au manche, l'avion garde sa pente
@@ -239,9 +246,13 @@ globalThis.VOL = (function () {
       cap += clamp(ecart(cap / RAD, vise) * RAD * 0.8, -vire, vire) * dt;
     }
     const h = [Math.sin(cap), Math.cos(cap)], pente = sous.pente[0] * h[0] + sous.pente[1] * h[1], glisse = v.trainK < 0.9;
-    // Nez : il se lève quand la vitesse suffit
-    const leve = sy > 0.05 && v.vi > a.vr * 0.88 && !glisse, doux = a.tangage < 4 ? 3.2 : 6;
-    v.th = clamp(v.th + (leve ? doux * sy : -(v.posee ? 2 : 3)) * dt, 0, a.queue);
+    // Nez : il se lève quand la vitesse suffit. Avec l'aide, un seul appui suffit : elle finit de le lever, et
+    // le lève aussi toute seule si l'on attend trop. Sans elle, il retombe doucement dès qu'on lâche.
+    const assez = v.vi > a.vr * 0.88 && !glisse && !v.posee, doux = a.famille === 'gros' || a.famille === 'ligne' ? 3.4 : a.famille === 'turbo' || a.famille === 'affaires' ? 4 : 6;
+    if (!assez || !v.aide || sy < -0.3 || v.gaz < 0.6) v.rotation = false;
+    else if (sy > 0.3 || v.vi > a.vr * 1.1) v.rotation = true;
+    const leve = v.vi > a.vr * 0.88 && !glisse ? Math.max(sy > 0.05 ? sy : 0, v.rotation ? 0.85 : 0) : 0;
+    v.th = clamp(v.th + (leve ? doux * leve : -(v.posee ? 2 : v.vi > a.vr ? 1.2 : 3)) * dt, 0, a.queue);
     v.alpha = v.th - Math.atan(pente) / RAD;
     // Après l'atterrissage, les aérofreins sortent : l'aile ne porte plus
     const a0 = entre(a.a0, v.voletsK), porte = v.posee && v.gaz < 0.6 ? 0 : v.q * clamp((v.alpha - a0) / (a.as - a0), 0, 1);
@@ -249,13 +260,13 @@ globalThis.VOL = (function () {
     if (porte > 1.0 && v.ve > v.vs) {
       v.sol = false; v.n = 1; v.contact = null; v.posee = false;
       v.f = norme([h[0], h[1], pente]); v.u = norme(croix(croix(v.f, [0, 0, 1]), v.f)); v.p = 0;
-      v.decolle = v.monte = true;
+      v.decolle = v.monte = true; v.rotation = false;
       return;
     }
     const ferme = Math.max(0, 1 - porte), herbe = sous.piste ? 0 : 0.05;
     let frein = 0.018 + herbe + (v.frein ? (sous.piste ? 0.36 : 0.22) : 0) + (glisse ? 0.38 : 0);
     if (v.posee && v.gaz < 0.1 && r > 30) frein += 0.1; // aérofreins et inverseurs
-    const acc = G * (poussee(v, v.posee && v.gaz < 0.1 ? 0 : v.N) - trainee(v, Math.min(porte, 1)) * clamp(r / 20, 0, 1) - pente);
+    const acc = G * (poussee(v, v.gaz < 0.1 && (v.posee || r < 8) ? 0 : v.N) - trainee(v, Math.min(porte, 1)) * clamp(r / 20, 0, 1) - pente);
     const arret = G * frein * ferme * dt;
     let V = r + acc * dt;
     V = Math.abs(V) <= arret ? 0 : V - Math.sign(V) * arret;

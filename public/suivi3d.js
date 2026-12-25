@@ -273,8 +273,17 @@ window.Suivi3D = (function () {
   // =====================================================================
   const DEM_Z = 9;
   const DEM_FIN = 12; // simulateur : la hauteur la plus précise, pour rouler et se poser
-  const demTiles = new Map(); // "zoom/x/y" -> hauteurs de la tuile (null pendant le chargement ou en cas d'échec)
+  const demTiles = new Map(); // "zoom/x/y" -> image des hauteurs (null pendant le chargement ou en cas d'échec)
   let demLoaded = 0;
+  const SEA = 'mer'; // tuile absente (404) : pleine mer, hauteur 0
+  // Hauteur au point k d'une tuile. 0 tout rond : la mer ; sous le niveau de la mer (Pays-Bas) : presque 0
+  const demAt = (tile, k) => { const i = k * 4, h = tile[i] * 256 + tile[i + 1] + tile[i + 2] / 256 - 32768; return h < 0 ? 0.01 : h; };
+  // Mémoire pleine : on oublie la tuile la plus éloignée, jamais celle où l'avion vole
+  function farthestDem(x, y) {
+    let far = null, max = -1;
+    for (const key of demTiles.keys()) { const [z, tx, ty] = key.split('/'), n = 2 ** z, d = Math.hypot((+tx + 0.5) / n - x, (+ty + 0.5) / n - y); if (d > max) { max = d; far = key; } }
+    return far;
+  }
   function groundAt(x, y, zoom = DEM_Z) {
     const n = 1 << zoom;
     const px = (((x % 1) + 1) % 1) * n, py = clamp(y, 0, 0.999999) * n;
@@ -282,28 +291,29 @@ window.Suivi3D = (function () {
     const tile = demTiles.get(key);
     if (tile === undefined) {
       demTiles.set(key, null);
-      if (demTiles.size > 40) demTiles.delete(demTiles.keys().next().value);
+      if (demTiles.size > 40) demTiles.delete(farthestDem(x, y));
       loadDem(key);
     }
     if (!tile) return null;
+    if (tile === SEA) return 0;
     const u = (px - tx) * RELIEF_PX, v = (py - ty) * RELIEF_PX;
-    if (zoom === DEM_Z) return tile[Math.floor(v) * RELIEF_PX + Math.floor(u)];
+    if (zoom === DEM_Z) return demAt(tile, Math.floor(v) * RELIEF_PX + Math.floor(u));
     // Hauteur précise : moyenne des quatre points voisins, pour un sol sans marches
     const i = clamp(Math.floor(u - 0.5), 0, RELIEF_PX - 2), j = clamp(Math.floor(v - 0.5), 0, RELIEF_PX - 2), a = clamp(u - 0.5 - i, 0, 1), b = clamp(v - 0.5 - j, 0, 1), k = j * RELIEF_PX + i;
-    return lerp(lerp(tile[k], tile[k + 1], a), lerp(tile[k + RELIEF_PX], tile[k + RELIEF_PX + 1], a), b);
+    return lerp(lerp(demAt(tile, k), demAt(tile, k + 1), a), lerp(demAt(tile, k + RELIEF_PX), demAt(tile, k + RELIEF_PX + 1), a), b);
   }
   async function loadDem(key) {
-    const out = new Float32Array(RELIEF_PX * RELIEF_PX);
+    let out = SEA;
     try {
       const [z, x, y] = key.split('/');
       const res = await fetch(RELIEF_URL.replace('{z}', z).replace('{x}', x).replace('{y}', y));
-      if (res.status !== 404) { // 404 : pleine mer, hauteur 0
+      if (res.status !== 404) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const img = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
         const c = Object.assign(document.createElement('canvas'), { width: RELIEF_PX, height: RELIEF_PX }).getContext('2d', { willReadFrequently: true });
         c.drawImage(img, 0, 0, RELIEF_PX, RELIEF_PX);
-        const { data } = c.getImageData(0, 0, RELIEF_PX, RELIEF_PX);
-        for (let i = 0; i < out.length; i++) { const h = data[i * 4] * 256 + data[i * 4 + 1] + data[i * 4 + 2] / 256 - 32768; out[i] = h < 0 ? 0.01 : h; } // 0 tout rond : la mer ; sous le niveau de la mer (Pays-Bas) : presque 0
+        out = c.getImageData(0, 0, RELIEF_PX, RELIEF_PX).data;
+        img.close();
       }
       demTiles.set(key, out);
       demLoaded++;
@@ -917,6 +927,7 @@ window.Suivi3D = (function () {
       if (live.length === 1) drawPast();
       groundLine('trace-recente', live);
     }
+    if (pilote) return; // au simulateur, ce ruban n'est pas dessiné
     // Le dernier morceau relie le dernier point gardé à l'avion, à chaque image
     const tail = live.slice(-200);
     if (moved > 0.5 || !view.liveRibbon.visible) {
@@ -1220,6 +1231,15 @@ window.Suivi3D = (function () {
       : { 'raster-fade-duration': 200 },
   }));
 
+  // Sol vu en biais : sans filtrage « anisotrope », les photos paraissent étalées sur les côtés. MapLibre ne le
+  // demande pas pour le sol en relief : on l'ajoute à chaque image du sol, au moment où elle est réduite.
+  function sharpGround(gl) {
+    const ext = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (!ext) return;
+    const reduce = gl.generateMipmap.bind(gl), n = Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+    gl.generateMipmap = (target) => { reduce(target); if (target === gl.TEXTURE_2D) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, n); };
+  }
+
   function applyGround() {
     const { m } = view;
     const def = groundDef(), dark = groundDark(def);
@@ -1232,6 +1252,8 @@ window.Suivi3D = (function () {
     for (const { id, source, paint } of couchesFond(def, dark)) {
       m.addSource(id, source);
       m.addLayer({ id, type: 'raster', source: id, paint }, 'trace-passee');
+      // Simulateur : on vole bas, on demande des photos plus fines entre l'avion et l'horizon (moins sur un téléphone)
+      if (pilote) m.setSourceTileLodParams(...(Math.min(innerWidth, innerHeight) < 600 ? [8.5, 4] : [7.5, 5]), id);
       view.groundIds.push(id);
     }
     // Sur un plan clair, un avion blanc se verrait mal : il est assombri
@@ -1471,6 +1493,7 @@ window.Suivi3D = (function () {
     const out = pilote ? pilote.train() : pose.air < 0.99 || (pose.height != null && (pose.height < 60 || (pose.height < 500 && pose.vs < 200))) ? 1 : 0;
     view.gearOut += (out - view.gearOut) * part(dt, 0.8);
     for (const g of view.gear) { g.visible = view.gearOut > 0.03; g.scale.y = view.gearOut; }
+    for (const g of view.stowed) g.visible = view.gearOut < 0.25;
     if (ts - slowAt > 60000 || !slowAt) { slowAt = ts; placeSun(); }
     updateHud(ts);
     keepSmooth(ts);
@@ -1478,24 +1501,30 @@ window.Suivi3D = (function () {
 
   // Appareil trop lent (moins de 28 images par seconde pendant 4 secondes) : la carte est dessinée un
   // peu moins finement. Si cela n'accélère rien (économie d'énergie, fenêtre cachée…), l'image nette revient.
-  let slowAt = 0, smooth = null;
-  const freshSmooth = () => ({ at: 0, n: 0, bad: 0, trial: null, notBefore: 5000 });
+  // Au simulateur, la fluidité compte davantage : on réagit dès 50 images par seconde, plus vite et par petits
+  // pas, et la finesse trouvée est gardée pour les vols suivants.
+  let slowAt = 0, smooth = null, flightRatio = null;
+  const PACE = { suivi: { every: 2000, fps: 28, gain: 1.25, step: 0.7 }, vol: { every: 1000, fps: 50, gain: 1.07, step: 0.84 } };
+  const freshSmooth = () => ({ at: 0, n: 0, bad: 0, trial: null, notBefore: pilote ? 2500 : 5000 });
+  const sharpest = () => Math.min(devicePixelRatio || 1, 2);
   function keepSmooth(ts) {
+    const pace = pilote ? PACE.vol : PACE.suivi;
     smooth.n++;
-    if (!smooth.at || ts - smooth.at < 2000) { smooth.at ||= ts; return; }
+    if (!smooth.at || ts - smooth.at < pace.every) { smooth.at ||= ts; return; }
     const fps = (smooth.n * 1000) / (ts - smooth.at), { trial } = smooth, ratio = view.m.getPixelRatio();
     smooth.at = ts; smooth.n = 0;
     if (trial) {
       if (++trial.n < 3) return; // le temps que l'image se stabilise
-      if (fps < trial.fps * 1.25) { view.m.setPixelRatio(trial.ratio); smooth.notBefore = ts - view.shownAt + 120000; }
+      if (fps < trial.fps * pace.gain) { view.m.setPixelRatio(trial.ratio); smooth.notBefore = ts - view.shownAt + 120000; }
+      else if (pilote) flightRatio = ratio;
       smooth.trial = null;
     } else if (ts - view.shownAt > smooth.notBefore) {
-      smooth.bad = fps < 28 ? smooth.bad + 1 : 0;
-      const lowest = Math.max(0.75, Math.min(devicePixelRatio || 1, 2) / 2);
+      smooth.bad = fps < pace.fps ? smooth.bad + 1 : 0;
+      const lowest = Math.max(0.75, sharpest() / 2);
       if (smooth.bad < 2 || ratio <= lowest) return;
       smooth.bad = 0;
       smooth.trial = { ratio, fps, n: 0 };
-      view.m.setPixelRatio(Math.max(lowest, ratio * 0.7));
+      view.m.setPixelRatio(Math.max(lowest, ratio * pace.step));
     }
   }
 
@@ -1535,7 +1564,7 @@ window.Suivi3D = (function () {
       container: ui.map, interactive: false, attributionControl: false,
       style: { version: 8, sources: {}, layers: [{ id: 'vide', type: 'background', paint: { 'background-color': '#0b0d10' } }] },
       center: [p.ac.lon, p.ac.lat], zoom: 10, maxPitch: 180, maxZoom: 24, centerClampedToGround: false,
-      canvasContextAttributes: { antialias: true }, pixelRatio: Math.min(devicePixelRatio || 1, 2), fadeDuration: 200,
+      canvasContextAttributes: { antialias: true }, pixelRatio: Math.min(sharpest(), (pilote && flightRatio) || 2), fadeDuration: 200,
     });
     const o = { x: S[0].x, y: S[0].y, s: perMetre(S[0].lat) };
     view = { m, THREE, L3, ...buildScene(THREE), groundIds: [], tilt: 1, bearing: 0, s: o.s, eye: 1000, pxm: 0.001, origin: o, startT: T, past: [], live: [] };
@@ -1563,6 +1592,7 @@ window.Suivi3D = (function () {
     m.addLayer({
       id: 'avion', type: 'custom', renderingMode: '3d',
       onAdd(_, gl) {
+        sharpGround(gl);
         view.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
         view.renderer.autoClear = false;
         view.renderer.shadowMap.enabled = true;
@@ -1666,7 +1696,7 @@ window.Suivi3D = (function () {
     },
     // Où en est l'avion suivi : le simulateur peut prendre les commandes à cet instant
     etat: () => (phase === 'on' && pose && !pilote && !lost ? { lat: pose.lat, lon: pose.lon, z: pose.z, hdg: pose.hdg, gs: pose.gs || 0, vs: pose.vs, roll: pose.roll, ground: pose.ground, height: pose.height } : null),
-    preload: () => { if (supported()) loadLibs().catch(() => {}); },
+    preload: (name) => { if (supported()) loadLibs().then((L3) => typeof name === 'string' && loadModel(L3, name)).catch(() => {}); },
     active: () => phase !== 'off', // le suivi 3D gère lui-même les demandes de positions
     visible: () => phase === 'on', // la vue 3D couvre la carte
   };
