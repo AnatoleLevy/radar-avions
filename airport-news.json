@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-25T11:34:33+01:00",
+  "updated": "2026-12-25T16:58:05+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,9 +15,9 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-24T12:00:00+00:00",
+        "date": "2026-12-25T11:01:00+00:00",
         "title": "Riyad : trafic très perturbé, la menace de missiles et de drones continue",
-        "summary": "La menace d'attaques continue. Plusieurs compagnies restent absentes : Etihad jusqu'au 31 décembre, Air France jusqu'au 4 janvier, IndiGo jusqu'au 15 janvier, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars ; Emirates n'a pas de date de reprise.",
+        "summary": "Plusieurs compagnies restent absentes : Air France jusqu'au 4 janvier, British Airways jusqu'au 11, IndiGo jusqu'au 15, Etihad jusqu'au 20, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 2,
@@ -93,18 +93,28 @@
         "severity": 1,
         "start": "2026-10-25T00:00:00+04:00",
         "end": "2027-03-27T23:59:00+04:00"
+      },
+      {
+        "date": "2026-12-25T11:01:00+00:00",
+        "title": "Dubaï : tous les vols SpiceJet suspendus jusqu'au 31 décembre",
+        "summary": "La compagnie indienne ne vole plus depuis le 5 décembre, sur fond de factures impayées. Aucune date de reprise n'est annoncée.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/spicejet-dubai-check-in-suspended-over-unpaid-dues-flights-cancelled-2026-11-12/",
+        "severity": 1,
+        "start": "2026-12-05T00:00:00+04:00",
+        "end": "2026-12-31T23:59:00+04:00"
       }
     ],
     "OMAA": [
       {
-        "date": "2026-12-24T15:42:00+11:00",
-        "title": "Abou Dabi : vols Etihad vers Riyad et Dammam annulés jusqu'au 31 décembre",
-        "summary": "L'aéroport est ouvert, mais des dizaines de vols ont été retardés ces derniers jours.",
-        "source": "IBTimes Australia",
-        "url": "https://www.ibtimes.com.au/gulf-airports-christmas-travel-flight-disruptions-1881738",
+        "date": "2026-12-25T11:01:00+00:00",
+        "title": "Abou Dabi : vols Etihad vers Riyad et Dammam annulés jusqu'au 20 janvier",
+        "summary": "Etihad a prolongé l'annulation, prévue au départ jusqu'au 31 décembre. Ses autres vols vers l'Arabie saoudite, dont Djeddah, sont assurés.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 1,
         "start": "2026-12-18T00:00:00+04:00",
-        "end": "2026-12-31T23:59:00+04:00"
+        "end": "2027-01-20T23:59:00+04:00"
       }
     ],
     "KJFK": [
@@ -176,6 +186,16 @@
         "summary": "Les arrivées ont été limitées à 28 par heure, contre environ 45 d'habitude. Le retard moyen était de 71 minutes et 7 vols ont été annulés.",
         "source": "AirHelp",
         "url": "https://www.airhelp.com/en/flight-disruptions/sfo-christmas-eve-winds-disrupt-243-flights-25122026/",
+        "severity": 1
+      }
+    ],
+    "KATL": [
+      {
+        "date": "2026-12-25T12:00:00+01:00",
+        "title": "Atlanta : vols perturbés par les tempêtes du 24 décembre",
+        "summary": "L'aéroport fait partie des sites touchés, dans une journée à plus de 7 300 vols retardés dans tout le pays. Le nombre de retards propre à Atlanta n'est pas précisé.",
+        "source": "AirHelp",
+        "url": "https://www.airhelp.com/en/flight-disruptions/atlanta-winter-storms-christmas-eve-flight-delays-25122026/",
         "severity": 1
       }
     ]
