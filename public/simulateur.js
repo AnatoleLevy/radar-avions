@@ -858,7 +858,8 @@ window.SIMULATEUR = (function () {
   async function lance(d) {
     if (!d) return;
     const my = ++tour, relance = ouvert && depart && d.modele === depart.modele && d.peinture === depart.peinture;
-    depart = d; pause = enVol = false; bilan = null; touches.clear(); danger = false; dit = { t: '', fin: 0 };
+    // Après un accident, l'ancien vol reste arrêté jusqu'au nouveau : sinon, il rouvre la fenêtre de fin pendant le chargement
+    depart = d; pause = enVol = false; bilan = vol?.fini ? { arret: true } : null; touches.clear(); danger = false; dit = { t: '', fin: 0 };
     bruits.ouvre();
     if (ui) { ui.bilan.hidden = ui.pause.hidden = true; ui.pret.hidden = true; }
     voile('Préparation du vol…');
@@ -893,6 +894,7 @@ window.SIMULATEUR = (function () {
         place(p, sens, d.mode, D);
         if (d.mode === 'approche') { viser(d.a, p, sens); cible.montre = true; }
       }
+      bilan = null;
       const lat = O.latOf(vol.y), lon = O.lonOf(vol.x);
       if (!relance) {
         if (ouvert) ferme3D();
