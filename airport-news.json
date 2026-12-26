@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26T07:37:10+01:00",
+  "updated": "2026-12-26T10:30:54+01:00",
   "airports": {
     "EBBR": [
       {
@@ -73,9 +73,9 @@
         "end": "2027-01-03T23:59:00+00:00"
       },
       {
-        "date": "2026-12-25T05:02:00+00:00",
+        "date": "2026-12-26T05:02:00+00:00",
         "title": "Portugal : grève de l'assistance au sol de Ryanair les 27 et 28 décembre",
-        "summary": "Des agents de Groundlink, qui s'occupe des avions Ryanair, appellent à 48 heures de grève. 86 vols sont protégés dans le pays ; Ryanair n'a pas annoncé d'annulations.",
+        "summary": "Des agents de Groundlink, qui s'occupe des avions Ryanair, appellent à 48 heures de grève. Ryanair a annulé quelques vols au Portugal et prévient de retards possibles ; 86 vols sont protégés dans le pays.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/groundlink-ground-staff-strike-hits-ryanair-handling-in-portugal-2728--2026-12-27/",
         "severity": 1,
@@ -175,16 +175,6 @@
         "severity": 1,
         "start": "2026-12-20T00:00:00+11:00",
         "end": "2026-12-27T23:59:00+11:00"
-      }
-    ],
-    "KSFO": [
-      {
-        "date": "2026-12-24T12:00:00-08:00",
-        "title": "San Francisco : 236 vols retardés par le vent le 24 décembre",
-        "summary": "Les arrivées ont été limitées à 28 par heure, contre environ 45 d'habitude. Le retard moyen était de 71 minutes et 7 vols ont été annulés.",
-        "source": "AirHelp",
-        "url": "https://www.airhelp.com/en/flight-disruptions/sfo-christmas-eve-winds-disrupt-243-flights-25122026/",
-        "severity": 1
       }
     ],
     "KATL": [
