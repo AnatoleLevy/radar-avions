@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26T10:30:54+01:00",
+  "updated": "2026-12-26T18:32:32+01:00",
   "airports": {
     "EBBR": [
       {
@@ -135,14 +135,6 @@
         "source": "Patch",
         "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
         "severity": 1
-      },
-      {
-        "date": "2026-12-25T04:51:00+00:00",
-        "source": "ABC7 New York",
-        "url": "https://abc7ny.com/live-updates/christmas-eve-storm-nyc-flood-watch-heavy-rain-strong-winds/20187751/",
-        "severity": 2,
-        "title": "Newark : plus de 350 vols annulés dans les 3 aéroports de New York",
-        "summary": "Total du 24 décembre pour JFK, Newark et LaGuardia réunis, à cause du vent et de la pluie."
       }
     ],
     "KLGA": [
@@ -153,16 +145,6 @@
         "severity": 1,
         "title": "LaGuardia : 23 vols annulés le jour de Noël",
         "summary": "Bilan provisoire du 25 décembre après les tempêtes : 15 départs et 8 arrivées annulés. Plus de 360 vols étaient alors supprimés dans tout le pays."
-      }
-    ],
-    "KBOS": [
-      {
-        "date": "2026-12-24T20:31:00-05:00",
-        "title": "Boston : 99 vols annulés et 213 retardés par la tempête de Noël",
-        "summary": "Bilan de jeudi soir 24 décembre, avec de fortes pluies et des rafales. Le total pouvait encore augmenter dans la nuit.",
-        "source": "CBS Boston",
-        "url": "https://www.cbsnews.com/boston/news/boston-logan-airport-flight-delays-cancellations-christmas/",
-        "severity": 2
       }
     ],
     "YSSY": [
