@@ -61,7 +61,11 @@ window.FLOTTE = (function () {
       b146 RJ85 c DLH = Avro RJ85
       twinotter DHC6 cp p1 = Twin Otter`],
     ['Jets privés', `
+      g7500 GL8T p VJT = Bombardier Global 8000
       global GLEX p VJT = Bombardier Global 6000
+      g800 GA8C p p7 = Gulfstream G800
+      g700 GA7C p p8 = Gulfstream G700
+      g650 GLF6 p p2 = Gulfstream G650
       gulfstream GLF5 p p2 = Gulfstream G550
       falcon3 FA7X p p7 = Falcon 7X
       falcon2 F2TH p p5 = Falcon 2000

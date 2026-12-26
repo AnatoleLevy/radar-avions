@@ -58,6 +58,7 @@ export const MOTEURS = {
   trent5: { df: 2.47, n: 26, cone: 'spirale' }, trent7: { df: 2.47, n: 26, cone: 'spirale' }, trent70: { df: 2.84, n: 20, cone: 'spirale' }, trent9: { df: 2.95, n: 24, cone: 'spirale' }, trentxwb: { df: 3.0, n: 22, cone: 'spirale' },
   rb211: { df: 1.88, n: 22, cone: 'spirale' }, cf3410: { df: 1.35, n: 24, cone: 'virgule' }, cf348: { df: 1.17, n: 28, cone: 'virgule' }, cf343: { df: 1.12, n: 28, cone: 'virgule' },
   jt8d: { df: 1.25, n: 34, cone: 'spirale' }, ae3007: { df: 0.98, n: 24, cone: 'spirale' },
+  passport: { df: 1.32, n: 18, cone: 'spirale' }, br725: { df: 1.27, n: 24, cone: 'spirale' }, pearl700: { df: 1.31, n: 24, cone: 'spirale' },
 };
 // Toutes les mesures d'un réacteur, avec des valeurs courantes quand elles ne sont pas données.
 // x, y : centre ; s : lèvre d'entrée d'air ; d : diamètre maximal du capot ; l : longueur totale, cône arrière compris.
@@ -103,7 +104,7 @@ export function soufflante(E) {
 // Capot, conduit, corps chaud et tuyère d'un réacteur. type « separe » : capot court, corps chaud visible derrière (CFM56, GE90, Trent XWB…) ;
 // « mixte » : capot long qui couvre tout (V2500, Trent 700…). plat : dessous aplati (Boeing 737). large : capot ovale, plus large que haut (Embraer 190). chevrons : bord dentelé (787, 737 MAX, 747-8).
 export function reacteur(e, mat = 'moteur') {
-  const E = reglages(e), { x, y, s, R, lc, l, mixte } = E, m = new Maille(), N = E.chevrons > 1 ? 4 * E.chevrons : 64, rep = { x, y: y - R * 1.06, s, l: lc, h: R * 2.12 }; // chevrons : nombre de dents
+  const E = reglages(e), { x, y, s, R, lc, l, mixte } = E, m = new Maille(), N = E.chevrons > 1 ? 4 * E.chevrons : 64, rep = { x, y: y - R * 1.06, s, l: lc, h: R * 2.12, arriere: E.face }; // face : rien d'écrit du côté du fuselage // chevrons : nombre de dents
   const pente = Math.tan(E.biais * RAD), chute = E.chute || 0; // chute : l'axe descend un peu vers l'arrière (m par m)
   const anneau = (q, r, { dent = 0, plat = 1, axe = 1 } = {}) => Array.from({ length: N }, (_, j) => {
     const a = (j / N) * TAU, sa = Math.sin(a), ca = Math.cos(a), k0 = E.plat ? E.plat * plat * borne(1.18 - q / lc, 0, 1) : 0, k = ca < 0 ? k0 : 0; // dessous aplati, flancs bas un peu renflés

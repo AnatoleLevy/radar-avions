@@ -764,7 +764,10 @@ export function peinture(matiere, tris) {
   const r3 = (v) => Math.round(v * 1000) / 1000;
   if (matiere === 'moteur') {
     if (!tris.every((t) => t.rep)) return null;
-    return { uv: (p, t) => [(-p[2] - t.rep.s) / t.rep.l, moitie((t[0][0] + t[1][0] + t[2][0]) / 3 > t.rep.x, (t.rep.y + t.rep.h - p[1]) / t.rep.h)] };
+    return { uv: (p, t) => {
+      const x = (t[0][0] + t[1][0] + t[2][0]) / 3, cache = t.rep.arriere && (x - t.rep.x) * t.rep.x < 0; // réacteur arrière, face tournée vers le fuselage : la couleur du dessus, sans rien d'écrit
+      return [(-p[2] - t.rep.s) / t.rep.l, moitie(x > t.rep.x, cache ? 0.02 : (t.rep.y + t.rep.h - p[1]) / t.rep.h)];
+    } };
   }
   const s0 = -b[5], s1 = -b[2];
   if (matiere === 'aile') {

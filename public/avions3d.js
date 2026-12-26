@@ -23,7 +23,7 @@ window.AVIONS3D = (function () {
     document.getElementById('police-cockpit') ? null : new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { id: 'police-cockpit', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&display=swap', onload: ok, onerror: ok })); setTimeout(ok, 4000); }),
   ]).then(() => Promise.race([Promise.all(['400', '700'].map((w) => document.fonts.load(`${w} 20px "B612 Mono"`))).catch(() => {}), new Promise((ok) => { setTimeout(ok, 3000); })]));
 
-  const MODELES = 23; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 25; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
   let brush = null; // chasse.js, le pinceau des avions de combat : chargé avec le premier modèle qui en a besoin
   function loadModel(L3, name) {
@@ -91,7 +91,7 @@ window.AVIONS3D = (function () {
     return seats;
   }
   // Les avions de ligne ont deux postes : manche en forme de volant (Boeing et autres), minimanche sur le côté (Airbus)
-  const VOLANT = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|c56x|h25b|lj35|phenom|learjet|gulf|glob|crj|rearjet|b146)/;
+  const VOLANT = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|c56x|h25b|lj35|phenom|learjet|gulf|g650|glob|crj|rearjet|b146)/;
   const postOf = ({ genre, name }) => (genre === 'ligne' ? (/^b74/.test(name) ? 'jumbo' : VOLANT.test(name) ? 'boeing' : 'airbus') : name === 'glider' ? 'planeur' : genre);
   const POSTES = 5; // à augmenter quand les fichiers « cabine-… » changent (voir MODELES)
   const loadPost = (L3, seats) => Promise.all([new L3.GLTFLoader().loadAsync(`modeles/cabine-${postOf(seats)}.glb?v=${POSTES}`), loadCockpit()]).then(([gltf]) => gltf);

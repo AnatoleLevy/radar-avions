@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import { SORTIE, RAD, Maille, sub, cross, dot, norme, lerp, courbe, tube, contour, lisse, coque, coupe, aile, derive, ailette, revolution, conduit, disqueAvant, disqueArriere, helice, ellipsoide, cylindre, feux, ecris, train } from './formes.mjs';
 import { nappe as surface } from './reacteurs.mjs';
 import { poseReacteur, avion } from './ligne.mjs';
+import * as JETS from './jets.mjs';
 
 // ---------------------------------------------------------------------
 // Les avions (mesures réelles arrondies du modèle de référence)
@@ -1392,6 +1393,10 @@ const MODELES = {
     extra: [(m) => m.ajoute(bulbeDe(25.5, 29.6, 4.6, 5.32, 0.2))],
     train: { sol: -2.35, jambes: [{ x: 0, s: 4.1, haut: -1.0, roue: 0.27, ecart: 0.34 }, { x: 2.1, s: 16.6, haut: -0.9, roue: 0.44, ecart: 0.5 }] },
   }),
+  // Global 7500 et 8000 (mesures dans jets.mjs)
+  g7500: () => avion(JETS.G7500),
+  // Gulfstream G650, G700 et G800 (mesures dans jets.mjs)
+  g650: () => avion(JETS.G650), g700: () => avion(JETS.G700), g800: () => avion(JETS.G800),
   // Cabine large et courte (référence : Bombardier Challenger 600)
   cl60: () => jet({
     nez: [[0, -0.63, -0.75, 0.07], [0.28, -0.36, -0.89, 0.29], [0.57, -0.16, -0.96, 0.46], [1.14, 0.14, -1.07, 0.72], [1.7, 0.37, -1.16, 0.91], [2.16, 0.51, -1.21, 1.03], [2.61, 0.79, -1.25, 1.13], [3.07, 1.05, -1.27, 1.2], [3.52, 1.21, -1.31, 1.26], [4.09, 1.29, -1.33, 1.3], [5, 1.34, -1.34, 1.34]],

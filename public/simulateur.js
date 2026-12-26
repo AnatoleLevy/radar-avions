@@ -30,7 +30,7 @@ window.SIMULATEUR = (function () {
   const garde = () => { try { localStorage.setItem('radar-simu', JSON.stringify(choix)); } catch { /* navigation privée */ } };
 
   const AVIONS = FLOTTE.FLEET.filter((p) => VOL.fiche(p.id)); // sans les hélicoptères, le planeur et le drone : ils volent autrement
-  const VEDETTES = 'narrow a350 b777 jumbo4 b747 turboprop global light tbm delta f22 a400'.split(' ');
+  const VEDETTES = 'narrow a350 b777 jumbo4 b747 turboprop g7500 light tbm delta f22 a400'.split(' ');
   const LIEUX = 'LFMN LFPG LFKJ LSGG LFHM LOWI LPMA TNCM EGLC KJFK KSFO VHHH VNLK VQPR FMEE NTAA'.split(' ');
   // Sens habituel ou le plus beau ; ailleurs : la plus longue piste. En pente (Megève, Lukla) : on se pose en montant, on décolle en descendant
   const SENS = { LFMN: '04L', LSGG: '22', LOWI: '26', LPMA: '05', TNCM: '10', EGLC: '27', KJFK: '04L', KSFO: '28R', VHHH: '07R', VQPR: '15', NTAA: '04', LFKJ: '02' };

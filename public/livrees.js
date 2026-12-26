@@ -1372,6 +1372,12 @@ window.LIVREES = (() => {
   }
   // Hublot : cadre clair, vitre sombre, reflet ; ou store baissé
   function hublot(x, s, y, l, h, store) {
+    if (l > h * 1.1) { // grands hublots ovales des Gulfstream : cerclés de métal, avec le ciel qui se reflète en haut
+      const ovale = (c, a, b, dy = 0) => { x.fillStyle = c; x.beginPath(); x.ellipse(s, y + dy, a, b, 0, 0, 7); x.fill(); };
+      ovale('rgba(120,127,136,.75)', l / 2 + 0.05, h / 2 + 0.05); ovale('rgba(222,226,231,.95)', l / 2 + 0.032, h / 2 + 0.032); ovale(store ? '#8b929b' : '#141b26', l / 2, h / 2);
+      if (!store) ovale('rgba(120,150,185,.32)', l * 0.38, h * 0.22, h * 0.2);
+      return;
+    }
     x.fillStyle = 'rgba(214,219,225,.9)'; arrondi(x, s - l / 2 - 0.035, y - h / 2 - 0.035, s + l / 2 + 0.035, y + h / 2 + 0.035, l / 2); x.fill();
     x.fillStyle = store ? '#8b929b' : '#141b26'; arrondi(x, s - l / 2, y - h / 2, s + l / 2, y + h / 2, l * 0.46); x.fill();
     if (!store) { x.fillStyle = 'rgba(120,150,185,.32)'; arrondi(x, s - l * 0.36, y + h * 0.06, s + l * 0.36, y + h * 0.42, l * 0.3); x.fill(); }

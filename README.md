@@ -339,7 +339,7 @@ Bon à savoir :
   8 500 m. La température est celle que l'avion transmet, sinon la température habituelle à son altitude. L'humidité,
   qui compte aussi, n'est pas connue : en vrai, la traînée peut être plus longue, plus courte ou absente. Elle suit le
   trajet enregistré ; s'il n'est pas encore connu, elle est dessinée tout droit sur 3 km au plus.
-- **Les avions ressemblent aux vrais** : 108 formes (A320, A350, 737, 777, 787, ATR, douze jets privés, quatorze
+- **Les avions ressemblent aux vrais** : 112 formes (A320, A350, 737, 777, 787, ATR, seize jets privés dont les Global 8000 et Gulfstream G800, quatorze
   petits avions, douze hélicoptères, militaires…), à leur taille réelle si elle est connue. Un type rare reçoit la forme la plus proche.
   La plupart des formes sont mesurées sur des plans ou comparées à des photos libres, surtout de Wikimedia Commons.
   Ce sont des dessins faits pour ce site : de petits détails (antennes, trappes, écussons) manquent ou sont simplifiés. Les avions de ligne et les jets ont de vraies vitres plates (bombées sur le 787, l'A220 et l'A350),
@@ -373,10 +373,13 @@ Comment c'est fait (tout est gratuit, sans clé ni compte) :
   il est plus lourd. Ici il n'y en a qu'un seul, à orienter et à éclairer avec soin.
 - **Le relief** vient de [Mapterhorn](https://mapterhorn.com/attribution) (données publiques ouvertes).
 - **Les avions 3D** (dossier `public/modeles/`, format glTF) ont été créés pour ce projet et sont libres
-  de droits (CC0). Les 45 avions de ligne et les 12 avions de combat ont été mesurés sur des photos, puis comparés
-  à ces photos : ils sont proches du vrai avion, sans en être la copie exacte. Pour modifier un avion de ligne : change
+  de droits (CC0). Les 45 avions de ligne, les 12 avions de combat et les 4 grands jets d'affaires
+  (Global 7500 et 8000, Gulfstream G650, G700 et G800) ont été mesurés sur des photos et des plans, puis comparés
+  à ces photos : ils sont proches du vrai avion, sans en être la copie exacte. Les autres jets, les petits avions, les
+  hélicoptères et les avions de transport militaires viennent d'une méthode plus ancienne, moins précise.
+  Le Global 8000 est un Global 7500 amélioré : même forme, même code sur la carte (GL7T). Pour modifier un avion de ligne : change
   les mesures dans `outils/modeles3d.mjs`, puis lance `node outils/modeles3d.mjs a350` (ou un autre nom de fichier).
-  Pour un avion de combat : sa forme est dans `outils/chasse/`, et le programme est `outils/chasseurs.mjs`. Augmente ensuite le nombre `MODELES` dans `public/avions3d.js`, sinon les
+  Les grands jets d'affaires : `outils/jets.mjs`, avec le même programme. Pour un avion de combat : sa forme est dans `outils/chasse/`, et le programme est `outils/chasseurs.mjs`. Augmente ensuite le nombre `MODELES` dans `public/avions3d.js`, sinon les
   navigateurs gardent les anciens pendant un jour.
 - **Les cockpits** (fichiers `public/modeles/cabine-….glb`) sont aussi créés pour ce projet et libres de droits (CC0).
   Les formes sont dans `outils/cabines3d.mjs` ; la lumière du ciel y est calculée à l'avance, comme pour un dessin
@@ -455,7 +458,7 @@ l'ouvre directement.
 
 ### Le hangar 3D
 
-La page `hangar.html` montre les 108 avions du site de près, sans suivre de vol.
+La page `hangar.html` montre les 112 avions du site de près, sans suivre de vol.
 
 - **Bouger** : glisse pour tourner, pince ou utilise la molette pour zoomer. Un double clic (ou un double toucher)
   s'approche de l'endroit visé. Deux doigts, ou le bouton droit de la souris, déplacent la vue le long de l'avion.
@@ -492,7 +495,7 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   les commandes électriques gardent la pente et empêchent le décrochage. Boeing 737, 747, ATR, avions légers : il faut régler
   le compensateur, et l'avion peut décrocher. Sur un monomoteur, l'hélice tire à gauche au décollage.
 - **Mouvements de l'avion** : `vol.js` calcule 120 fois par seconde les forces sur trois tranches de chaque aile, l'empennage,
-  les moteurs et chaque jambe du train. Les 94 avions ont leur masse, leur surface d'aile, leur poussée et leur vitesse
+  les moteurs et chaque jambe du train. Les 98 avions ont leur masse, leur surface d'aile, leur poussée et leur vitesse
   d'approche. On sent l'inertie, le roulis qui s'amortit, le décrochage d'une aile, l'effet de sol, le temps de réponse des
   réacteurs, les rebonds, la queue qui frotte. Dans le cockpit, la tête bouge avec les accélérations.
 - **Vent** : « Réel » prend le dernier bulletin de l'aéroport (METAR) et choisit le bout de piste face au vent ; « Calme »
@@ -724,7 +727,7 @@ public/globe.js      la Terre en globe 3D : avions, jour et nuit, station spatia
 public/carnet.js     mon carnet de vols : saisie, trajets, totaux, sauvegarde, image
 public/aeroports-carnet.json  aéroports proposés dans le carnet (OurAirports, domaine public)
 public/simulateur.js  le simulateur de vol : écran de choix, commandes, pistes, instruments et sons (avec simulateur.css)
-public/vol.js        le modèle de vol du simulateur : forces, rotations, moteurs, vent, roues, et les chiffres des 94 avions
+public/vol.js        le modèle de vol du simulateur : forces, rotations, moteurs, vent, roues, et les chiffres des 98 avions
 public/gouvernes.js  les pièces de l'avion qui bougent au simulateur : volets, ailerons, ailes souples, amortisseurs
 public/meteo3d.js    la météo visible du simulateur : nuages, brume, pluie, neige, orage, jour et nuit
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
@@ -744,7 +747,7 @@ public/cockpit.js    le cockpit en 3D : écrans, cadrans, soleil, ombres et refl
 public/cabine.js     la cabine des passagers en 3D, vue du hublot
 public/trainee.js    la traînée blanche des moteurs en 3D
 public/modeles/      les avions et les cockpits en 3D (glTF, libres de droits)
-outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D (avec formes.mjs, ligne.mjs, reacteurs.mjs et trains.mjs)
+outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D (avec formes.mjs, ligne.mjs, jets.mjs, reacteurs.mjs et trains.mjs)
 outils/chasseurs.mjs   celui des avions de combat (avec chasse/, sculpture.mjs, pieces.mjs et atelier.mjs)
 outils/cabines3d.mjs   le programme qui fabrique les cockpits (avec atelier-cabine.mjs)
 public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
