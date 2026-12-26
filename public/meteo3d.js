@@ -129,26 +129,46 @@ window.METEO3D = (function () {
       if (fin) d -= textureLod(mBruit, vec3(q, P.z) / (L.w * .19) + .13, 0.).g * M.z * (1.3 - min(d, 1.));
       return clamp(d, 0., 1.);
     }`;
+  // De près, la photo aérienne est floue : on lui rend du grain (herbe, terre, goudron). Il s'efface avec la distance
+  const GRAIN = `
+    float mBrin(vec2 P, float pas, float flou) { float w = smoothstep(.055, .012, flou / pas); if (w <= 0.) return 0.; vec3 q = vec3(P / pas, .37); return (textureLod(mBruit, q, 0.).g - textureLod(mBruit, q + vec3(.47, .31, .5), 0.).g) * w; }
+    // La mer : des vagues poussées par le vent, le reflet du ciel et celui du soleil
+    vec3 mMer(vec3 c, vec3 o, float L, float f) {
+      vec2 P = mOeil.xy + o.xy + mDer * .12, n = vec2(mBrin(P, 130., f), mBrin(P.yx + 33., 130., f)) * .09 + vec2(mBrin(P, 31., f), mBrin(P.yx + 7., 31., f)) * .16 + vec2(mBrin(P, 7.3, f), mBrin(P.yx + 3., 7.3, f)) * .22;
+      vec3 d = o / L, N = normalize(vec3(n, 1.)), R = reflect(d, N); float k = smoothstep(200., 9000., L); R.z = abs(R.z) + .2 * k; float t = 1. - clamp(R.z / .42, 0., 1.);
+      vec3 ciel = mix(mHautC, mBasC, t * t), lum = max(mLum, vec3(.12)); float F = min(.02 + .98 * pow(1. - max(dot(-d, N), 0.), 5.), .5);
+      return mix(c, ciel / lum, F * .8) + mLueurC / lum * pow(max(dot(R, mSoleil), 0.), mix(420., 70., k)) * mix(1.1, .9, k) * clamp(mSolP.x * 1.8, 0., 1.);
+    }
+    vec3 mGrainSol(vec3 c, vec3 o) {
+      float L = length(o), f = L * mPixel * min(L / max(abs(o.z), .5), 14.), mer = step(abs(mOeil.z + o.z), 1.5) * smoothstep(1., 1.25, c.b / max(c.r, .02));
+      mEau = mer; if (mer > 0.) c = mix(c, mMer(c, o, L, f), mer);
+      if (L > 1600. || mer > .9) return c;
+      vec2 P = mOeil.xy + o.xy;
+      float vert = smoothstep(-.01, .07, c.g - max(c.r, c.b)), l = dot(c, vec3(.3, .59, .11)), n = mBrin(P, 47., f) * .22 + mBrin(P.yx, 11., f) * .38 + mBrin(P, 2.7, f) * .55 + mBrin(P.yx, .8, f) * .5;
+      c *= 1. + n * mix(.4, 1.6, vert) * smoothstep(1600., 500., L);
+      return c + vec3(.05, .04, -.01) * vert * mBrin(P + 19., 29., f) * l * 6.;
+    }`;
   // Le sol : lumière du moment, ombre des nuages, neige, lumières de villes, phares, puis la brume. c : couleur de la photo, o : du regard au sol (m)
   const SOL = `
+    float mEau = 0.; // 1 : ce point est la mer (réglé par mGrainSol)
     float mAlea(vec2 p) { uvec2 q = uvec2(ivec2(p) + 1048576) * uvec2(1597334673u, 3812015801u); return float((q.x ^ q.y) * 1597334673u) / 4294967295.; }
     vec3 mVilles(vec3 c, vec3 o, float L) {
       vec3 b = texture(mVille, mVilleP.xy + vec2(o.x, -o.y) * mVilleP.zw).rgb; float I = smoothstep(.12, .8, dot(b, vec3(.34, .4, .26)));
       if (I <= .002) return vec3(0.);
       float l = dot(c, vec3(.3, .59, .11)), gris = 1. - clamp((max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * 3.2, 0., 1.), rue = smoothstep(.2, .62, l) * gris;
       float pas = 42. * exp2(max(0., ceil(log2(L * mPixel * 4.2 / 42.)))); vec2 g = (mOeil.xy + o.xy) / pas, id = floor(g), f = g - id - .5;
-      float h = mAlea(id), r = max(.06, L * mPixel * 1.25 / pas); vec2 dec = vec2(mAlea(id + 71.), mAlea(id + 139.)) * .76 - .38;
-      float pt = smoothstep(150., 700., L) * step(1. - I * .95, h) * smoothstep(r * 1.7, r * .3, length(f - dec));
+      float h = mAlea(id), r = max(.035, L * mPixel * 1.25 / pas); vec2 dec = vec2(mAlea(id + 71.), mAlea(id + 139.)) * .76 - .38;
+      float pt = smoothstep(400., 1600., L) * step(1. - I * mix(.3, .95, max(rue, smoothstep(2500., 7000., L))), h) * smoothstep(r * 1.7, r * .3, length(f - dec));
       vec3 t = mix(vec3(1., .66, .32), vec3(1., .93, .8), step(.62, fract(h * 37.)));
-      return t * pt * (.5 + 1.1 * rue) * (.7 + .9 * I) + vec3(1., .7, .4) * I * (.045 + .27 * rue + .2 * smoothstep(9000., 40000., L));
+      return t * pt * (.5 + 1.1 * rue) * (.7 + .9 * I) + vec3(1., .7, .4) * I * (.045 + .27 * rue * mix(.4, 1., smoothstep(300., 2500., L)) + .2 * smoothstep(9000., 40000., L));
     }
     float mOmbreDe(vec3 P, vec4 L, vec4 M) { float z = mix(L.x, L.y, .3); vec3 Q = vec3(P.xy + mSoleil.xy / max(mSoleil.z, .16) * (z - P.z), z); return z > P.z ? mDense(Q, L, M, false) * M.w : 0.; }
     vec3 mSolAir(vec3 c, vec3 o) {
-      float L = max(length(o), .01); vec3 P = mOeil + o; float l = dot(c, vec3(.3, .59, .11)), terre = 1. - step(abs(P.z), 1.5) * smoothstep(1., 1.25, c.b / max(c.r, .02)); // la mer : altitude zéro et photo bleue
+      float L = max(length(o), .01); vec3 P = mOeil + o; float l = dot(c, vec3(.3, .59, .11)), terre = 1. - max(mEau, step(abs(P.z), 1.5) * smoothstep(1., 1.25, c.b / max(c.r, .02))); // la mer : altitude zéro et photo bleue
       if (mSolP.y > 0.) c = mix(c, vec3(.9, .93, .97) * (.7 + .5 * l), mSolP.y * smoothstep(.05, .28, l) * terre);
       c *= 1. - .17 * mSolP.z * (1. - mSolP.y);
       vec3 q = c * mLum;
-      if (mSolP.x > 0. && L < 45000.) { float s = 0.; if (mMa.w > 0.) s = mOmbreDe(P, mNa, mMa); if (mMb.w > 0.) s = max(s, mOmbreDe(P, mNb, mMb)); q *= 1. - mSolP.x * s * smoothstep(45000., 30000., L); }
+      if (mSolP.x > 0. && L < 45000.) { float s = 0.; if (mMa.w > 0.) s = mOmbreDe(P, mNa, mMa); if (mMb.w > 0.) s = max(s, mOmbreDe(P, mNb, mMb)); q *= 1. - mSolP.x * s * smoothstep(45000., 30000., L) * mix(.4, 1., terre); }
       if (mNuit > 0. && mSolP.w > 0.) q += mVilles(c, o, L) * mNuit * mSolP.w * terre;
       if (mPhare > 0.) { vec3 a = o - mPhareP; float r = length(a), k = dot(a, mPhareD) / max(r, .1); q += (c * .9 + .05) * vec3(1., .96, .88) * mPhare * (smoothstep(.87, .99, k) * 1.5 + .22 * smoothstep(.2, .9, k)) / (1. + r * r / 16000.); }
       return mix(mVoile(o / L), q, exp(-mTau(o.z, L)));
@@ -310,7 +330,7 @@ window.METEO3D = (function () {
       // Le programme du sol de MapLibre : on y glisse notre calcul de lumière et de brume
       const src = gl.shaderSource.bind(gl), att = gl.attachShader.bind(gl), lie = gl.linkProgram.bind(gl), eus = new WeakSet(), aMoi = new WeakSet(), avantMain = 'in vec2 v_texture_pos;void main() {', lecture = 'fragColor=texture(u_texture,vec2(v_texture_pos.x,1.0-v_texture_pos.y));';
       gl.shaderSource = (h, s) => {
-        if (s.includes(avantMain) && s.includes(lecture)) { eus.add(h); s = s.replace(avantMain, `in vec2 v_texture_pos;${REGLAGES} ${AIR} ${NUAGE} ${SOL} ${RAYON}\nvoid main() {`).replace(lecture, `${lecture} fragColor.rgb = mSolAir(fragColor.rgb, mRayon(gl_FragCoord.xy / mTaille) * (mPx / gl_FragCoord.w));`); }
+        if (s.includes(avantMain) && s.includes(lecture)) { eus.add(h); s = s.replace(avantMain, `in vec2 v_texture_pos;${REGLAGES} ${AIR} ${NUAGE} ${SOL} ${GRAIN} ${RAYON}\nvoid main() {`).replace(lecture, `${lecture} vec3 mO = mRayon(gl_FragCoord.xy / mTaille) * (mPx / gl_FragCoord.w); fragColor.rgb = mSolAir(mGrainSol(fragColor.rgb, mO), mO);`); }
         src(h, s);
       };
       gl.attachShader = (p, h) => { if (eus.has(h)) aMoi.add(p); att(p, h); };
@@ -535,5 +555,5 @@ window.METEO3D = (function () {
     return { installe, regle, avance, dessineCiel, poseNuages, poseGouttes, habille, partages, eclaire, averse, tombe, jette, ici, pret: () => T.pret, sols: () => sols.size, tonnerre: (f) => { auTonnerre = f; }, U, temps: () => T };
   }
 
-  return { cree, lis, choisi, decris, GLSL: { REGLAGES, AIR } };
+  return { cree, lis, choisi, decris, GLSL: { REGLAGES, AIR, NUAGE, SOL, RAYON, FOND } };
 })();

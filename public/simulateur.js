@@ -166,6 +166,18 @@ window.SIMULATEUR = (function () {
     },
   };
   let dernierSol = 0;
+  // Hauteur du sol, lissée près des pistes : pour les voies de circulation
+  function lisse(x, y) {
+    let h = h12(x, y); if (h == null) return null;
+    for (const { pistes } of decors.values()) for (const p of pistes) {
+      if (!p.k) continue;
+      const [u, c] = local(p, x, y), bord = Math.max(Math.abs(c) - p.larg / 2, -u, u - p.L);
+      if (bord < 260) h = lerp(hauteur(p, u), h, clamp((bord - 20) / 240, 0, 1));
+    }
+    return h;
+  }
+
+  const surPiste = (x, y) => { for (const { pistes } of decors.values()) for (const p of pistes) { const [u, c] = local(p, x, y); if (u > 0 && u < p.L && Math.abs(c) < p.larg / 2) return p.dir; } return null; };
 
   // Dessin d'une piste : bitume, peinture, numéros et lumières, posés sur le profil
   function dessinePiste(THREE, p) {
@@ -233,7 +245,7 @@ window.SIMULATEUR = (function () {
       // La nuit, les lumières ressortent ; dans la brume, elles percent plus loin que le sol. « nuit » : feux qui ne s'allument que dans le noir ou la brume
       vertexShader: `attribute float t; uniform float px; varying vec3 v; varying float a; ${beau ? `${METEO3D.GLSL.REGLAGES.replace(/precision[^;]*;/g, '')} ${METEO3D.GLSL.AIR}` : ''}
         void main() { vec4 q = modelViewMatrix * vec4(position, 1.); float d = max(-q.z, 1.), T = abs(t), b = 0., n = 0.; gl_Position = projectionMatrix * q; v = color; a = clamp(1.3 - d / 16000., .25, 1.);
-          ${beau ? 'vec3 o = (modelMatrix * vec4(position, 1.)).xyz + mPhareP; b = mTau(o.z, length(o)); n = clamp(mNuit + .35 * smoothstep(1., 4., mAir.x * 1000.), 0., 1.); a *= exp(-b * .38) * (1. + .35 * n);' : ''}
+          ${beau ? 'vec3 o = (modelMatrix * vec4(position, 1.)).xyz + mPhareP; b = mTau(o.z, length(o)); n = clamp(mNuit + .35 * smoothstep(1., 4., mAir.x * 1000.), 0., 1.); a *= exp(-b * .38) * (1. + .35 * n); if (T < 1.5) { float j = clamp(mNuit * 1.6 + smoothstep(.4, 2., mAir.x * 1000.), 0., 1.); a *= mix(.55 * smoothstep(5000., 1500., d), 1., j); T *= mix(.4, 1., j); }'  : ''}
           if (t < 0.) a *= n; gl_PointSize = clamp(T * 1.6 / (px * d), 2.4 + T, 16. + T * 6.) * (1. + .3 * n + .8 * smoothstep(.6, 3., b)); }`,
       fragmentShader: 'varying vec3 v; varying float a; void main() { float r = length(gl_PointCoord - .5) * 2., f = smoothstep(1., .1, r); if (f < .02) discard; gl_FragColor = vec4(v * (.75 + .9 * smoothstep(.5, 0., r)), f * a); }' });
     const pts = new THREE.Points(G, M); pts.frustumCulled = false; pts.renderOrder = -9; g.add(pts); jette.push(G, M);
@@ -301,7 +313,8 @@ window.SIMULATEUR = (function () {
   }
   // Une montagne entre l'avion et la piste ? Alors on ne dessine pas la piste (elle se verrait à travers)
   function masque(p) {
-    const [x, y] = point(p, p.L / 2), z = hauteur(p, p.L / 2);
+    const [x, y] = point(p, p.L / 2), z = hauteur(p, p.L / 2), d = Math.hypot(x - vol.x, y - vol.y) / O.perMetre(O.latOf(vol.y));
+    if (d > 8000 && (vol.z - z) / d < 0.02) return true; // rasante et lointaine : elle flotterait au-dessus de l'horizon
     for (let i = 1; i < 14; i++) { const k = i / 14, h = O.groundAt(lerp(vol.x, x, k), lerp(vol.y, y, k)); if (h != null && h > lerp(vol.z, z, k) + 25) return true; }
     return false;
   }
@@ -368,16 +381,48 @@ window.SIMULATEUR = (function () {
   let pieds = false, compense = false; // la personne se sert-elle du palonnier, du compensateur ?
   const touches = new Set(), doigt = { x: 0, y: 0, on: false, frein: false };
 
+  // Flamme de la postcombustion des chasseurs : elle s'allume au-delà de 90 % de régime, comme la poussée dans vol.js
+  // Tuyères : [écart à l'axe, hauteur, distance derrière le centre, rayon], en mètres, d'après les plans d'outils/chasse/
+  const TUYERES = { delta: [0.738, 0.115, 5.39, 0.33], fighter2: [0.5, -0.155, 6.8, 0.33], f15: [0.7, -0.33, 7.04, 0.44], mirage2000: [0, 0.432, 5.86, 0.44], fighter: [0, 0.01, 5.76, 0.4], typhoon: [0.5, 0.09, 5.62, 0.3], f35: [0, 0.02, 5.16, 0.42], f22: [1.64, 0.07, 7.3, 0.34], t38: [0.238, -0.068, 5.75, 0.18] };
+  let flamme = null, FL = 0;
+  function creeFlamme(THREE) {
+    const q = TUYERES[vue.model]; if (!q || !vol.a.Tpc) return null;
+    const [x, y, z, R] = q, g = new THREE.Group(), l = R * 15, geo = new THREE.CylinderGeometry(1, 1, 1, 24, 24, true).translate(0, 0.5, 0).rotateX(-Math.PI / 2);
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, t: { value: 0 }, nuit: { value: 0 }, R: { value: R }, l: { value: l } },
+      vertexShader: `uniform float R, l, k, t; varying float u; varying vec3 n, d;
+        void main() { u = -position.z; float r = R * mix(.92, .12, pow(u, 1.25)) * (1. + .1 * sin(u * 34.) * (1. - u) + .05 * sin(t * 61. + u * 40.)); vec4 q = modelViewMatrix * vec4(position.xy * r, -u * l * (.55 + .45 * k) * (1. + .05 * sin(t * 47.)), 1.);
+          n = normalize(normalMatrix * vec3(position.xy, 0.)); d = normalize(q.xyz); gl_Position = projectionMatrix * q; }`,
+      fragmentShader: `uniform float k, t, nuit; varying float u; varying vec3 n, d;
+        void main() { float c = pow(abs(dot(normalize(n), d)), 1.4), choc = pow(.5 + .5 * cos(u * 34.), 3.) * smoothstep(.75, .1, u);
+          vec3 f = mix(vec3(.55, .6, 1.), vec3(1., .5, .2), smoothstep(.02, .4, u)) + vec3(1., .75, .45) * choc * 1.3;
+          gl_FragColor = vec4(f * c * pow(1. - u, 1.5) * smoothstep(0., .1, k) * (.5 + .5 * k) * mix(.75, 1.15, nuit), 1.); }` });
+    for (const s of x ? [1, -1] : [1]) { const m = new THREE.Mesh(geo, mat); m.position.set(s * x, y, -z); m.frustumCulled = false; m.renderOrder = 6; g.add(m); }
+    // Lueur au fond de la tuyère, visible de derrière
+    const fond = new THREE.CircleGeometry(R * 0.95, 24).rotateY(Math.PI), rouge = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    fond.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: fond.attributes.position.count }, (_, i) => (i ? [0.62, 0.16, 0.04] : [1, 0.8, 0.5])).flat(), 3)); // plus clair au centre
+    for (const s of x ? [1, -1] : [1]) { const m = new THREE.Mesh(fond, rouge); m.position.set(s * x, y, -z + 0.05); m.renderOrder = 5; g.add(m); }
+    vue.root.add(g);
+    return { g, mat, rouge, jette: [geo, mat, fond, rouge] };
+  }
+  function brule(dt) {
+    if (flamme === null && vue.root) flamme = creeFlamme(vue.THREE) || false;
+    if (!flamme) return;
+    FL = pause ? FL : lerp(FL, clamp((vol.N - 0.9) / 0.1, 0, 1), part(dt, 0.12));
+    flamme.g.visible = FL > 0.01; flamme.rouge.opacity = FL * 0.9;
+    const u = flamme.mat.uniforms; u.k.value = FL; u.t.value = pause ? 0 : performance.now() / 1000 % 60; u.nuit.value = temps?.pret() ? temps.ici.nuit ?? 0 : 0;
+  }
+
   const pilote = {
     fiche: {},
     debut(pose, view) {
-      vue = view;
+      vue = view; flamme = null; FL = 0;
       fixe = vol.a.fixe = !view.gear.length;
       vol.a.pattes = view.legs;
       if (vol.sol) vol.z = monde.sol(vol.x, vol.y).h + vol.a.pattes;
       pose.hdg = vol.cap;
       pieces = window.GOUVERNES?.monte(view.THREE, view, vol.a);
       if (temps?.pret()) { temps.averse(view.scene); regleTemps(true); }
+      if (ville && window.TRAFIC && temps?.pret()) trafic = TRAFIC.cree(view.THREE, view.L3, { O, ville, meteo: temps, mobile: Math.min(innerWidth, innerHeight) < 600, sol: lisse, sauf: depart.direct ? depart.hex : '' });
       montrePose(pose, 0);
     },
     avance(dt, pose) {
@@ -389,9 +434,12 @@ window.SIMULATEUR = (function () {
         evenements();
       }
       montrePose(pose, dt);
+      brule(dt);
       placeDecors();
       const t = performance.now();
-      if (t - lent > 700) { lent = majDecors() ? t - 600 : t; if (cible?.montre && !couloir && cible.p.k) { couloir = { p: cible.p, sens: cible.sens, g: dessineCouloir(vue.THREE, cible.p, cible.sens) }; vue.scene.add(couloir.g); } relief(); }
+      ville?.place(vol, dt, O.pixel()); trafic?.place(vol, dt, O.taille());
+      if (t - lent > 700) { ville?.maj({ x: vol.x, y: vol.y, h: vol.h, cap: vol.sol ? vol.cap : vol.route }); lent = majDecors() ? t - 600 : t; if (cible?.montre && !couloir && cible.p.k) { couloir = { p: cible.p, sens: cible.sens, g: dessineCouloir(vue.THREE, cible.p, cible.sens) }; vue.scene.add(couloir.g); } relief(); }
+      if (!ditTrafic && vol.h > 350 && t > dit.fin && !attente) { ditTrafic = true; const n = trafic?.combien() || 0; if (n) dis(n > 1 ? `Autour de toi : ${n} vrais avions, en direct.` : 'Autour de toi : un vrai avion, en direct.', 6); }
       instruments(t);
       bruits.maj();
     },
@@ -399,8 +447,10 @@ window.SIMULATEUR = (function () {
     meteo(THREE) {
       temps = METEO3D.cree(THREE, { mobile: Math.min(innerWidth, innerHeight) < 600 });
       temps.tonnerre((d) => setTimeout(() => bruits.tonnerre(d), Math.min(9000, d / 0.34)));
+      ville = window.VILLE ? VILLE.cree(THREE, { O, meteo: temps, mobile: Math.min(innerWidth, innerHeight) < 600, photo: BASEMAPS.satellite.layers[0].url, sol: lisse, piste: surPiste }) : null;
       return temps;
     },
+    ville: () => ville, // immeubles, aérogares et arbres (ville.js)
     phare() { const [F, , H] = vol.ax || VOL.axes(vol); return { phare: [0, 1, 2].map((i) => F[i] * 0.997 - H[i] * 0.07), phareK: vol.trainK > 0.5 || vol.h < 900 ? 1 : 0 }; },
     apres(dt) { suisTemps(dt); },
     pluie: () => ({ k: temps?.pret() ? temps.ici.pluie : 0, v: Math.hypot(...vol.vel), fige: pause || attente }), // gouttes sur les vitres
@@ -417,7 +467,7 @@ window.SIMULATEUR = (function () {
   // Ce que sent le pilote : sa tête part en arrière à l'accélération, s'enfonce dans le siège en virage, avance au freinage.
   // Et vue de dehors, la caméra a un peu de retard quand l'avion accélère ou change de route.
   // Le temps qu'il fait autour de l'avion : lumière, nuages traversés (ils secouent), pluie, piste mouillée
-  let temps = null, turb0 = 0, cielVu = null, coup = [0, 0, 0], oeilA = null;
+  let temps = null, ville = null, trafic = null, ditTrafic = false, turb0 = 0, cielVu = null, coup = [0, 0, 0], oeilA = null;
   function suisTemps(dt) {
     if (!temps?.pret() || !vol || !vue) return;
     const s = O.perMetre(O.latOf(vol.y)), fige = pause || attente, ici = temps.avance(dt, { x: vol.x, y: vol.y, s, z: vol.z, lat: O.latOf(vol.y), lon: O.lonOf(vol.x), vent: fige ? null : vol.vent }); // en pause, le temps choisi change quand même derrière le menu
@@ -517,10 +567,18 @@ window.SIMULATEUR = (function () {
     O.setMode(L[(i + 1) % L.length]);
   }
 
+  // Le nez, la queue ou un bout d'aile dans un immeuble ?
+  function heurte() {
+    if (!ville || vol.sous.piste || vol.h > 700) return false;
+    const s = O.perMetre(O.latOf(vol.y)), [F, R] = vol.ax || VOL.axes(vol), l = O.taille() * 0.44;
+    return [[0, 0], [l, 0], [-l, 0], [0, l], [0, -l]].some(([f, r]) => ville.touche(vol.x + (F[0] * f + R[0] * r) * s, vol.y - (F[1] * f + R[1] * r) * s, vol.z + F[2] * f + R[2] * r - 0.5));
+  }
+
   // Ce qui se passe pendant le vol
   function evenements() {
     if (vol.decolle) { vol.decolle = false; vol.vole = true; bilan = null; if (ui) ui.bilan.hidden = true; }
     if (vol.posee && vol.contact && !vol.contact.vu) { vol.contact.vu = true; bruits.pneus(clamp(vol.contact.descente / 3, 0.25, 1)); note(); }
+    if (!vol.fini && !bilan?.arret && heurte()) vol.fini = 'immeuble';
     if (vol.fini && !bilan?.arret) return termine(vol.fini);
     if (bilan && !bilan.montre && vol.sol && vol.V < 1.5) { bilan.montre = true; montreBilan(); }
   }
@@ -541,6 +599,7 @@ window.SIMULATEUR = (function () {
     nez: ['Le nez a touché en premier', 'Les roues arrière doivent se poser d\'abord : lève un peu le nez juste avant de toucher.'],
     relief: ['Le relief était là', 'Garde de la hauteur près des montagnes, et surveille la case « Hauteur ».'],
     'hors-piste': ['À côté de la piste', 'Un avion lourd ne peut se poser que sur une piste.'],
+    immeuble: ['Tu as touché un bâtiment', 'Les immeubles sont à leur vraie hauteur. Passe au-dessus des villes avec de la marge.'],
     eau: ['Tu es dans l\'eau', 'Cet avion ne flotte pas longtemps ! Vise bien la piste.'],
   };
   function termine(raison) {
@@ -570,6 +629,7 @@ window.SIMULATEUR = (function () {
     const q = versPiste(), pose = vol.trainK > 0.5 && (vol.sous.proche || (q && q.loin < 9000));
     if (pose && q?.enFace) return;
     const s = O.perMetre(O.latOf(vol.y));
+    if (ville && !pose && vol.h < 700) for (let d = 60; d <= vol.V * 9; d += 28) if (ville.touche(vol.x + vol.f[0] * d * s, vol.y - vol.f[1] * d * s, vol.z + vol.f[2] * d - 12)) { danger = 'immeuble'; return; }
     for (let t = 4; t <= 25; t += 3) { const d = vol.V * t, h = O.groundAt(vol.x + vol.f[0] * d * s, vol.y - vol.f[1] * d * s); if (h != null && (pose ? vol.z - vol.a.pattes < h + 15 && h > vol.sous.h + 15 : vol.z + vol.f[2] * d < h + Math.min(40, vol.h * 0.4))) { danger = true; return; } }
   }
 
@@ -612,7 +672,7 @@ window.SIMULATEUR = (function () {
     if (attente) return '';
     if (vol.queue > 0) { if (!vol.queueVue) { vol.queueVue = performance.now(); bruits.coup(700, 0.6, 0.7); } if (performance.now() - vol.queueVue < 4000) return 'La queue a frotté la piste : lève le nez moins haut'; }
     if (vol.sol) return '';
-    if (danger) return 'Relief ! Monte';
+    if (danger) return danger === 'immeuble' ? 'Immeuble ! Monte' : 'Relief ! Monte';
     if (vol.plein) return 'Trop lent : gaz à fond automatiques';
     if (vol.tropLent) return 'Décrochage ! Baisse le nez, mets les gaz';
     if (vol.vi > vol.a.vfe[vol.volets]) return 'Trop vite pour les volets';
@@ -637,7 +697,7 @@ window.SIMULATEUR = (function () {
         <div class="sm-vals">
           <div><span>Vitesse</span><b data-v="vi"></b><small data-s="vi"></small></div><div><span>Altitude</span><b data-v="alt"></b><small data-s="alt"></small></div>
           <div><span>Hauteur</span><b data-v="h"></b><small>sous l'avion</small></div><div><span>Cap</span><b data-v="cap"></b><small data-s="cap"></small></div><div><span data-l="vz">Montée</span><b data-v="vz"></b><small data-s="vz"></small></div>
-          <div class="sm-vent"><span>Vent</span><b data-v="vent"></b><small data-s="vent"></small></div>
+          <div class="sm-vent"><span>Vent</span><b data-v="vent"></b><small data-s="vent"></small></div><div class="sm-n"><span>Gaz</span><b data-v="gaz"></b><small data-s="gaz"></small></div>
         </div>
         <div class="sm-piste" hidden><i>${IC.fleche}</i><b></b><span></span></div>
         <p class="sm-alerte" role="alert" hidden></p>
@@ -693,7 +753,12 @@ window.SIMULATEUR = (function () {
   }
 
   const texte = (el, t) => { if (el.textContent !== t) el.textContent = t; };
-  let instr = 0;
+  // Comme dans un cockpit, l'écran reste dégagé : boutons et manette s'effacent quand la souris ne bouge plus
+  // (sur un écran tactile, ils restent toujours là : voir simulateur.css)
+  let instr = 0, vif = 0;
+  const reveille = (ms) => { vif = Math.max(vif, performance.now() + ms); ui?.r.classList.remove('calme'); };
+  addEventListener('pointermove', (e) => { if (ouvert && e.movementX ** 2 + e.movementY ** 2 > 2) reveille(3200); });
+  addEventListener('pointerdown', () => { if (ouvert) reveille(3200); });
   function instruments(t) {
     if (!ui) return;
     horizon();
@@ -712,6 +777,8 @@ window.SIMULATEUR = (function () {
     mets('vent', fort < 1 ? ['Calme', ''] : [vSpeed(Math.round(fort))[0], cote]);
     const g = Math.round(vol.gaz * 100);
     ui.gaz.style.setProperty('--g', vol.gaz); ui.gaz.style.setProperty('--n', vol.N); ui.gaz.setAttribute('aria-valuenow', g); texte(ui.gaz.querySelector('b'), `${vol.plein ? 100 : g} %`);
+    mets('gaz', [`${vol.plein ? 100 : g} %`, vol.sol || vol.volets || vol.trainK > 0.5 ? [vol.volets ? `volets ${vol.volets}` : '', vol.trainK > 0.98 && !fixe ? 'train sorti' : ''].filter(Boolean).join(', ') : '']);
+    ui.r.classList.toggle('calme', t > vif && !pause && !attente && !bilan?.montre && !bilan?.arret);
     texte(ui.vols, ['Rentrés', 'Décollage', 'Atterrissage'][vol.volets]);
     const T = ui.b('train'); T.hidden = fixe; texte(T.children[1], vol.trainK > 0.98 ? 'Sorti' : vol.trainK < 0.02 ? 'Rentré' : 'En route…'); T.classList.toggle('on', vol.trainK > 0.98);
     const A = ui.b('auto'); texte(A.children[1], vol.auto ? vKt(vol.auto) : 'Non'); A.classList.toggle('on', Boolean(vol.auto));
@@ -864,7 +931,7 @@ window.SIMULATEUR = (function () {
     if (ui) { ui.bilan.hidden = ui.pause.hidden = true; ui.pret.hidden = true; }
     voile('Préparation du vol…');
     try {
-      await Promise.all([chargePistes(), window.GOUVERNES || AVIONS3D.loadScript('gouvernes.js'), window.METEO3D || AVIONS3D.loadScript('meteo3d.js')]);
+      await Promise.all([chargePistes(), window.GOUVERNES || AVIONS3D.loadScript('gouvernes.js'), window.METEO3D || AVIONS3D.loadScript('meteo3d.js'), window.VILLE || AVIONS3D.loadScript('ville.js'), window.TRAFIC || AVIONS3D.loadScript('trafic.js')]);
       if (my !== tour) return;
       viser(null);
       if (d.direct) {
@@ -918,7 +985,8 @@ window.SIMULATEUR = (function () {
       if (relance) await attends(150); // l'avion vient d'être replacé : la carte doit d'abord le suivre
       await jusqua(() => sources.every((id) => m.getSource(id) && m.isSourceLoaded(id)), 5000);
       if (my !== tour) return;
-      voile(null); enVol = true;
+      if (ville) { lent = 0; await jusqua(() => ville.pret(), 5000); if (my !== tour) return; ville.commence(); } // les immeubles les plus proches
+      voile(null); enVol = true; vif = 0; reveille(9000); ditTrafic = false;
       const vu = d.meteo?.nom && d.meteo.ciel ? motsDuCiel(d.meteo.ciel) : '', phrase = vu ? `${vu[0].toUpperCase()}${vu.slice(1)}. ` : '';
       if (d.meteo?.nom && (d.meteo.vit >= 3 || (choix.vent === 'reel' && !d.meteo.vit))) dis(phrase + (d.meteo.vit >= 3 ? `${d.meteo.nom} : ${vSpeed(d.meteo.vit)[0]}, vient ${duQuoi(d.meteo.dir)}${d.meteo.raf > d.meteo.vit + 4 ? `, rafales à ${vSpeed(d.meteo.raf)[0]}` : ''}` : `${d.meteo.nom}`), 8); else if (phrase) dis(phrase, 6);
       if (attente) { ui.pret.hidden = false; ui.pret.innerHTML = `<b>${d.direct ? `${esc(d.nom)} : à toi les commandes` : d.mode === 'approche' ? 'Tu es en approche' : 'Tu es en vol'}</b><span>${touche('Appuie sur une touche', 'Touche l\'écran')} pour commencer</span>`; }
@@ -938,7 +1006,8 @@ window.SIMULATEUR = (function () {
   function ferme3D() {
     for (const { pistes } of decors.values()) for (const p of pistes) if (p.groupe) { jetteGroupe(p.groupe); for (const j of p.jette) j.dispose(); p.groupe = null; }
     if (couloir) { jetteGroupe(couloir.g); couloir = null; }
-    vue = temps = null; ouvert = false;
+    if (flamme) for (const j of flamme.jette) j.dispose();
+    trafic?.jette(); ville?.jette(); flamme = vue = temps = ville = trafic = null; ouvert = false;
     Suivi3D.close();
   }
   function quitte(silence) {
@@ -962,7 +1031,7 @@ window.SIMULATEUR = (function () {
     if (k === 'escape') { e.preventDefault(); if (bilan?.arret) quitte(); else mettrePause(!pause); return; }
     if (attente) { e.preventDefault(); if (k === 'p') mettrePause(true); else partez(); return; }
     if (/^(Arrow|Page|Space|Key[WSZXIK]$|Numpad(Add|Subtract|0|Decimal|Enter)$)/.test(e.code)) { e.preventDefault(); touches.add(e.code); return; }
-    if (actions[k] && !e.repeat) { e.preventDefault(); if (!pause || k === 'p' || k === 'r') actions[k](); }
+    if (actions[k] && !e.repeat) { e.preventDefault(); if (/^[afdgl]$/.test(k)) reveille(2600); if (!pause || k === 'p' || k === 'r') actions[k](); }
   }, true);
   addEventListener('keyup', (e) => { touches.delete(e.code); }, true);
   addEventListener('blur', () => touches.clear());
@@ -1079,5 +1148,5 @@ window.SIMULATEUR = (function () {
     lance({ modele, nom, type: SHAPES.typeTrusted(p.ac) ? p.ac.t : '', shape: p.shape, peinture: `direct-${p.hex}`, habille: null, hex: p.hex, ac: p.ac, direct: etat, mode: 'direct' });
   }
 
-  return { ouvre, reprends, pilotable, quitte, actif: () => ouvert || Boolean(page && !page.hidden), vol: () => vol, etat: () => ({ cible: cible && versPiste(), decors, bilan, attente, pause }) };
+  return { ouvre, reprends, pilotable, quitte, actif: () => ouvert || Boolean(page && !page.hidden), vol: () => vol, etat: () => ({ cible: cible && versPiste(), decors, bilan, attente, pause, ville, trafic, carte: vue?.m }) };
 })();

@@ -20,6 +20,8 @@ pas de clé API, rien à payer.
 - Départ / arrivée des vols : [adsbdb.com](https://www.adsbdb.com)
 - Lumières des villes, la nuit, sur le globe, au simulateur et sur l'image du carnet de vols : [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/), image « Black Marble » de 2016
 - Pistes du simulateur de vol (position, longueur, largeur) : [OurAirports](https://ourairports.com), domaine public
+- Immeubles, bois et voies d'aéroport du simulateur de vol : [OpenFreeMap](https://openfreemap.org), gratuit et sans clé,
+  d'après [OpenMapTiles](https://openmaptiles.org) et [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL)
 - Orbite de la station spatiale : [celestrak.org](https://celestrak.org), avec secours sur [wheretheiss.at](https://wheretheiss.at)
 - Photos des appareils : [planespotters.net](https://www.planespotters.net) (photographe cité sous chaque photo)
 - Logos des compagnies : [pics.avs.io](https://pics.avs.io) (service gratuit, sans clé, non documenté officiellement : il peut changer ou disparaître)
@@ -507,21 +509,32 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
 - **Heure** : « Réelle » place le soleil et la lune comme en ce moment à cet endroit. On peut choisir jour, coucher de soleil
   ou nuit. La nuit : étoiles, villes éclairées, lumières de piste et phares de l'avion.
 - **Reprise d'un vrai avion** : la météo est celle de l'aéroport le plus proche (90 km au plus), et l'heure est la vraie.
+- **Villes et aéroports en 3D** (`ville.js`, `ville-atelier.js`) : les immeubles, aérogares, hangars et tours de contrôle sont
+  ceux d'OpenStreetMap, à leur place et à leur hauteur, dans un rayon de 6 km (2,6 km sur téléphone). La nuit, les fenêtres
+  s'allument. La tour Eiffel est dessinée poutre par poutre. Toucher un bâtiment arrête le vol ; une alerte prévient avant.
+- **Vrais avions autour de toi** (`trafic.js`) : ceux que le radar reçoit en ce moment à moins de 46 km volent aussi au
+  simulateur, avec leur vrai modèle, leur peinture et leurs feux. Ils ont environ 7 secondes de retard, pour bouger sans à-coups.
+  Eux ne te voient pas, et les toucher ne fait rien.
+- **Écran dégagé** : sur ordinateur, les boutons et la manette s'effacent quand la souris ne bouge plus, et reviennent dès
+  qu'elle bouge. Au cockpit, les valeurs du haut s'effacent aussi : tout se lit sur les écrans de l'avion.
 - **Pièces qui bougent** (`gouvernes.js`) : volets, becs, ailerons, profondeur, direction, aérofreins, train qui se replie,
   amortisseurs, et ailes qui plient avec la portance. Les modèles 3D ne changent pas : les pièces sont repérées à l'ouverture
-  d'après le plan de l'aile, puis déplacées par la carte graphique.
+  d'après le plan de l'aile, puis déplacées par la carte graphique. À pleins gaz, les chasseurs crachent leur flamme.
 - **Fluidité** : si l'appareil descend sous 50 images par seconde, l'image devient un peu moins fine, par petits pas ; si cela
   n'accélère rien, l'image nette revient. Le vol commence quand les photos du sol sont arrivées (5 secondes d'attente au plus).
-- **Ce qui est vrai** : le relief, les photos du sol, les pistes, et ce que dit le dernier bulletin (vent au sol, hauteur et
+- **Ce qui est vrai** : le relief, les photos du sol, les pistes, la place et la hauteur des immeubles quand OpenStreetMap les
+  connaît, les avions autour de toi, et ce que dit le dernier bulletin (vent au sol, hauteur et
   quantité de nuages, visibilité, pluie, neige, orage). **Ce qui est simplifié** : la forme et l'épaisseur des nuages sont
   estimées, avec le même temps tout autour de l'aéroport ; les lumières de villes suivent une image satellite de 2016 ;
   les réactions sont calculées à partir de chiffres publics et de formules générales, pas des données secrètes des
-  constructeurs ; le vent en altitude est estimé ; le carburant ne baisse pas ; il n'y a ni pannes, ni autres avions, ni
-  bâtiments en 3D. C'est fait pour s'amuser, pas pour apprendre à piloter.
+  constructeurs ; le vent en altitude est estimé ; les façades, la place de chaque arbre et les hauteurs inconnues sont
+  inventées ; les autres monuments restent des blocs simples ; le carburant ne baisse pas et rien ne tombe en panne. C'est
+  fait pour s'amuser, pas pour apprendre à piloter.
 - La peinture au sol des pistes et leurs lumières sont dessinées sur un modèle commun : le détail peut différer du vrai.
   Courchevel manque : OurAirports ne donne pas les deux bouts de sa piste.
 - Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».
-- Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/meteo3d.js`, `public/flotte.js` et `public/pistes.json`,
+- Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/meteo3d.js`, `public/ville.js`,
+  `public/ville-atelier.js`, `public/trafic.js`, `public/flotte.js` et `public/pistes.json`,
   chargés seulement à l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
 
 ### Écouter le contrôle aérien (ATC)
@@ -730,6 +743,9 @@ public/simulateur.js  le simulateur de vol : écran de choix, commandes, pistes,
 public/vol.js        le modèle de vol du simulateur : forces, rotations, moteurs, vent, roues, et les chiffres des 98 avions
 public/gouvernes.js  les pièces de l'avion qui bougent au simulateur : volets, ailerons, ailes souples, amortisseurs
 public/meteo3d.js    la météo visible du simulateur : nuages, brume, pluie, neige, orage, jour et nuit
+public/ville.js       les immeubles, aérogares, arbres et voies d'aéroport du simulateur (OpenFreeMap)
+public/ville-atelier.js  leur fabrication, à part, pour ne pas ralentir l'image
+public/trafic.js      les vrais avions autour de toi au simulateur
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
 public/flotte.js     la liste des avions du hangar et du simulateur
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations

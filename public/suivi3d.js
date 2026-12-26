@@ -502,6 +502,15 @@ window.Suivi3D = (function () {
     pose.z = Math.max(lerp(pose.floor + view.legs, drawnHeight(real, dem) * k, pose.air), pose.floor + view.legs);
   }
 
+  // Près du sol, MapLibre arrête le relief à 4 km : les collines du fond manqueraient. Au simulateur, on voit plus loin.
+  // (réglage interne de MapLibre 6.22 ; s'il disparaît un jour, on garde simplement sa limite habituelle)
+  function voisLoin(m, zoom, s, h) {
+    const v = m._camera?._state?.view;
+    if (!pilote || !v || !('nearFarZOverride' in v)) return;
+    const loin = pilote.loin?.() || 24000;
+    v.nearFarZOverride = h < 520 ? { nearZ: ui.map.clientHeight / 50, farZ: loin * 512 * 2 ** zoom * s } : null;
+  }
+
   function moveCamera(dt) {
     cam.az += turn(cam.az, cam.azTo) * part(dt, 0.35);
     cam.angle += (cam.angleTo - cam.angle) * part(dt, 0.25);
@@ -548,6 +557,7 @@ window.Suivi3D = (function () {
     const zoom = Math.log2(eye / ((h / Math.cos(tilt)) * s * 512));
     Object.assign(view, { tilt, bearing: b, s, eye });
     for (const k of ['left', 'top', 'bottom']) pad[k] += (box[k] - pad[k]) * part(dt, 0.2);
+    voisLoin(m, zoom, s, h - under);
     m.jumpTo({ center: [lonOf(x), lat], zoom, bearing, pitch: tilt / RAD, roll: 0, elevation: 0, padding: { ...pad, right: 0 } });
   }
 
@@ -701,6 +711,7 @@ window.Suivi3D = (function () {
     let s = s0, x = ex, y = ey;
     for (let i = 0; i < 3; i++) { x = ex + fwd.x * d * s; y = clamp(ey - fwd.y * d * s, 0.0005, 0.9995); s = perMetre(latOf(y)); }
     Object.assign(view, { tilt: pitch, bearing: b, s, eye, in: { pos: eyeAt, right, up, fwd } });
+    voisLoin(m, Math.log2(eye / (d * s * 512)), s, pose.height || 0);
     m.jumpTo({ center: [lonOf(x), latOf(y)], zoom: Math.log2(eye / (d * s * 512)), bearing: b / RAD, pitch: pitch / RAD, roll: roll / RAD, elevation: ez + fwd.z * d, padding: { left: pad.left, right: 0, top: 0, bottom: 0 } });
   }
 
@@ -1088,6 +1099,13 @@ window.Suivi3D = (function () {
   }
 
 
+  // Peinture, couleurs et vraie taille d'un avion en direct
+  function peinture(THREE, gltf, p, peindre = true) {
+    const cat = categoryOf(p.ac), livery = peindre ? paintFor(THREE, gltf.scene, p, cat) : null; // peinture de la compagnie (livrees.js)
+    const colors = { derive: CATS[cat].color, ...(cat === 'military' ? {} : { gris: '#f2f4f7' }), ...livery?.couleurs }; // les avions gris sont militaires
+    return { cat, livery, colors, spec: SHAPES.typeTrusted(p.ac) ? TYPES[p.ac.t] || AIRCRAFT_SIZES[p.ac.t] : null };
+  }
+
   // Couleurs et taille réelle de l'avion suivi
   function dressModel(THREE, gltf, p, name) {
     if (pilote?.habille) {
@@ -1095,10 +1113,7 @@ window.Suivi3D = (function () {
       sizeM = size;
       return dressed;
     }
-    const cat = categoryOf(p.ac);
-    const livery = paintFor(THREE, gltf.scene, p, cat); // peinture de la compagnie (livrees.js)
-    const colors = { derive: CATS[cat].color, ...(cat === 'military' ? {} : { gris: '#f2f4f7' }), ...livery?.couleurs }; // les avions gris sont militaires
-    const spec = SHAPES.typeTrusted(p.ac) ? TYPES[p.ac.t] || AIRCRAFT_SIZES[p.ac.t] : null;
+    const { cat, livery, colors, spec } = peinture(THREE, gltf, p);
     const { sizeM: size, ...dressed } = AVIONS3D.dress(THREE, gltf, { nom: name, cat, livery, colors, spec });
     sizeM = size;
     return dressed;
@@ -1161,7 +1176,10 @@ window.Suivi3D = (function () {
     if (meteo?.pret()) {
       const o = renderer.shadowMap, auto = o.autoUpdate; o.autoUpdate = false; // les ombres de l'avion se calculent une seule fois, au second passage
       camera.layers.set(1); renderer.render(scene, camera); camera.layers.set(0); o.autoUpdate = auto;
+      const ville = view.regard?.monde ? pilote?.ville?.() : null, dessous = ville?.sous(view.regard.monde[2]); // immeubles et arbres (ville.js)
+      if (ville && !dessous) ville.dessine(renderer, camera, view.regard);
       renderer.resetState(); meteo.poseNuages(view.regard); propre();
+      if (ville && dessous) ville.dessine(renderer, camera, view.regard);
     } else camera.layers.enable(1);
     if (IN && look.mode === 'hublot') { // le soleil entre par le hublot : sa direction dans le repère de la cabine, vue en miroir à droite
       const dir = view.sun.position.clone().normalize(), [l, u, f] = planeAxes(THREE);
@@ -1291,7 +1309,7 @@ window.Suivi3D = (function () {
     m.setSky(night
       ? { 'sky-color': '#0d1422', 'horizon-color': '#33415a', 'fog-color': haze, 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 }
       : { 'sky-color': '#4a8fd4', 'horizon-color': '#dcebf7', 'fog-color': haze, 'sky-horizon-blend': 0.75, 'horizon-fog-blend': 0.6, 'fog-ground-blend': view.meteo?.pret() && !view.sansSol ? 1 : 0.75 }); // au simulateur, la brume est calculée avec la météo
-    ui.attrib.innerHTML = `<a href="https://maplibre.org">MapLibre</a> | ${def.attribution}${opts.relief ? `, ${RELIEF_COPY}` : ''} | ${pilote ? 'Pistes : OurAirports | Villes la nuit : NASA' : 'Avions : '}<span></span>`;
+    ui.attrib.innerHTML = `<a href="https://maplibre.org">MapLibre</a> | ${def.attribution}${opts.relief ? `, ${RELIEF_COPY}` : ''} | ${pilote ? `Pistes : OurAirports | ${window.VILLE ? `${VILLE.COPIE[0].toUpperCase()}${VILLE.COPIE.slice(1)} | ` : ''}Villes la nuit : NASA` : 'Avions : '}<span></span>`;
     updateName();
   }
 
@@ -1737,7 +1755,7 @@ window.Suivi3D = (function () {
     open, close, supported, refreshLook, loadMap, couchesFond, modelFor,
     // Pour le simulateur : hauteur du sol, changement de vue, ruban de couleur, calculs de carte
     outils: {
-      groundAt, DEM_FIN, setMode, makeRibbon, mercX, mercY, lonOf, latOf, perMetre, pixel: () => view.pxm,
+      groundAt, DEM_FIN, peinture, setMode, makeRibbon, mercX, mercY, lonOf, latOf, perMetre, pixel: () => view.pxm,
       oeil: () => regard().oeil, distance: () => (inside() ? sizeM : cam.dist), racine: () => ui.root, places: () => view.seats, mode: () => look.mode, taille: () => sizeM, recentre: () => { cam.azTo = 0; cam.angleTo = 9; cam.distTo = startDist(); },
     },
     // Où en est l'avion suivi : le simulateur peut prendre les commandes à cet instant
