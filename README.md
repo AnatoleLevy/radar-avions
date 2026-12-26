@@ -373,13 +373,13 @@ Comment c'est fait (tout est gratuit, sans clé ni compte) :
   il est plus lourd. Ici il n'y en a qu'un seul, à orienter et à éclairer avec soin.
 - **Le relief** vient de [Mapterhorn](https://mapterhorn.com/attribution) (données publiques ouvertes).
 - **Les avions 3D** (dossier `public/modeles/`, format glTF) ont été créés pour ce projet et sont libres
-  de droits (CC0). Les 45 avions de ligne, les 12 avions de combat et les 4 grands jets d'affaires
-  (Global 7500 et 8000, Gulfstream G650, G700 et G800) ont été mesurés sur des photos et des plans, puis comparés
-  à ces photos : ils sont proches du vrai avion, sans en être la copie exacte. Les autres jets, les petits avions, les
+  de droits (CC0). Les 45 avions de ligne, les 12 avions de combat et les 16 jets d'affaires
+  (Global, Challenger, Gulfstream, Falcon, Citation, Phenom, Hawker et Learjet) ont été mesurés sur des photos et des plans,
+  puis comparés à ces photos : ils sont proches du vrai avion, sans en être la copie exacte. Les petits avions, les
   hélicoptères et les avions de transport militaires viennent d'une méthode plus ancienne, moins précise.
   Le Global 8000 est un Global 7500 amélioré : même forme, même code sur la carte (GL7T). Pour modifier un avion de ligne : change
   les mesures dans `outils/modeles3d.mjs`, puis lance `node outils/modeles3d.mjs a350` (ou un autre nom de fichier).
-  Les grands jets d'affaires : `outils/jets.mjs`, avec le même programme. Pour un avion de combat : sa forme est dans `outils/chasse/`, et le programme est `outils/chasseurs.mjs`. Augmente ensuite le nombre `MODELES` dans `public/avions3d.js`, sinon les
+  Les jets d'affaires : `outils/jets.mjs`, avec le même programme. Pour un avion de combat : sa forme est dans `outils/chasse/`, et le programme est `outils/chasseurs.mjs`. Augmente ensuite le nombre `MODELES` dans `public/avions3d.js`, sinon les
   navigateurs gardent les anciens pendant un jour.
 - **Les cockpits** (fichiers `public/modeles/cabine-….glb`) sont aussi créés pour ce projet et libres de droits (CC0).
   Les formes sont dans `outils/cabines3d.mjs` ; la lumière du ciel y est calculée à l'avance, comme pour un dessin

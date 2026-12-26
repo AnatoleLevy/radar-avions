@@ -58,7 +58,8 @@ export const MOTEURS = {
   trent5: { df: 2.47, n: 26, cone: 'spirale' }, trent7: { df: 2.47, n: 26, cone: 'spirale' }, trent70: { df: 2.84, n: 20, cone: 'spirale' }, trent9: { df: 2.95, n: 24, cone: 'spirale' }, trentxwb: { df: 3.0, n: 22, cone: 'spirale' },
   rb211: { df: 1.88, n: 22, cone: 'spirale' }, cf3410: { df: 1.35, n: 24, cone: 'virgule' }, cf348: { df: 1.17, n: 28, cone: 'virgule' }, cf343: { df: 1.12, n: 28, cone: 'virgule' },
   jt8d: { df: 1.25, n: 34, cone: 'spirale' }, ae3007: { df: 0.98, n: 24, cone: 'spirale' },
-  passport: { df: 1.32, n: 18, cone: 'spirale' }, br725: { df: 1.27, n: 24, cone: 'spirale' }, pearl700: { df: 1.31, n: 24, cone: 'spirale' },
+  fj44: { df: 0.6, n: 20, cone: 'spirale' }, pw545: { df: 0.82, n: 24, cone: 'spirale' }, pw535: { df: 0.7, n: 20, cone: 'spirale' }, tfe731: { df: 0.73, n: 28, cone: 'spirale' },
+  pw307: { df: 0.83, n: 22, cone: 'spirale' }, cfe738: { df: 0.9, n: 28, cone: 'spirale' }, htf7350: { df: 0.87, n: 22, cone: 'spirale' }, br710: { df: 1.22, n: 24, cone: 'spirale' }, passport: { df: 1.32, n: 18, cone: 'spirale' }, br725: { df: 1.27, n: 24, cone: 'spirale' }, pearl700: { df: 1.31, n: 24, cone: 'spirale' },
 };
 // Toutes les mesures d'un réacteur, avec des valeurs courantes quand elles ne sont pas données.
 // x, y : centre ; s : lèvre d'entrée d'air ; d : diamètre maximal du capot ; l : longueur totale, cône arrière compris.
