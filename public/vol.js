@@ -262,9 +262,9 @@ globalThis.VOL = (function () {
   const TRANCHES = [[0.2, 0.2], [0.5, 0.18], [0.82, 0.12]]; // place le long de la demi-aile, part de la portance
 
   // ---------------------------------------------------------------------
-  // Air qui bouge. meteo : { dir (d'où vient le vent, degrés), vit et raf (nœuds), turb (m/s) }
+  // Air qui bouge. meteo : { dir (d'où vient le vent, degrés), vit et raf (nœuds), turb (m/s), mu (adhérence : 1 piste sèche, 0,76 mouillée, 0,5 enneigée) }
   // ---------------------------------------------------------------------
-  const CALME = { dir: 0, vit: 0, raf: 0, turb: 0 };
+  const CALME = { dir: 0, vit: 0, raf: 0, turb: 0, mu: 1 };
   function air(v, dt) {
     const M = v.meteo, A = v.vent, h = Math.max(2, v.h + 3), W = M.vit * KT;
     // Vent moyen : freiné par le sol, plus fort et un peu tourné en montant
@@ -481,8 +481,8 @@ globalThis.VOL = (function () {
       // Pneu : il roule vers l'avant, il accroche de côté
       const braque = i === 0 ? v.braque : 0, c = Math.cos(braque), si = Math.sin(braque);
       let t = [0, 1, 2].map((j) => F[j] * c + R[j] * si); t = norme(ajoute(t, -dot(t, n), n));
-      const co = croix(t, n), vl = dot(vp, t), vc = dot(vp, co), frein = i || !train ? a.frein * v.freinK * (herbe ? 0.65 : 1) : 0;
-      let fl = -(train ? (herbe ? 0.05 : 0.014) + frein : 0.42) * clamp(vl / 0.3, -1, 1), fc = -(i ? 0.72 : 0.6) * (herbe ? 0.7 : 1) * clamp(vc / Math.max(0.35, 0.11 * Math.abs(vl)), -1, 1);
+      const co = croix(t, n), vl = dot(vp, t), vc = dot(vp, co), frein = i || !train ? a.frein * v.freinK * (herbe ? 0.65 : 1) * v.meteo.mu : 0;
+      let fl = -(train ? (herbe ? 0.05 : 0.014) + frein : 0.42) * clamp(vl / 0.3, -1, 1), fc = -(i ? 0.72 : 0.6) * (herbe ? 0.7 : 1) * (0.4 + 0.6 * v.meteo.mu) * clamp(vc / Math.max(0.35, 0.11 * Math.abs(vl)), -1, 1);
       const l = Math.hypot(fl, fc); if (l > 0.8) { fl *= 0.8 / l; fc *= 0.8 / l; }
       const fw = [0, 1, 2].map((j) => N[i] * (n[j] + fl * t[j] + fc * co[j])), m = croix(b, fw);
       for (let j = 0; j < 3; j++) Fo[j] += fw[j];

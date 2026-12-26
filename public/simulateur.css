@@ -15,9 +15,12 @@ body.simu-page { overflow: hidden; }
 .su-x { flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text-2); cursor: pointer; }
 .su-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .su h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
-.su-corps { display: grid; grid-template-columns: 1.1fr 1.1fr .9fr; gap: 32px; flex: 1; align-content: start; }
+.su-corps { display: grid; grid-template-columns: 1.1fr 1.1fr .9fr; gap: 24px 32px; flex: 1; align-content: start; }
+.su-meteo { grid-column: 1 / 3; grid-row: 2; } .su-regl { grid-row: 1 / 3; grid-column: 3; }
+.su-ciel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; } .su-ciel .su-vent { margin-top: 0; } .su-ciel .su-vent:first-child { grid-column: 1 / -1; }
+.su-temps { margin-top: 0; }
 .su-avions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.su-avions button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; border: 1px solid transparent; border-radius: 10px; background: var(--surface-2); color: var(--text-2); cursor: pointer; min-width: 0; }
+.su-avions button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 6px 8px; border: 1px solid transparent; border-radius: 10px; background: var(--surface-2); color: var(--text-2); cursor: pointer; min-width: 0; }
 .su-avions .ic svg { display: block; width: 40px; height: 40px; fill: currentColor; }
 .su-avions button.on .ic { color: var(--accent); }
 .su-avions b { font-size: 12.5px; font-weight: 500; text-align: center; line-height: 1.2; }
@@ -41,6 +44,7 @@ body.simu-page { overflow: hidden; }
 .su-mode button { height: 36px; font-size: 13.5px; }
 .su-vent { margin-top: 14px; } .su-vent > span { display: block; margin-bottom: 5px; font-size: 12.5px; color: var(--text-2); } .su-vent .su-mode { margin-top: 0; }
 .su-note { min-height: 18px; margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--warn-text); }
+.sm-pause .su-vent + .switch { margin-top: 10px; }
 .su-opts .switch, .sm-pause .switch { align-items: flex-start; padding: 7px 0; font-size: 14px; }
 .su-opts small, .sm-pause .switch small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--muted); }
 .sm-touches { display: grid; gap: 6px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line-soft); }
@@ -51,10 +55,11 @@ body.simu-page { overflow: hidden; }
 .su-go { display: block; width: min(360px, 100%); height: 50px; margin: 0 auto; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 16.5px; font-weight: 600; cursor: pointer; }
 .su-go:hover { filter: brightness(1.06); }
 .su-go:disabled { opacity: .5; cursor: default; }
-@media (max-width: 980px) { .su-corps { grid-template-columns: 1fr 1fr; } .su-regl { grid-column: 1 / -1; } .su-regl .sm-touches { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 981px) { .su header p { max-width: none; } .su-corps { row-gap: 16px; } .su-ciel .su-vent:first-child > span { display: none; } }
+@media (max-width: 980px) { .su-corps { grid-template-columns: 1fr 1fr; } .su-regl { grid-column: 1 / -1; grid-row: auto; } .su-regl .sm-touches { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 680px) {
   .su { padding: calc(14px + var(--safe-t)) 14px 0; }
-  .su-corps { grid-template-columns: 1fr; gap: 24px; }
+  .su-corps { grid-template-columns: 1fr; gap: 24px; } .su-meteo { grid-column: auto; grid-row: auto; } .su-ciel { gap: 12px; }
   .su-avions { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .su-avions button { padding: 8px 2px; } .su-avions .ic svg { width: 32px; height: 32px; } .su-avions b { font-size: 11px; }
   .su-champ select, .su-cherche input { font-size: 16px; } /* en dessous, l'iPhone zoome tout seul */

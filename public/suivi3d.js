@@ -665,7 +665,7 @@ window.Suivi3D = (function () {
     }
     const level = pose.ground || Math.abs(pose.vs) < 100;
     const slope = Math.atan2(pose.vs * FT_TO_M / 60, Math.max(25, (pose.gs || 0) * KT_MS)) / RAD * pose.air;
-    return { ...dataSlow, roulis: pose.roll, assiette: pilote ? pilote.assiette() : clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: (pilote ? pose.vi : pose.gs) || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0, lat: pose.lat, lon: pose.lon, train: view.gearOut, arrete: view.power < 0.01,
+    return { ...dataSlow, pluie: pilote?.pluie?.(), roulis: pose.roll, assiette: pilote ? pilote.assiette() : clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: (pilote ? pose.vi : pose.gs) || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0, lat: pose.lat, lon: pose.lon, train: view.gearOut, arrete: view.power < 0.01,
       altTxt: pose.ground ? 'Au sol' : vAlt(Math.round(pose.alt))[0], vitTxt: vSpeed(pilote ? pose.vi : pose.gs)[0], vsTxt: pose.ground ? '—' : vVRate(level ? 0 : Math.round(pose.vs / 10) * 10)[0] };
   }
 
@@ -765,12 +765,13 @@ window.Suivi3D = (function () {
     scene.add(plane);
     const marks = new THREE.Group(); // trait vertical et cercle : où se trouve l'avion au-dessus du sol
     scene.add(marks);
-    return { scene, camera, plane, sun, marks };
+    return { scene, camera, plane, sun, marks, hemi: sky };
   }
 
   // Lumière : le vrai soleil, à cette heure et à cet endroit (formules simplifiées, à 1° près).
   // Très bas ou couché, il est remonté : l'avion doit rester bien visible.
   function placeSun() {
+    if (view.meteo?.pret()) return; // au simulateur, la météo (meteo3d.js) règle elle-même la lumière
     const d = Date.now() / 86400000 - 10957.5; // jours depuis le 1er janvier 2000 à midi
     const g = (357.529 + 0.98560028 * d) * RAD;
     const l = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, tiltE = 23.439 * RAD;
@@ -1046,7 +1047,7 @@ window.Suivi3D = (function () {
       shadow.rotation.z = -pose.hdg * RAD;
       const size = sizeM * 1.16 * (1 + down / 900);
       shadow.scale.set(size, size, 1);
-      shadow.material.opacity = 0.5 * k;
+      shadow.material.opacity = 0.5 * k * (view.direct ?? 1);
     }
   }
   function blink(ts, D, grow) {
@@ -1103,6 +1104,13 @@ window.Suivi3D = (function () {
     return dressed;
   }
 
+  // L'œil, par rapport à l'avion (m), et la direction du regard : droite, haut, avant
+  function regard() {
+    const { tilt, bearing: b } = view, IN = inside() && view.in, sf = Math.sin(tilt), cf = Math.cos(tilt), sb = Math.sin(b), cb = Math.cos(b);
+    const [R, U, F] = IN ? [IN.right, IN.up, IN.fwd].map((q) => q.toArray()) : [[cb, -sb, 0], [cf * sb, cf * cb, sf], [sf * sb, sf * cb, -cf]];
+    return { R, U, F, oeil: IN ? IN.pos.toArray() : ['x', 'y', 'z'].map((a, i) => focus[a] - cam.dist * F[i]) };
+  }
+
   function drawScene(gl, args) {
     const { THREE, renderer, scene, camera, plane } = view;
     if (!pose || !pose.z || !renderer) return;
@@ -1138,7 +1146,7 @@ window.Suivi3D = (function () {
     view.trail.scale.set(ratio, ratio, opts.k);
     view.pxm = (2 * Math.tan(args.fov / 2)) / box.full; // taille d'un pixel, en mètres, à 1 mètre de distance
     for (const r of [view.pastRibbon, view.oldRibbon, view.liveRibbon]) r.material.uniforms.px.value = view.pxm;
-    if (view.wake) { view.wake.uniforms.px.value = view.pxm; view.wake.uniforms.nuit.value = view.night ? 1 : 0; }
+    if (view.wake) { view.wake.uniforms.px.value = view.pxm; view.wake.uniforms.nuit.value = view.nuit ?? (view.night ? 1 : 0); }
     if (!IN) placeMarks(THREE, D, new THREE.Vector3(sf * sb, sf * cb, -cf));
     blink(performance.now(), D, grow);
 
@@ -1148,14 +1156,26 @@ window.Suivi3D = (function () {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     renderer.resetState();
     renderer.setViewport(0, 0, w, hgt);
+    // Simulateur : les pistes d'abord, puis les nuages par-dessus, puis l'avion
+    const { meteo } = view, propre = () => { renderer.resetState(); renderer.setViewport(0, 0, w, hgt); };
+    if (meteo?.pret()) {
+      const o = renderer.shadowMap, auto = o.autoUpdate; o.autoUpdate = false; // les ombres de l'avion se calculent une seule fois, au second passage
+      camera.layers.set(1); renderer.render(scene, camera); camera.layers.set(0); o.autoUpdate = auto;
+      renderer.resetState(); meteo.poseNuages(view.regard); propre();
+    } else camera.layers.enable(1);
     if (IN && look.mode === 'hublot') { // le soleil entre par le hublot : sa direction dans le repère de la cabine, vue en miroir à droite
       const dir = view.sun.position.clone().normalize(), [l, u, f] = planeAxes(THREE);
-      view.rooms.hublot.eclaire(new THREE.Vector3(l.dot(dir) * look.side, u.dot(dir), f.dot(dir)), view.sun.color, view.night ? 1 : 0);
+      view.rooms.hublot.eclaire(new THREE.Vector3(l.dot(dir) * look.side, u.dot(dir), f.dot(dir)), sunTint(), view.nuit ?? (view.night ? 1 : 0));
     }
     renderer.render(scene, camera);
-    if (IN && look.mode === 'cockpit') drawPost(gl, w, hgt);
+    if (IN && look.mode === 'cockpit') {
+      if (meteo?.pret()) { renderer.resetState(); meteo.poseGouttes(planeAxes(THREE).map((a) => a.toArray()), (pose.gs || 0) * KT_MS, pilote?.pluie?.().fige ? 0 : 1 / 60); propre(); }
+      drawPost(gl, w, hgt);
+    }
   }
 
+  // Soleil qui entre dans la cabine : caché par les nuages, il n'éclaire presque plus
+  const sunTint = () => (view.direct == null ? view.sun.color : (view.tint ||= view.sun.color.clone()).copy(view.sun.color).multiplyScalar(0.05 + 0.95 * view.direct));
   // Cockpit : dessiné par-dessus, dans le repère de l'avion (au centimètre près, même loin de tout), avec sa propre lumière
   function drawPost(gl, w, hgt) {
     const { THREE, renderer, plane, camera, sun } = view, room = view.rooms.cockpit, cam3 = room.camera, near = 0.03, far = 60;
@@ -1167,7 +1187,7 @@ window.Suivi3D = (function () {
     cam3.projectionMatrix.elements[14] = (2 * far * near) / (near - far);
     cam3.projectionMatrixInverse.copy(cam3.projectionMatrix).invert();
     const dir = sun.position.clone().normalize(), axes = planeAxes(THREE);
-    room.eclaire(new THREE.Vector3(...axes.map((a) => a.dot(dir))), sun.color, view.night ? 1 : 0);
+    room.eclaire(new THREE.Vector3(...axes.map((a) => a.dot(dir))), sunTint(), view.nuit ?? (view.night ? 1 : 0));
     const { toneMapping } = renderer;
     renderer.toneMapping = THREE.AgXToneMapping; // rendu proche d'une photo : couleurs douces, soleil jamais brûlé
     renderer.clearDepth();
@@ -1183,6 +1203,7 @@ window.Suivi3D = (function () {
     return {
       id: 'ciel', type: 'custom', renderingMode: '2d',
       onAdd(_, gl) {
+        view.meteo?.installe(gl); // avant le premier dessin du sol
         prog = gl.createProgram();
         gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, `#version 300 es
           uniform vec3 R, U, F; uniform vec4 k; out vec3 v;
@@ -1197,12 +1218,15 @@ window.Suivi3D = (function () {
       },
       render(gl, args) {
         if (!view?.sky || !gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
-        const { tilt, bearing: b } = view, IN = inside() && view.in, sf = Math.sin(tilt), cf = Math.cos(tilt), sb = Math.sin(b), cb = Math.cos(b);
-        const [R, U, F] = IN ? [IN.right, IN.up, IN.fwd].map((q) => q.toArray()) : [[cb, -sb, 0], [cf * sb, cf * cb, sf], [sf * sb, sf * cb, -cf]];
-        const ty = Math.tan(args.fov / 2);
+        const IN = inside() && view.in, vers = regard(), { R, U, F } = vers, ty = Math.tan(args.fov / 2);
+        const k = [pad.left / box.total, IN ? 0 : (pad.bottom - pad.top) / box.full, (ty * gl.drawingBufferWidth) / gl.drawingBufferHeight, ty];
+        if (view.meteo?.pret() && pose?.z) { // simulateur : ciel, nuages et brume du moment (meteo3d.js)
+          view.regard = Object.assign(vers, { k, dedans: Boolean(IN), px: 1 / (512 * 2 ** view.m.getZoom() * view.s), ...pilote?.phare?.() });
+          if (view.meteo.dessineCiel(args, view.regard, view.m.terrain)) return;
+        }
         gl.useProgram(prog);
         gl.uniform3fv(at.R, R); gl.uniform3fv(at.U, U); gl.uniform3fv(at.F, F);
-        gl.uniform4f(at.k, pad.left / box.total, IN ? 0 : (pad.bottom - pad.top) / box.full, (ty * gl.drawingBufferWidth) / gl.drawingBufferHeight, ty);
+        gl.uniform4fv(at.k, k);
         for (const n of ['brume', 'bas', 'haut']) gl.uniform3fv(at[n], view.sky[n]);
         gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
         gl.bindVertexArray(vao);
@@ -1266,8 +1290,8 @@ window.Suivi3D = (function () {
     view.sky = { brume: rgb(night ? '#33415a' : haze), bas: rgb(night ? '#33415a' : '#dcebf7'), haut: rgb(night ? '#0d1422' : '#4a8fd4') };
     m.setSky(night
       ? { 'sky-color': '#0d1422', 'horizon-color': '#33415a', 'fog-color': haze, 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 }
-      : { 'sky-color': '#4a8fd4', 'horizon-color': '#dcebf7', 'fog-color': haze, 'sky-horizon-blend': 0.75, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 });
-    ui.attrib.innerHTML = `<a href="https://maplibre.org">MapLibre</a> | ${def.attribution}${opts.relief ? `, ${RELIEF_COPY}` : ''} | ${pilote ? 'Pistes : OurAirports' : 'Avions : '}<span></span>`;
+      : { 'sky-color': '#4a8fd4', 'horizon-color': '#dcebf7', 'fog-color': haze, 'sky-horizon-blend': 0.75, 'horizon-fog-blend': 0.6, 'fog-ground-blend': view.meteo?.pret() && !view.sansSol ? 1 : 0.75 }); // au simulateur, la brume est calculée avec la météo
+    ui.attrib.innerHTML = `<a href="https://maplibre.org">MapLibre</a> | ${def.attribution}${opts.relief ? `, ${RELIEF_COPY}` : ''} | ${pilote ? 'Pistes : OurAirports | Villes la nuit : NASA' : 'Avions : '}<span></span>`;
     updateName();
   }
 
@@ -1489,6 +1513,9 @@ window.Suivi3D = (function () {
     if (!S.length) return;
     if (pilote) pilote.avance(Math.min(real, 0.1), pose); else advance(dt, real);
     if (inside()) { moveInside(dt); roomFor(look.mode).maj(cockpitData(ts), ts); } else moveCamera(dt);
+    pilote?.apres?.(Math.min(real, 0.1));
+    if (view.meteo?.pret() && !view.sansSol && ts - view.shownAt > 4000 && !view.meteo.sols()) { view.sansSol = true; applyGround(); } // le sol n'a pas accepté nos lignes : brume habituelle de MapLibre
+    if (view.meteo?.pret() && !view.m.repaint) view.m.repaint = true; // redessinée à chaque image : nuages et pluie bougent même quand l'avion est immobile
     growTrail(ts);
     growWake();
     AVIONS3D.turnEngines(view, powerNow(), dt, inside());
@@ -1521,6 +1548,8 @@ window.Suivi3D = (function () {
   const PACE = { suivi: { every: 2000, fps: 28, gain: 1.25, step: 0.7 }, vol: { every: 1000, fps: 50, gain: 1.07, step: 0.84 } };
   const freshSmooth = () => ({ at: 0, n: 0, bad: 0, trial: null, notBefore: pilote ? 2500 : 5000 });
   const sharpest = () => Math.min(devicePixelRatio || 1, 2);
+  // Simulateur : nuages et brume se calculent pour chaque point de l'image. Sur un grand écran très fin, on part de 3 millions de points
+  const flightStart = () => flightRatio || Math.max(1, Math.sqrt(3e6 / Math.max(1, innerWidth * innerHeight)));
   function keepSmooth(ts) {
     const pace = pilote ? PACE.vol : PACE.suivi;
     smooth.n++;
@@ -1578,10 +1607,10 @@ window.Suivi3D = (function () {
       container: ui.map, interactive: false, attributionControl: false,
       style: { version: 8, sources: {}, layers: [{ id: 'vide', type: 'background', paint: { 'background-color': '#0b0d10' } }] },
       center: [p.ac.lon, p.ac.lat], zoom: 10, maxPitch: 180, maxZoom: 24, centerClampedToGround: false,
-      canvasContextAttributes: { antialias: true }, pixelRatio: Math.min(sharpest(), (pilote && flightRatio) || 2), fadeDuration: 200,
+      canvasContextAttributes: { antialias: true }, pixelRatio: Math.min(sharpest(), pilote ? flightStart() : 2), fadeDuration: 200,
     });
     const o = { x: S[0].x, y: S[0].y, s: perMetre(S[0].lat) };
-    view = { m, THREE, L3, ...buildScene(THREE), groundIds: [], tilt: 1, bearing: 0, s: o.s, eye: 1000, pxm: 0.001, origin: o, startT: T, past: [], live: [] };
+    view = { m, THREE, L3, meteo: pilote?.meteo?.(THREE) || null, ...buildScene(THREE), groundIds: [], tilt: 1, bearing: 0, s: o.s, eye: 1000, pxm: 0.001, origin: o, startT: T, past: [], live: [] };
     Object.assign(view, dressModel(THREE, gltf, p, name));
     // Ombres de l'avion sur lui-même (aile et dérive sur le fuselage)
     const { shadow } = view.sun, half = sizeM * 0.62;
@@ -1664,6 +1693,8 @@ window.Suivi3D = (function () {
       view.blur?.map.dispose();
       view.livery?.jette();
       view.wake?.jette();
+      view.m.repaint = false;
+      view.meteo?.jette();
       for (const r of Object.values(view.rooms || {})) r.jette();
       view.sun.shadow.map?.dispose();
       if (view.renderer) view.renderer.dispose();
@@ -1707,7 +1738,7 @@ window.Suivi3D = (function () {
     // Pour le simulateur : hauteur du sol, changement de vue, ruban de couleur, calculs de carte
     outils: {
       groundAt, DEM_FIN, setMode, makeRibbon, mercX, mercY, lonOf, latOf, perMetre, pixel: () => view.pxm,
-      racine: () => ui.root, places: () => view.seats, mode: () => look.mode, taille: () => sizeM, recentre: () => { cam.azTo = 0; cam.angleTo = 9; cam.distTo = startDist(); },
+      oeil: () => regard().oeil, distance: () => (inside() ? sizeM : cam.dist), racine: () => ui.root, places: () => view.seats, mode: () => look.mode, taille: () => sizeM, recentre: () => { cam.azTo = 0; cam.angleTo = 9; cam.distTo = startDist(); },
     },
     // Où en est l'avion suivi : le simulateur peut prendre les commandes à cet instant
     etat: () => (phase === 'on' && pose && !pilote && !lost ? { lat: pose.lat, lon: pose.lon, z: pose.z, hdg: pose.hdg, gs: pose.gs || 0, vs: pose.vs, roll: pose.roll, ground: pose.ground, height: pose.height } : null),

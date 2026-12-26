@@ -69,7 +69,8 @@ window.CABINE = (function () {
     }`;
   // Vitre : voile et rayures qui s'allument face au soleil, givre autour du petit trou en altitude, reflet de la cabine la nuit
   const VERRE = `
-    uniform sampler2D uTrace; uniform vec3 uOeil, uSol, uSoleil; uniform float uJour, uGivre; varying vec3 vP; varying vec2 vQ;
+    uniform sampler2D uTrace; uniform vec3 uOeil, uSol, uSoleil; uniform float uJour, uGivre; uniform vec3 uPluie; varying vec3 vP; varying vec2 vQ;
+    float hz(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec4 t = texture2D(uTrace, vQ); vec3 V = normalize(vP - uOeil); float face = max(0., dot(V, uSol)), entre = step(.01, uSol.x);
       // Couleurs directement à l'écran : la vitre s'ajoute à l'image déjà dessinée derrière elle
@@ -77,7 +78,15 @@ window.CABINE = (function () {
       vec3 c = vec3(.86, .93, 1.) * uJour * voile + mix(vec3(1.), uSoleil / max(uSoleil.r, .001), .6) * uJour * raye;
       float givre = t.g * uGivre; c += vec3(.86, .93, 1.) * givre * (.03 + .42 * uJour);
       c += vec3(1., .87, .74) * (1. - uJour) * (.03 + .1 * t.b); // la nuit, l'intérieur se reflète dans la vitre
-      gl_FragColor = vec4(c, clamp(.01 + givre * .3 + t.a * .75, 0., 1.));
+      float eau = 0.;
+      // Pluie (simulateur) : gouttes posées à l'arrêt, filets couchés vers l'arrière avec la vitesse. uPluie : force, chemin parcouru, étirement
+      if (uPluie.x > .02) for (int k = 0; k < 3; k++) {
+        float n = k == 0 ? 95. : k == 1 ? 170. : 290.; vec2 g = vec2(vP.z * n * mix(1., .16, uPluie.z), vP.y * n - vP.z * n * .1 * uPluie.z); float rang = hz(vec2(floor(g.y), float(k)));
+        g.x += uPluie.y * (k == 0 ? 1. : .45) * (.6 + rang); vec2 id = floor(g), f = g - id - .5; float h = hz(id + float(k) * 37.); if (h > uPluie.x * .42) continue;
+        float r = .2 + .24 * hz(id + 3.); vec2 e = (f - (vec2(hz(id + 11.), hz(id + 17.)) - .5) * .4) / r; float l = length(e); if (l > 1.) continue;
+        float b = smoothstep(1., .6, l) * (.35 + .65 * smoothstep(.2, 1., l)); c = c * (1. - b * .5) + vec3(.8, .87, .95) * (.05 + .95 * uJour) * b * (.16 + .3 * smoothstep(.5, -.7, e.y)); eau = max(eau, b * .5);
+      }
+      gl_FragColor = vec4(c, clamp(.01 + givre * .3 + t.a * .75 + eau, 0., 1.));
     }`;
 
   // ---------------------------------------------------------------------
@@ -291,12 +300,13 @@ window.CABINE = (function () {
     const { o, jette } = A.fini(U), groupe = new THREE.Group(); groupe.add(o);
     // --- Vitres
     const [t, L, H] = traces(petit), tx = new THREE.DataTexture(t, L, H); tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.generateMipmaps = true; tx.anisotropy = 4; tx.needsUpdate = true;
-    const V = { uTrace: { value: tx }, uOeil: U.uOeil, uSol: U.uSol, uSoleil: U.uSoleil, uJour: { value: 1 }, uGivre: { value: 0 } }, gv = new THREE.BufferGeometry(), pos = [], uv = [];
+    const V = { uTrace: { value: tx }, uOeil: U.uOeil, uSol: U.uSol, uSoleil: U.uSoleil, uJour: { value: 1 }, uGivre: { value: 0 }, uPluie: { value: new THREE.Vector3() } }, gv = new THREE.BufferGeometry(), pos = [], uv = [];
     for (let k = -N; k <= N; k++) for (const [z, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { pos.push(FOND - 0.003, y * b, z * a + k * pas); uv.push((z + 1) / 2, (y + 1) / 2); }
     gv.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gv.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const mv = new THREE.ShaderMaterial({ uniforms: V, vertexShader: 'varying vec3 vP; varying vec2 vQ; void main() { vP = position; vQ = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: VERRE, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), vitre = new THREE.Mesh(gv, mv);
     vitre.frustumCulled = false; vitre.renderOrder = 1001; groupe.add(vitre);
 
+    let vuA = 0; // heure de la dernière image, pour faire glisser les gouttes
     return {
       groupe, oeil, regard: [90 - Math.atan2(avance, D) / RAD, -8], bornes: [66, -50, 45, 44], champ: petit ? 62 : clamp((54 * b) / 0.165, 54, 63),
       // Soleil (direction dans le repère de la cabine, x vers l'extérieur) et ciel. nuit : 0 à 1
@@ -306,7 +316,10 @@ window.CABINE = (function () {
         const entre = Math.max(0, U.uSol.value.x) * j; // le soleil qui entre éclaire aussi toute la cabine
         U.uLampe.value.set(nuit > 0.5 ? '#ffe0c2' : '#fbf8f3').multiplyScalar(0.66 * j + 0.3 * entre + (petit ? 0.035 : 0.075) * nuit);
       },
-      maj(d) { V.uGivre.value = petit ? 0 : doux(24000, 34000, d?.alt || 0); }, // en altitude, il gèle autour du petit trou de la vitre
+      maj(d, ts = 0) {
+        V.uGivre.value = petit ? 0 : doux(24000, 34000, d?.alt || 0); // en altitude, il gèle autour du petit trou de la vitre
+        const p = d?.pluie, q = V.uPluie.value, r = doux(15, 75, p?.v || 0); q.set(p?.k || 0, (q.y + (p && !p.fige ? clamp((ts - vuA) / 1000, 0, 0.1) * (0.05 + 9 * r) : 0)) % 2048, r); vuA = ts;
+      },
       jette() { for (const q of [...jette, tx, gv, mv]) q.dispose(); },
     };
   }

@@ -18,7 +18,7 @@ pas de clé API, rien à payer.
 - Positions des avions (ADS-B) : [adsb.fi](https://adsb.fi), avec secours automatique sur
   [adsb.lol](https://adsb.lol) puis [airplanes.live](https://airplanes.live)
 - Départ / arrivée des vols : [adsbdb.com](https://www.adsbdb.com)
-- Lumières des villes, la nuit, sur le globe et sur l'image du carnet de vols : [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/), image « Black Marble » de 2016
+- Lumières des villes, la nuit, sur le globe, au simulateur et sur l'image du carnet de vols : [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/), image « Black Marble » de 2016
 - Pistes du simulateur de vol (position, longueur, largeur) : [OurAirports](https://ourairports.com), domaine public
 - Orbite de la station spatiale : [celestrak.org](https://celestrak.org), avec secours sur [wheretheiss.at](https://wheretheiss.at)
 - Photos des appareils : [planespotters.net](https://www.planespotters.net) (photographe cité sous chaque photo)
@@ -497,20 +497,29 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   réacteurs, les rebonds, la queue qui frotte. Dans le cockpit, la tête bouge avec les accélérations.
 - **Vent** : « Réel » prend le dernier bulletin de l'aéroport (METAR) et choisit le bout de piste face au vent ; « Calme »
   l'éteint ; « Fort » souffle de travers à 24 nœuds, avec des rafales à 36. Le vent forcit en montant et secoue l'avion.
+- **Météo visible** (`meteo3d.js`) : « Réelle » montre le ciel du dernier bulletin de l'aéroport (nuages, pluie, neige, brume,
+  orage). On peut aussi choisir beau temps, nuages, pluie, orage, brouillard ou neige, au départ ou pendant la pause. Les
+  nuages ont du volume : on vole dessous, dedans et au-dessus, et ils secouent l'avion. La pluie coule sur les vitres, le
+  tonnerre arrive après l'éclair, et la piste mouillée ou enneigée allonge le freinage (environ 30 % et 80 % de plus).
+- **Heure** : « Réelle » place le soleil et la lune comme en ce moment à cet endroit. On peut choisir jour, coucher de soleil
+  ou nuit. La nuit : étoiles, villes éclairées, lumières de piste et phares de l'avion.
+- **Reprise d'un vrai avion** : la météo est celle de l'aéroport le plus proche (90 km au plus), et l'heure est la vraie.
 - **Pièces qui bougent** (`gouvernes.js`) : volets, becs, ailerons, profondeur, direction, aérofreins, train qui se replie,
   amortisseurs, et ailes qui plient avec la portance. Les modèles 3D ne changent pas : les pièces sont repérées à l'ouverture
   d'après le plan de l'aile, puis déplacées par la carte graphique.
 - **Fluidité** : si l'appareil descend sous 50 images par seconde, l'image devient un peu moins fine, par petits pas ; si cela
   n'accélère rien, l'image nette revient. Le vol commence quand les photos du sol sont arrivées (5 secondes d'attente au plus).
-- **Ce qui est vrai** : le relief, les photos du sol, les pistes, le vent au sol du dernier bulletin. **Ce qui est simplifié** :
+- **Ce qui est vrai** : le relief, les photos du sol, les pistes, et ce que dit le dernier bulletin (vent au sol, hauteur et
+  quantité de nuages, visibilité, pluie, neige, orage). **Ce qui est simplifié** : la forme et l'épaisseur des nuages sont
+  estimées, avec le même temps tout autour de l'aéroport ; les lumières de villes suivent une image satellite de 2016 ;
   les réactions sont calculées à partir de chiffres publics et de formules générales, pas des données secrètes des
   constructeurs ; le vent en altitude est estimé ; le carburant ne baisse pas ; il n'y a ni pannes, ni autres avions, ni
   bâtiments en 3D. C'est fait pour s'amuser, pas pour apprendre à piloter.
 - La peinture au sol des pistes et leurs lumières sont dessinées sur un modèle commun : le détail peut différer du vrai.
   Courchevel manque : OurAirports ne donne pas les deux bouts de sa piste.
 - Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».
-- Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/flotte.js` et `public/pistes.json`, chargés seulement à
-  l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
+- Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/meteo3d.js`, `public/flotte.js` et `public/pistes.json`,
+  chargés seulement à l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
 
 ### Écouter le contrôle aérien (ATC)
 
@@ -717,6 +726,7 @@ public/aeroports-carnet.json  aéroports proposés dans le carnet (OurAirports, 
 public/simulateur.js  le simulateur de vol : écran de choix, commandes, pistes, instruments et sons (avec simulateur.css)
 public/vol.js        le modèle de vol du simulateur : forces, rotations, moteurs, vent, roues, et les chiffres des 94 avions
 public/gouvernes.js  les pièces de l'avion qui bougent au simulateur : volets, ailerons, ailes souples, amortisseurs
+public/meteo3d.js    la météo visible du simulateur : nuages, brume, pluie, neige, orage, jour et nuit
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
 public/flotte.js     la liste des avions du hangar et du simulateur
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
