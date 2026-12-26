@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26T00:05:02+01:00",
+  "updated": "2026-12-26T07:37:10+01:00",
   "airports": {
     "EBBR": [
       {
@@ -129,12 +129,20 @@
     ],
     "KEWR": [
       {
+        "date": "2026-12-25T14:52:00-05:00",
+        "title": "Newark : 14 vols annulés et 106 retardés le jour de Noël",
+        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
+        "source": "Patch",
+        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
+        "severity": 1
+      },
+      {
         "date": "2026-12-25T04:51:00+00:00",
         "source": "ABC7 New York",
         "url": "https://abc7ny.com/live-updates/christmas-eve-storm-nyc-flood-watch-heavy-rain-strong-winds/20187751/",
         "severity": 2,
         "title": "Newark : plus de 350 vols annulés dans les 3 aéroports de New York",
-        "summary": "Total du 24 décembre pour JFK, Newark et LaGuardia réunis, à cause du vent et de la pluie. Le temps doit s'améliorer dans la journée du 25."
+        "summary": "Total du 24 décembre pour JFK, Newark et LaGuardia réunis, à cause du vent et de la pluie."
       }
     ],
     "KLGA": [
@@ -169,16 +177,6 @@
         "end": "2026-12-27T23:59:00+11:00"
       }
     ],
-    "CYYZ": [
-      {
-        "date": "2026-12-24T12:00:00-05:00",
-        "title": "Toronto : 146 vols retardés et 27 annulés le 24 décembre",
-        "summary": "Bilan de la mi-journée, alors qu'une tempête touche l'Amérique du Nord. L'aéroport conseille de vérifier son vol et de prévoir plus de temps.",
-        "source": "PAX News",
-        "url": "https://www.paxnews.com/news/airline/christmas-eve-flight-disruptions-mount-severe-weather-sweeps-north-america",
-        "severity": 1
-      }
-    ],
     "KSFO": [
       {
         "date": "2026-12-24T12:00:00-08:00",
@@ -191,11 +189,41 @@
     ],
     "KATL": [
       {
-        "date": "2026-12-25T12:00:00+01:00",
-        "title": "Atlanta : vols perturbés par les tempêtes du 24 décembre",
-        "summary": "L'aéroport fait partie des sites touchés, dans une journée à plus de 7 300 vols retardés dans tout le pays. Le nombre de retards propre à Atlanta n'est pas précisé.",
-        "source": "AirHelp",
-        "url": "https://www.airhelp.com/en/flight-disruptions/atlanta-winter-storms-christmas-eve-flight-delays-25122026/",
+        "date": "2026-12-25T14:52:00-05:00",
+        "title": "Atlanta : 34 vols annulés et 145 retardés le jour de Noël",
+        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
+        "source": "Patch",
+        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
+        "severity": 1
+      }
+    ],
+    "KORD": [
+      {
+        "date": "2026-12-25T14:52:00-05:00",
+        "title": "Chicago O'Hare : 17 vols annulés et 131 retardés le jour de Noël",
+        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
+        "source": "Patch",
+        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
+        "severity": 1
+      }
+    ],
+    "KLAX": [
+      {
+        "date": "2026-12-25T14:52:00-05:00",
+        "title": "Los Angeles : 22 vols annulés et 113 retardés le jour de Noël",
+        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
+        "source": "Patch",
+        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
+        "severity": 1
+      }
+    ],
+    "KDEN": [
+      {
+        "date": "2026-12-25T14:52:00-05:00",
+        "title": "Denver : 115 vols retardés et 8 annulés le jour de Noël",
+        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
+        "source": "Patch",
+        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
         "severity": 1
       }
     ]
