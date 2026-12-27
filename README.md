@@ -385,7 +385,7 @@ Comment c'est fait (tout est gratuit, sans clé ni compte) :
   navigateurs gardent les anciens pendant un jour.
 - **Les cockpits** (fichiers `public/modeles/cabine-….glb`) sont aussi créés pour ce projet et libres de droits (CC0).
   Les formes sont dans `outils/cabines3d.mjs` ; la lumière du ciel y est calculée à l'avance, comme pour un dessin
-  animé. Pour les refaire : `node outils/cabines3d.mjs airbus` (ou `boeing`, `leger`, `helico`, `chasse`, `planeur`),
+  animé. Pour les refaire : `node outils/cabines3d.mjs airbus` (ou `boeing`, `jumbo`, `leger`, `helico`, `chasse`, `planeur`),
   une à trois minutes chacun, ou quelques secondes avec `--brouillon`. Augmente ensuite le nombre `POSTES` dans
   `public/avions3d.js`. Les écrans utilisent la police **B612 Mono** (licence libre OFL), créée avec Airbus pour les cockpits.
 - **Les livrées** sont dans `public/livrees.js` : le site peint l'avion au moment où tu le suis. Les camouflages et les
@@ -485,7 +485,7 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   il est, avec sa vitesse et sa peinture. Le vrai vol continue sans toi.
 - **Clavier** : `↑ ↓` monter et descendre, `← →` tourner, `Z S` gaz, `W X` palonnier (la direction), `I K` compensateur,
   `F D` volets, `G` train, `Espace` freins (aérofreins en vol), `A` vitesse automatique, `L` guide d'atterrissage, `C` vue,
-  `M` son, `R` recommencer, `P` pause.
+  `V` regarder les commandes (dans le cockpit), `M` son, `R` recommencer, `P` pause.
 - **Téléphone et tablette** : manche à droite, gaz à gauche, et un bouton pour chaque commande.
 - **Guide d'atterrissage** : une flèche mène à la piste assez longue la plus proche, puis des cadres bleus dessinent la bonne
   pente. Les quatre feux à côté de la piste marchent comme les vrais : deux blancs et deux rouges, c'est la bonne hauteur.
@@ -517,19 +517,26 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   Eux ne te voient pas, et les toucher ne fait rien.
 - **Écran dégagé** : sur ordinateur, les boutons et la manette s'effacent quand la souris ne bouge plus, et reviennent dès
   qu'elle bouge. Au cockpit, les valeurs du haut s'effacent aussi : tout se lit sur les écrans de l'avion.
+- **Cockpit vivant** (`cockpit.js`) : le manche ou le volant, les pédales, les manettes de gaz, les inverseurs, les volets, les
+  aérofreins, le frein de parc, le levier du train et les roues du compensateur suivent le vol. Chaque famille garde ses
+  habitudes : sur Airbus, le petit manche ne bouge que sous ta main et les manettes restent dans leur cran en vitesse
+  automatique ; sur Boeing et avion léger, le volant suit les gouvernes et tremble près du décrochage. Les voyants, les boutons
+  et l'écran des moteurs disent l'état de l'avion. Le bouton « Commandes » (touche `V`) tourne la tête vers elles.
+  En suivi d'un vrai vol et au hangar, elles restent au repos : l'avion ne transmet pas leur position.
 - **Pièces qui bougent** (`gouvernes.js`) : volets, becs, ailerons, profondeur, direction, aérofreins, train qui se replie,
   amortisseurs, et ailes qui plient avec la portance. Les modèles 3D ne changent pas : les pièces sont repérées à l'ouverture
   d'après le plan de l'aile, puis déplacées par la carte graphique. À pleins gaz, les chasseurs crachent leur flamme.
 - **Fluidité** : si l'appareil descend sous 50 images par seconde, l'image devient un peu moins fine, par petits pas ; si cela
   n'accélère rien, l'image nette revient. Le vol commence quand les photos du sol sont arrivées (5 secondes d'attente au plus).
-- **Ce qui est vrai** : le relief, les photos du sol, les pistes, la place et la hauteur des immeubles quand OpenStreetMap les
-  connaît, les avions autour de toi, et ce que dit le dernier bulletin (vent au sol, hauteur et
-  quantité de nuages, visibilité, pluie, neige, orage). **Ce qui est simplifié** : la forme et l'épaisseur des nuages sont
-  estimées, avec le même temps tout autour de l'aéroport ; les lumières de villes suivent une image satellite de 2016 ;
-  les réactions sont calculées à partir de chiffres publics et de formules générales, pas des données secrètes des
-  constructeurs ; le vent en altitude est estimé ; les façades, la place de chaque arbre et les hauteurs inconnues sont
-  inventées ; les autres monuments restent des blocs simples ; le carburant ne baisse pas et rien ne tombe en panne. C'est
-  fait pour s'amuser, pas pour apprendre à piloter.
+- **Ce qui est vrai** : le relief, les photos du sol, les pistes, la place et la hauteur des immeubles quand OpenStreetMap
+  les connaît, les avions autour de toi, et ce que dit le dernier bulletin (vent au sol, hauteur et quantité de nuages,
+  visibilité, pluie, neige, orage). **Ce qui est simplifié** : la forme et l'épaisseur des nuages sont estimées, avec le
+  même temps tout autour de l'aéroport ; les lumières de villes suivent une image satellite de 2016 ; les réactions sont
+  calculées à partir de chiffres publics et de formules générales, pas des données secrètes des constructeurs ; le vent en
+  altitude est estimé ; les façades, la place de chaque arbre et les hauteurs inconnues sont inventées ; les autres
+  monuments restent des blocs simples ; il y a cinq cockpits types, un par famille d'avions, et leurs boutons ne se cliquent
+  pas ; les petits cadrans d'huile et de carburant montrent une valeur normale ; le carburant ne baisse pas et rien ne tombe
+  en panne. C'est fait pour s'amuser, pas pour apprendre à piloter.
 - La peinture au sol des pistes et leurs lumières sont dessinées sur un modèle commun : le détail peut différer du vrai.
   Courchevel manque : OurAirports ne donne pas les deux bouts de sa piste.
 - Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».

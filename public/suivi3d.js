@@ -592,9 +592,19 @@ window.Suivi3D = (function () {
   // Écran étroit : champ plus large en hauteur, pour garder assez de vue sur les côtés
   const baseFov = (room) => { const r = (box.total - box.left) / box.full; return r >= 1.1 ? room.champ : Math.min(84, room.champ * lerp(1.32, 1, clamp((r - 0.45) / 0.65, 0, 1))); };
   function lookHome() {
+    glance = 0;
     const { regard } = roomFor(look.mode);
     look.yawTo = regard[0] * (look.mode === 'hublot' ? look.side : 1); look.pitchTo = regard[1]; look.fovTo = look.base;
   }
+  // Coup d'œil aux commandes du poste, l'une après l'autre, puis retour devant (bouton du simulateur)
+  let glance = 0;
+  function lookAtControls() {
+    const L = look.mode === 'cockpit' ? roomFor('cockpit').regards : [];
+    glance = (glance + 1) % (L.length + 1);
+    if (!glance) lookHome(); else { const [, yaw, pitch, zoom] = L[glance - 1]; Object.assign(look, { yawTo: yaw, pitchTo: pitch, fovTo: look.base / zoom }); }
+    syncControls();
+  }
+  const nextLook = () => { const L = (look.mode === 'cockpit' && view.rooms?.cockpit?.regards) || []; return L.length ? L[glance]?.[0] || 'Devant' : ''; };
   function lookBy(dyaw, dpitch) {
     const { bornes } = roomFor(look.mode), mid = look.mode === 'hublot' ? 90 * look.side : 0;
     // Au hublot, on tourne la tête moins loin vers l'arrière : son propre siège cacherait tout
@@ -675,7 +685,7 @@ window.Suivi3D = (function () {
     }
     const level = pose.ground || Math.abs(pose.vs) < 100;
     const slope = Math.atan2(pose.vs * FT_TO_M / 60, Math.max(25, (pose.gs || 0) * KT_MS)) / RAD * pose.air;
-    return { ...dataSlow, pluie: pilote?.pluie?.(), roulis: pose.roll, assiette: pilote ? pilote.assiette() : clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: (pilote ? pose.vi : pose.gs) || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0, lat: pose.lat, lon: pose.lon, train: view.gearOut, arrete: view.power < 0.01,
+    return { ...dataSlow, pluie: pilote?.pluie?.(), roulis: pose.roll, assiette: pilote ? pilote.assiette() : clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: (pilote ? pose.vi : pose.gs) || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0, lat: pose.lat, lon: pose.lon, train: view.gearOut, arrete: view.power < 0.01, cmd: pilote?.commandes?.(view.rooms?.cockpit?.poste),
       altTxt: pose.ground ? 'Au sol' : vAlt(Math.round(pose.alt))[0], vitTxt: vSpeed(pilote ? pose.vi : pose.gs)[0], vsTxt: pose.ground ? '—' : vVRate(level ? 0 : Math.round(pose.vs / 10) * 10)[0] };
   }
 
@@ -1756,7 +1766,7 @@ window.Suivi3D = (function () {
     // Pour le simulateur : hauteur du sol, changement de vue, ruban de couleur, calculs de carte
     outils: {
       groundAt, DEM_FIN, peinture, setMode, makeRibbon, mercX, mercY, lonOf, latOf, perMetre, pixel: () => view.pxm,
-      oeil: () => regard().oeil, distance: () => (inside() ? sizeM : cam.dist), racine: () => ui.root, places: () => view.seats, mode: () => look.mode, taille: () => sizeM, recentre: () => { cam.azTo = 0; cam.angleTo = 9; cam.distTo = startDist(); },
+      oeil: () => regard().oeil, distance: () => (inside() ? sizeM : cam.dist), racine: () => ui.root, places: () => view.seats, mode: () => look.mode, regarde: lookAtControls, prochain: nextLook, taille: () => sizeM, recentre: () => { cam.azTo = 0; cam.angleTo = 9; cam.distTo = startDist(); },
     },
     // Où en est l'avion suivi : le simulateur peut prendre les commandes à cet instant
     etat: () => (phase === 'on' && pose && !pilote && !lost ? { lat: pose.lat, lon: pose.lon, z: pose.z, hdg: pose.hdg, gs: pose.gs || 0, vs: pose.vs, roll: pose.roll, ground: pose.ground, height: pose.height } : null),

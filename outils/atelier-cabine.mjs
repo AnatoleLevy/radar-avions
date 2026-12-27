@@ -29,7 +29,17 @@ export function T(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
 }
 
 export class Cabine {
-  constructor(nom, { matieres, ciel, yeux }) { Object.assign(this, { nom, matieres, ciel, yeux, pieces: [], panneaux: {}, vitres: [] }); }
+  constructor(nom, { matieres, ciel, yeux }) { Object.assign(this, { nom, matieres, ciel, yeux, pieces: [], panneaux: {}, vitres: [], mobiles: {}, mobile: null }); }
+
+  // Pièce qui bouge (manche, manette, levier…) : tout ce que f dessine est gardé à part. c : son point fixe.
+  // axes : ce qui la fait bouger, dans l'ordre. q : nom de la commande ; r : axe et degrés pour une commande de 1 ;
+  // t : déplacement pour une commande de 1 ; crans : table qui traduit la commande (0, 1, 2… donnent ces valeurs) ;
+  // base : valeur de la commande quand la pièce est dessinée. Une pièce dessinée dans une autre la suit.
+  bouge(nom, c, axes, f) {
+    const avant = this.mobile, rond = (v) => Math.round(v * 1e5) / 1e5;
+    this.mobiles[nom] = { c: c.map(rond), axes: axes.map((a) => ({ ...a, ...(a.r ? { r: a.r.map(rond) } : {}), ...(a.t ? { t: a.t.map(rond) } : {}) })), ...(avant ? { dans: avant } : {}) };
+    this.mobile = nom; f(); this.mobile = avant; return this;
+  }
 
   // Ajoute des faces. Les normales sont adoucies entre faces proches (dur = angle maximal), pondérées par la surface.
   // vers : point que les faces regardent (surfaces ouvertes) ; fin : longueur maximale des arêtes
@@ -52,8 +62,8 @@ export class Cabine {
       }
     });
     if (fin) decoupe(V, fin);
-    this.pieces.push({ mat, ...V });
-    if (miroir) this.pieces.push({ mat, P: V.P.map(mir), N: V.N.map(mir), U: uv ? V.U.map(([a, b]) => [1 - a, b]) : V.U, I: V.I.map((_, i) => V.I[i - (i % 3) + [0, 2, 1][i % 3]]) });
+    this.pieces.push({ mat, mobile: this.mobile, ...V });
+    if (miroir) this.pieces.push({ mat, mobile: this.mobile, P: V.P.map(mir), N: V.N.map(mir), U: uv ? V.U.map(([a, b]) => [1 - a, b]) : V.U, I: V.I.map((_, i) => V.I[i - (i % 3) + [0, 2, 1][i % 3]]) });
     return this;
   }
 
@@ -287,9 +297,12 @@ export async function cuit(C, { rayons = 400, tours = 4 } = {}) {
     await Promise.all(T3); [E, E2] = [E2, E];
   }
   for (const p of L) p.E = lisse(p, E.slice(p.d * 3, (p.d + p.P.length) * 3));
-  // L'œil ne bouge pas, il tourne seulement : ce qu'on ne peut jamais voir est retiré des petites pièces
-  const { lance, h } = tireur({ P, I: Jn, boites, info, ordre }), [ex, ey, ez] = C.yeux, vu = (q) => { const d = [q[0] - ex, q[1] - ey, q[2] - ez]; lance(ex, ey, ez, ...d); return h.f < 0 || h.t > 1 - 0.0025 / Math.hypot(...d); }; let gardes = 0;
+  // L'œil ne bouge pas, il tourne seulement : ce qu'on ne peut jamais voir est retiré des petites pièces.
+  // Les pièces mobiles, elles, restent entières et ne cachent rien : ce qu'il y a derrière se verra quand elles bougeront.
+  const F = []; for (const p of L) if (!C.matieres[p.mat]?.vide && !p.mobile) for (const i of p.I) F.push(i + p.d);
+  const Fn = new Uint32Array(F), { lance, h } = tireur({ P, I: Fn, ...arbre(P, Fn) }), [ex, ey, ez] = C.yeux, vu = (q) => { const d = [q[0] - ex, q[1] - ey, q[2] - ez]; lance(ex, ey, ez, ...d); return h.f < 0 || h.t > 1 - 0.0025 / Math.hypot(...d); }; let gardes = 0;
   for (const p of L) {
+    if (p.mobile) { gardes += p.I.length / 3; continue; }
     const lo = [0, 1, 2].map((a) => Math.min(...p.P.map((q) => q[a]))), hi = [0, 1, 2].map((a) => Math.max(...p.P.map((q) => q[a]))), taille = len(sub(hi, lo)), J2 = [];
     for (let i = 0; i < p.I.length; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => p.P[p.I[i + k]]), m = mul(add(add(a, b), c), 1 / 3), n = cross(sub(b, a), sub(c, a)), dos = dot(n, sub(C.yeux, m)) < 0;
@@ -304,24 +317,25 @@ export async function cuit(C, { rayons = 400, tours = 4 } = {}) {
 }
 
 // =====================================================================
-// Fichier .glb : un objet par matière, positions sur 16 bits, lumière dans COLOR_0 (racine carrée, 1 = 2)
+// Fichier .glb : un objet par matière (et par pièce mobile), positions sur 16 bits, lumière dans COLOR_0 (racine carrée, 1 = 2)
 // =====================================================================
 export function ecrisGlb(C, chemin, extras = {}) {
   const buf = [], vues = [], acc = []; let off = 0;
   const vue = (a, cible, pas) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), r = (4 - (b.length % 4)) % 4; vues.push({ buffer: 0, byteOffset: off, byteLength: b.length, target: cible, ...(pas ? { byteStride: pas } : {}) }); buf.push(b, Buffer.alloc(r)); off += b.length + r; return vues.length - 1; };
-  const noms = [...new Set(C.pieces.map((p) => p.mat))], meshes = [], nodes = [];
-  for (const n of noms) {
+  const cle = (p) => `${p.mat}\n${p.mobile || ''}`, noms = [...new Set(C.pieces.map(cle))], mats = [...new Set(C.pieces.map((p) => p.mat))], meshes = [], nodes = [];
+  for (const id of noms) {
+    const [n, mobile] = id.split('\n');
     const K = n.startsWith('ext') ? 13 : 2.6; // échelle des positions : ce qui est dehors (ailes, capot) va plus loin
-    const L = C.pieces.filter((p) => p.mat === n), nv = L.reduce((s, p) => s + p.P.length, 0), P = new Int16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), dessin = n.startsWith('P:'), E = new Uint8Array(nv * 4), I = [], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let k = 0;
+    const L = C.pieces.filter((p) => cle(p) === id), nv = L.reduce((s, p) => s + p.P.length, 0), P = new Int16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), dessin = n.startsWith('P:'), E = new Uint8Array(nv * 4), I = [], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let k = 0;
     for (const p of L) { for (const i of p.I) I.push(i + k); p.P.forEach((q, i) => { for (let a = 0; a < 3; a++) { const v = Math.round((q[a] / K) * 32767); P[k * 4 + a] = v; lo[a] = Math.min(lo[a], v); hi[a] = Math.max(hi[a], v); N[k * 4 + a] = Math.round(p.N[i][a] * 127); E[k * 4 + a] = p.E ? Math.round(255 * Math.sqrt(clamp(p.E[i * 3 + a] / 2, 0, 1))) : 128; } E[k * 4 + 3] = 255; if (dessin) for (const a of [0, 1]) U[k * 2 + a] = Math.round(65535 * clamp(p.U[i][a], 0, 1)); k++; }); }
     const A = (v, t, c, ty, o = {}) => { acc.push({ bufferView: v, componentType: t, count: c, type: ty, ...o }); return acc.length - 1; };
-    const M = C.matieres[n] || {}, attr = { POSITION: A(vue(P, 34962, 8), 5122, nv, 'VEC3', { normalized: true, min: lo, max: hi }), NORMAL: A(vue(N, 34962, 4), 5120, nv, 'VEC3', { normalized: true }), ...(dessin ? { TEXCOORD_0: A(vue(U, 34962, 4), 5123, nv, 'VEC2', { normalized: true }) } : {}), COLOR_0: A(vue(E, 34962, 4), 5121, nv, 'VEC4', { normalized: true }) };
+    const attr = { POSITION: A(vue(P, 34962, 8), 5122, nv, 'VEC3', { normalized: true, min: lo, max: hi }), NORMAL: A(vue(N, 34962, 4), 5120, nv, 'VEC3', { normalized: true }), ...(dessin ? { TEXCOORD_0: A(vue(U, 34962, 4), 5123, nv, 'VEC2', { normalized: true }) } : {}), COLOR_0: A(vue(E, 34962, 4), 5121, nv, 'VEC4', { normalized: true }) };
     const idx = nv < 65536 ? new Uint16Array(I) : new Uint32Array(I);
-    meshes.push({ name: n, primitives: [{ attributes: attr, indices: A(vue(idx, 34963), nv < 65536 ? 5123 : 5125, I.length, 'SCALAR'), material: meshes.length }] });
-    nodes.push({ mesh: meshes.length - 1, name: n, scale: [K, K, K], mat: { name: n, pbrMetallicRoughness: { baseColorFactor: [...(M.c || [0.2, 0.2, 0.2]), 1], roughnessFactor: M.r ?? 0.7, metallicFactor: M.m ?? 0 } } });
+    meshes.push({ name: n, primitives: [{ attributes: attr, indices: A(vue(idx, 34963), nv < 65536 ? 5123 : 5125, I.length, 'SCALAR'), material: mats.indexOf(n) }] });
+    nodes.push({ mesh: meshes.length - 1, name: mobile ? `${n} ${mobile}` : n, scale: [K, K, K], ...(mobile ? { extras: { mobile } } : {}) });
   }
-  const materials = nodes.map((n) => { const m = n.mat; delete n.mat; return m; });
-  const json = { asset: { version: '2.0', generator: 'Radar Avions, outils/cabines3d.mjs' }, extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'], scene: 0, scenes: [{ nodes: [nodes.length] }], nodes: [...nodes, { name: C.nom, children: nodes.map((_, i) => i), extras: { yeux: C.yeux, panneaux: C.panneaux, ...extras } }], meshes, materials, accessors: acc, bufferViews: vues, buffers: [{ byteLength: off }] };
+  const materials = mats.map((n) => { const M = C.matieres[n] || {}; return { name: n, pbrMetallicRoughness: { baseColorFactor: [...(M.c || [0.2, 0.2, 0.2]), 1], roughnessFactor: M.r ?? 0.7, metallicFactor: M.m ?? 0 } }; });
+  const json = { asset: { version: '2.0', generator: 'Radar Avions, outils/cabines3d.mjs' }, extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'], scene: 0, scenes: [{ nodes: [nodes.length] }], nodes: [...nodes, { name: C.nom, children: nodes.map((_, i) => i), extras: { yeux: C.yeux, panneaux: C.panneaux, ...(Object.keys(C.mobiles).length ? { mobiles: C.mobiles } : {}), ...extras } }], meshes, materials, accessors: acc, bufferViews: vues, buffers: [{ byteLength: off }] };
   let j = Buffer.from(JSON.stringify(json)); j = Buffer.concat([j, Buffer.alloc((4 - (j.length % 4)) % 4, 32)]);
   const b = Buffer.concat(buf), t = Buffer.alloc(12), h1 = Buffer.alloc(8), h2 = Buffer.alloc(8); t.writeUInt32LE(0x46546c67, 0); t.writeUInt32LE(2, 4); t.writeUInt32LE(28 + j.length + b.length, 8); h1.writeUInt32LE(j.length, 0); h1.writeUInt32LE(0x4e4f534a, 4); h2.writeUInt32LE(b.length, 0); h2.writeUInt32LE(0x004e4942, 4);
   const f = Buffer.concat([t, h1, j, h2, b]); writeFileSync(chemin, f); return f.length;

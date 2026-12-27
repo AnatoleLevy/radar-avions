@@ -93,7 +93,7 @@ window.AVIONS3D = (function () {
   // Les avions de ligne ont deux postes : manche en forme de volant (Boeing et autres), minimanche sur le côté (Airbus)
   const VOLANT = /^(b7|b38|b39|b37|b52|b1$|b2$|kc135|e3|p3|cargo4|md80|tri|e1|e2|turboprop|at45|dh8d|bimoteur|twinotter|bizjet|cl60|citation|c56x|h25b|lj35|phenom|learjet|gulf|g650|glob|crj|rearjet|b146)/;
   const postOf = ({ genre, name }) => (genre === 'ligne' ? (/^b74/.test(name) ? 'jumbo' : VOLANT.test(name) ? 'boeing' : 'airbus') : name === 'glider' ? 'planeur' : genre);
-  const POSTES = 5; // à augmenter quand les fichiers « cabine-… » changent (voir MODELES)
+  const POSTES = 6; // à augmenter quand les fichiers « cabine-… » changent (voir MODELES)
   const loadPost = (L3, seats) => Promise.all([new L3.GLTFLoader().loadAsync(`modeles/cabine-${postOf(seats)}.glb?v=${POSTES}`), loadCockpit()]).then(([gltf]) => gltf);
   // Cockpit prêt à dessiner. « hidden » : les morceaux de l'avion à cacher quand on est assis dedans
   function buildRoom(THREE, gltf, { root, seats, spinning }) {

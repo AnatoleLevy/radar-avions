@@ -8,12 +8,16 @@
 //  Les écrans et les cadrans affichent uniquement ce que l'avion transmet (position, altitude, vitesse
 //  par rapport au sol, cap, montée) ou l'heure. Ce qui n'est pas transmis reste vide ou en tirets.
 //
+//  Manche, manettes, leviers et voyants sont des pièces à part. Dans le simulateur, ils suivent le vol : d.cmd
+//  (commandes, de simulateur.js) les fait bouger. Quand on suit un vrai avion, personne ne transmet ce que font
+//  ses pilotes : tout reste au repos, sauf le levier du train, qui va avec les trois lampes.
+//
 //  Repère, en mètres : x vers la gauche de l'avion, y vers le haut, z vers l'avant.
 // =====================================================================
 'use strict';
 
 window.COCKPIT = (function () {
-  const RAD = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const RAD = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
   const toile = (l, h) => { const c = document.createElement('canvas'); c.width = Math.round(l); c.height = Math.round(h); return c.getContext('2d'); };
   const POLICE = '"IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 
@@ -108,7 +112,7 @@ window.COCKPIT = (function () {
     horizon(x, cx, cy, r, d, 8.2, () => x.roundRect(cx - 148, cy - 172, 296, 344, 34), { ciel: '#1f8ad8', terre: '#8a5a24' });
     ruban(x, 24, 66, 104, 468, d.vitesse || 0, 10, 20, 3.4, false); ruban(x, 464, 66, 104, 468, d.alt, 100, 200, 0.36, true);
     const fen = (g, l, c, t) => { x.fillStyle = '#000'; x.strokeStyle = B; x.lineWidth = 2.6; x.beginPath(); x.rect(g, cy - 30, l, 60); x.fill(); x.stroke(); texte(x, t, g + l / 2, cy + 1, c, B, 'center', 700); }; fen(30, 88, 36, Math.round(d.vitesse || 0)); fen(474, 96, 32, Math.round(d.alt / 10) * 10);
-    texte(x, 'SOL', 76, 46, 20, C); texte(x, `${Math.round(d.vitesse || 0)} kt`, 76, 560, 24, B); texte(x, 'ALT', 516, 46, 20, C); texte(x, 'ft', 516, 560, 24, B);
+    texte(x, d.simule ? 'VIT' : 'SOL', 76, 46, 20, C); texte(x, `${Math.round(d.vitesse || 0)} kt`, 76, 560, 24, B); texte(x, 'ALT', 516, 46, 20, C); texte(x, 'ft', 516, 560, 24, B);
     x.fillStyle = G; x.beginPath(); x.moveTo(586, 150); x.lineTo(610, 150); x.lineTo(634, 220); x.lineTo(634, 380); x.lineTo(610, 450); x.lineTo(586, 450); x.fill(); const yV = (v) => { const a = Math.abs(v) / 1000, k = a < 1 ? a * 58 : a < 2 ? 58 + (a - 1) * 40 : 98 + Math.min(a - 2, 4) * 11; return cy - Math.sign(v) * k; }; for (const v of [-6, -2, -1, 1, 2, 6]) { trait(x, B, 3, [594, yV(v * 1000)], [602, yV(v * 1000)]); texte(x, Math.abs(v), 614, yV(v * 1000), 15); } trait(x, B, 4, [638, cy - (cy - yV(d.vs)) * 0.5], [594, yV(d.vs)]); if (Math.abs(d.vs) > 400) texte(x, Math.round(Math.abs(d.vs) / 50) * 50, 606, d.vs > 0 ? 132 : 470, 20);
     x.save(); x.beginPath(); x.rect(150, 540, 300, 100); x.clip(); const R = 330, yc = 560 + R; x.fillStyle = G; x.beginPath(); x.arc(cx, yc, R, 0, 7); x.fill(); for (let a = Math.floor((d.cap - 30) / 5) * 5; a <= d.cap + 30; a += 5) { const w = (a - d.cap) * RAD, q = a % 10 ? 10 : 18; trait(x, B, 2.6, [cx + Math.sin(w) * R, yc - Math.cos(w) * R], [cx + Math.sin(w) * (R - q), yc - Math.cos(w) * (R - q)]); if (a % 10 === 0) { x.save(); x.translate(cx + Math.sin(w) * (R - 34), yc - Math.cos(w) * (R - 34)); x.rotate(w); texte(x, (capDe(a) / 10) % 36, 0, 0, a % 30 ? 18 : 25); x.restore(); } } x.restore(); x.strokeStyle = B; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, 560); x.lineTo(cx - 13, 540); x.lineTo(cx + 13, 540); x.closePath(); x.stroke(); texte(x, `${deux(capDe(d.cap), 3)}°`, cx, 622, 24, '#e85bd6'); if (d.sol) texte(x, 'AU SOL', cx, 30, 20, V);
   }
@@ -120,6 +124,41 @@ window.COCKPIT = (function () {
     [['ALTITUDE', d.altTxt], [d.simule ? 'VITESSE' : 'VITESSE SOL', d.vitTxt], ['MONTÉE', d.vsTxt], ['CAP', d.hangar ? '—' : `${deux(capDe(d.cap), 3)}°`]].forEach(([n, v], i) => { const y = 236 + i * 84; texte(x, n, 44, y, 27, B, 'left'); texte(x, v || '—', 596, y, 38, V, 'right'); trait(x, '#20262b', 2, [40, y + 42], [600, y + 42]); });
     trait(x, G, 3, [40, 572], [600, 572]); texte(x, d.hangar ? 'AU HANGAR' : d.simule ? 'SIMULATEUR' : 'SUIVI EN DIRECT', 320, 604, 24, C);
   }
+  // Écran des moteurs, dans le simulateur : poussée, volets, train, aérofreins et messages
+  function moteurs(x, d) { // 640 × 640
+    const c = d.cmd, n = c.moteurs, r = n > 2 ? 62 : 84, pas = n > 2 ? 150 : 230, v = c.helice === 1 ? Math.round((700 + 2000 * c.N) / 10) * 10 : Math.round(20 + 80 * c.N), k = c.helice === 1 ? v / 2700 : v / 100;
+    noir(x);
+    for (let i = 0; i < n; i++) { // un cadran par moteur
+      const cx = 320 + (i - (n - 1) / 2) * pas, cy = 132, a0 = Math.PI * 0.78, a1 = Math.PI * 1.92, a = lerp(a0, a1, clamp(k, 0, 1.04)), g = lerp(a0, a1, clamp(c.helice === 1 ? c.gazN : 0.2 + 0.8 * c.gazN, 0, 1));
+      x.lineWidth = 4; x.strokeStyle = B; x.beginPath(); x.arc(cx, cy, r, a0, a1); x.stroke(); x.strokeStyle = '#ff4a3a'; x.beginPath(); x.arc(cx, cy, r, a1, a1 + 0.16); x.stroke();
+      trait(x, C, 4, [cx + Math.cos(g) * (r + 2), cy + Math.sin(g) * (r + 2)], [cx + Math.cos(g) * (r + 15), cy + Math.sin(g) * (r + 15)]); // poussée demandée
+      trait(x, V, 6, [cx, cy], [cx + Math.cos(a) * (r + 4), cy + Math.sin(a) * (r + 4)]); x.strokeStyle = G; x.lineWidth = 3; x.strokeRect(cx - 4, cy + 18, r + 16, 38); texte(x, v, cx + r + 6, cy + 38, 30, V, 'right');
+      if (c.inverse > 0.05) texte(x, 'INV', cx, cy - 26, 24, c.inverse > 0.9 ? V : A, 'center', 700); else if (c.pc) texte(x, 'PC', cx, cy - 26, 26, A, 'center', 700);
+    }
+    texte(x, c.helice === 1 ? 'TOURS PAR MINUTE' : c.helice ? 'COUPLE  %' : 'N1  %', 320, 222, 22, C); texte(x, c.auto ? 'GAZ AUTO' : c.gazN > 0.97 ? 'POUSSÉE MAXI' : c.gazN < 0.03 ? 'RALENTI' : 'GAZ MANUELS', 320, 26, 24, c.auto ? V : B);
+    trait(x, G, 3, [30, 250], [610, 250]);
+    // Volets : la petite aile et son bout qui descend
+    const w = clamp(c.voletsK / 2, 0, 1), an = w * 0.62; x.fillStyle = '#aeb6bd'; x.beginPath(); x.moveTo(96, 312); x.quadraticCurveTo(110, 292, 190, 298); x.lineTo(238, 308); x.lineTo(238, 318); x.lineTo(120, 322); x.closePath(); x.fill();
+    x.save(); x.translate(244, 314); x.rotate(an); x.fillStyle = Math.abs(c.voletsK - c.volets) > 0.02 ? A : V; x.beginPath(); x.moveTo(0, -6); x.lineTo(70, 2); x.lineTo(0, 7); x.closePath(); x.fill(); x.restore();
+    texte(x, 'VOLETS', 190, 376, 24, B); texte(x, ['RENTRÉS', 'DÉCOLLAGE', 'ATTERRISSAGE'][c.volets], 190, 408, 26, Math.abs(c.voletsK - c.volets) > 0.02 ? A : V);
+    // Train : trois jambes
+    for (const [tx, ty] of [[470, 288], [430, 328], [510, 328]]) { x.lineWidth = 4; if (d.train > 0.98) { x.strokeStyle = V; x.beginPath(); x.moveTo(tx - 15, ty - 13); x.lineTo(tx + 15, ty - 13); x.lineTo(tx, ty + 14); x.closePath(); x.stroke(); } else { x.strokeStyle = d.train > 0.02 ? '#ff4a3a' : G; x.strokeRect(tx - 14, ty - 12, 28, 24); } }
+    texte(x, 'TRAIN', 470, 376, 24, B); texte(x, d.train > 0.98 ? 'SORTI' : d.train < 0.02 ? 'RENTRÉ' : 'EN ROUTE', 470, 408, 26, d.train > 0.98 ? V : d.train < 0.02 ? B : A);
+    trait(x, G, 3, [30, 440], [610, 440]);
+    const L = []; if (c.message) L.push([c.message.toUpperCase(), c.feux.alarme ? '#ff4a3a' : A]); if (c.aeroK > 0.05) L.push(['AÉROFREINS SORTIS', V]); if (c.freins > 0.1) L.push(['FREINS', V]); if (c.parc) L.push(['FREIN DE PARC', V]); if (c.phares) L.push(['PHARES', V]); if (c.ceintures) L.push(['CEINTURES', V]);
+    const col = (t, i) => { texte(x, t[0], 40, 478 + i * 40, t[0].length > 30 ? 23 : 28, t[1], 'left'); }; L.slice(0, 4).forEach(col);
+  }
+  const fiche = (x, d) => (d.cmd ? moteurs : ficheVol)(x, d);
+  // Bouton ou voyant qui s'allume : « feu:clé|ligne 1|ligne 2|couleur »
+  const feu = (cle, t1, t2, coul, l, h) => {
+    const L = 160, H = Math.max(24, Math.round((L * h) / l));
+    return [(x, d) => {
+      const on = Boolean(d.cmd?.feux[cle]); if (x.on === on) return false; x.on = on; noir(x); x.fillStyle = '#101214'; x.fillRect(0, 0, L, H);
+      const p = Math.min(H * (t2 ? 0.34 : 0.62), (L * 1.5) / Math.max(t1.length, t2?.length || 0)); if (on) { x.shadowColor = coul; x.shadowBlur = 12; } else x.globalAlpha = 0.2;
+      texte(x, t1, L / 2, t2 ? H * 0.3 : H / 2, p, coul, 'center', 700); if (t2) texte(x, t2, L / 2, H * 0.7, p, coul, 'center', 700); x.globalAlpha = 1; x.shadowBlur = 0;
+      return true;
+    }, L, H, 60];
+  };
   const coord = (v, p, m) => { const a = Math.abs(v), g = Math.floor(a); return `${v >= 0 ? p : m}${deux(g, p === 'N' ? 2 : 3)}°${((a - g) * 60).toFixed(1).padStart(4, '0')}`; };
   function position(x, d) { // 640 × 640 : où est l'avion
     noir(x); texte(x, 'POSITION', 320, 46, 32, B); trait(x, B, 3, [232, 66], [408, 66]); const [h, m] = heure();
@@ -133,9 +172,11 @@ window.COCKPIT = (function () {
     x.fillStyle = '#000'; x.strokeStyle = J; x.lineWidth = 2.5; x.beginPath(); x.rect(240, 143, 76, 34); x.fill(); x.stroke(); texte(x, Math.round(d.alt / 10) * 10, 278, 161, 22, V); texte(x, d.simule ? 'VITESSE' : 'VITESSE SOL', 8, 20, 15, C, 'left'); texte(x, 'ALT', 310, 20, 15, C, 'right'); texte(x, `${deux(capDe(d.cap), 3)}°`, 152, 296, 24, V);
   }
   function horloge(x) { const [h, m, s] = heure(); noir(x); x.translate(160, 160); for (let i = 0; i < 60; i++) { const a = i * 6 * RAD, q = i % 5 ? 136 : 128; trait(x, B, i % 5 ? 2 : 4, [Math.sin(a) * q, -Math.cos(a) * q], [Math.sin(a) * 146, -Math.cos(a) * 146]); } const a = s * 6 * RAD; trait(x, B, 3, [0, 0], [Math.sin(a) * 118, -Math.cos(a) * 118]); x.fillStyle = '#050505'; x.fillRect(-72, -62, 144, 46); x.fillRect(-40, 18, 80, 38); texte(x, `${deux(h)}:${deux(m)}`, 0, -38, 42, V); texte(x, deux(s), 0, 38, 32, V); x.resetTransform(); }
-  function freins(x) { // triple manomètre : pressions non transmises, aiguilles au repos
+  function freins(x, d) { // triple manomètre : pressions non transmises, aiguilles au repos ; dans le simulateur, elles montent quand on freine
+    const f = Math.round((d.cmd?.freins || 0) * 40) / 40, acc = d.cmd ? 1 : 0; if (x.vu === f + acc) return false; x.vu = f + acc;
     noir(x); const arc = (cx, cy, r, a, b, c) => { x.strokeStyle = c; x.lineWidth = 9; x.beginPath(); x.arc(cx, cy, r, a, b); x.stroke(); }; arc(160, 120, 78, Math.PI * 1.1, Math.PI * 1.9, B); arc(160, 120, 78, Math.PI * 1.55, Math.PI * 1.8, V); arc(118, 250, 66, Math.PI * 0.7, Math.PI * 1.45, B); arc(202, 250, 66, -Math.PI * 0.45, Math.PI * 0.3, B);
-    texte(x, 'ACCU PRESS', 160, 148, 17); texte(x, 'BRAKES', 160, 262, 17); texte(x, 'PSI x1000', 160, 178, 15); trait(x, B, 6, [160, 122], [92, 104]); trait(x, B, 5, [146, 250], [96, 292]); trait(x, B, 5, [174, 250], [224, 292]);
+    texte(x, 'ACCU PRESS', 160, 148, 17); texte(x, 'BRAKES', 160, 262, 17); texte(x, 'PSI x1000', 160, 178, 15); const p = Math.PI * (acc ? 1.66 : 1.08), q = Math.PI * lerp(0.77, 1.4, f); trait(x, B, 6, [160, 122], [160 + Math.cos(p) * 72, 122 + Math.sin(p) * 72]); trait(x, B, 5, [146, 250], [118 + Math.cos(q) * 60, 250 + Math.sin(q) * 60]); trait(x, B, 5, [174, 250], [202 - Math.cos(q) * 60, 250 + Math.sin(q) * 60]);
+    return true;
   }
   function mcdu(x, d) { // 480 × 380
     noir(x); const l = (i, g, r, cg = B, cr = V, t = 25) => { const y = 34 + i * 27.4; if (g) texte(x, g, 14, y, t, cg, 'left'); if (r) texte(x, r, 466, y, t, cr, 'right'); };
@@ -147,7 +188,7 @@ window.COCKPIT = (function () {
     for (let a = Math.floor((d.cap - 40) / 10) * 10; a <= d.cap + 40; a += 10) { const px = 104 - (a - d.cap) * 2.9; trait(x, '#e9e6d8', a % 30 ? 2 : 3.4, [px, 70], [px, a % 30 ? 86 : 94]); const q = ((a % 360) + 360) % 360; if (q % 30 === 0) texte(x, { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[q] || q / 10, px, 46, 30, '#e9e6d8', 'center', 700); } trait(x, '#ff5a3c', 3, [104, 10], [104, 110]);
   }
   const train = (x, d) => { x.fillStyle = '#0c0f0d'; x.fillRect(0, 0, 80, 70); if (d.train > 0.98) { x.strokeStyle = V; x.lineWidth = 7; x.beginPath(); x.moveTo(16, 14); x.lineTo(64, 14); x.lineTo(40, 58); x.closePath(); x.stroke(); } else if (d.train > 0.02) texte(x, 'UNLK', 40, 36, 24, '#ff4a3a', 'center', 700); };
-  const bandeau = (H, cases, coul, gros) => (x, d) => { x.fillStyle = '#070504'; x.fillRect(0, 0, 1024, H); const v = { vit: ['SPD', deux(d.vitesse || 0, 3)], cap: ['HDG', deux(capDe(d.cap), 3)], alt: ['ALT', deux(d.alt, 5)], vs: ['V/S', `${d.vs < -50 ? '-' : '+'}${deux(Math.abs(Math.round(d.vs / 100) * 100), 4)}`] }; for (const [k, px, t] of cases) { if (t) texte(x, v[k][0], px, H * 0.2, H * 0.28, coul); texte(x, v[k][1], px, H * (t ? 0.64 : 0.52), H * (gros || (t ? 0.66 : 0.86)), coul, 'center', 700); } };
+  const bandeau = (H, cases, coul, gros) => (x, d) => { x.fillStyle = '#070504'; x.fillRect(0, 0, 1024, H); const v = { vit: ['SPD', deux(d.cmd?.auto || d.vitesse || 0, 3)], cap: ['HDG', deux(capDe(d.cap), 3)], alt: ['ALT', deux(d.alt, 5)], vs: ['V/S', `${d.vs < -50 ? '-' : '+'}${deux(Math.abs(Math.round(d.vs / 100) * 100), 4)}`] }; for (const [k, px, t] of cases) { if (t) texte(x, v[k][0], px, H * 0.2, H * 0.28, coul); texte(x, v[k][1], px, H * (t ? 0.64 : 0.52), H * (gros || (t ? 0.66 : 0.86)), coul, 'center', 700); } };
 
   // Cadrans ronds (320 × 320) : petits avions, hélicoptères, planeurs, chasseurs
   const rayon = (x, a, r0, r1, e = 3, c = B) => { const s = Math.sin(a), k = -Math.cos(a); trait(x, c, e, [160 + s * r0, 160 + k * r0], [160 + s * r1, 160 + k * r1]); };
@@ -158,7 +199,7 @@ window.COCKPIT = (function () {
   const GAMMES = [200, 400, 1000]; // l'échelle suit la vitesse de l'avion, sans changer sans arrêt
   function anemo(x, d) {
     const v = d.vitesse || 0; let g = x.gamme || GAMMES[0]; while (v > g * 0.97 && g < 1000) g = GAMMES[GAMMES.indexOf(g) + 1]; while (g > 200 && v < GAMMES[GAMMES.indexOf(g) - 1] * 0.8) g = GAMMES[GAMMES.indexOf(g) - 1]; x.gamme = g;
-    fondCadran(x, 'VITESSE', 'SOL  kt'); const a = (q) => (12 + (clamp(q, 0, g) / g) * 326) * RAD, p = g / 40; for (let i = 0; i <= 40; i++) rayon(x, a(i * p), i % 2 ? 136 : i % 4 ? 128 : 120, 150, i % 4 ? 2.6 : 4.4); for (let i = 0; i <= 40; i += 4) if (i < 40) chiffre(x, a(i * p), 97, Math.round(i * p), 24); aiguille(x, a(v), 128); moyeu(x);
+    fondCadran(x, 'VITESSE', d.simule ? 'kt' : 'SOL  kt'); const a = (q) => (12 + (clamp(q, 0, g) / g) * 326) * RAD, p = g / 40; for (let i = 0; i <= 40; i++) rayon(x, a(i * p), i % 2 ? 136 : i % 4 ? 128 : 120, 150, i % 4 ? 2.6 : 4.4); for (let i = 0; i <= 40; i += 4) if (i < 40) chiffre(x, a(i * p), 97, Math.round(i * p), 24); aiguille(x, a(v), 128); moyeu(x);
   }
   function cadranHorizon(x, d) {
     x.fillStyle = '#08090a'; x.fillRect(0, 0, 320, 320); horizon(x, 160, 160, 148, d, 4.4, () => x.arc(160, 160, 146, 0, 7), { ciel: '#3d93d4', terre: '#6e4a24' }); const g = x.createRadialGradient(160, 160, 96, 160, 160, 160); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.45)'); x.fillStyle = g; x.fillRect(0, 0, 320, 320);
@@ -185,14 +226,15 @@ window.COCKPIT = (function () {
     fondCadran(x); for (let a = 0; a < 360; a += 5) { const q = a % 10 ? 8 : 16; rayon(x, a * RAD, 148 - q, 148, a % 10 ? 2 : 3.4); if (a % 30 === 0) { x.save(); x.translate(160, 160); x.rotate(a * RAD); texte(x, a / 10, 0, -114, 24, B, 'center', 700); x.restore(); } }
     x.strokeStyle = '#3c4146'; x.lineWidth = 2; x.beginPath(); x.arc(160, 160, 90, 0, 7); x.stroke(); for (let i = -5; i <= 5; i++) if (i) { x.fillStyle = B; for (const [a, b] of [[160 + i * 15, 160], [160, 160 + i * 15]]) { x.beginPath(); x.arc(a, b, 3.4, 0, 7); x.fill(); } } x.strokeStyle = B; x.lineWidth = 3; x.beginPath(); x.arc(160, 160, 10, 0, 7); x.stroke(); trait(x, '#f4f2ea', 5, [160, 78], [160, 242]); x.fillStyle = '#d5382c'; x.fillRect(184, 190, 46, 24); texte(x, 'NAV', 207, 202, 17, '#fff', 'center', 700);
   }
-  // Petit manomètre : « fixe:titre|unité|mini|maxi|pas ». Valeur non transmise : l'aiguille reste au repos, sous le zéro
-  const fixe = (nom, unite, a, b, pas) => (x) => { fondCadran(x); texte(x, nom, 160, 216, nom.length > 5 ? 26 : 34, B, 'center', 700); texte(x, unite, 160, 248, 22, '#cfd4d8'); const A0 = (v) => (-125 + ((v - a) / (b - a)) * 250) * RAD, n = Math.round((b - a) / pas); x.strokeStyle = '#2fae5a'; x.lineWidth = 12; x.beginPath(); x.arc(160, 160, 143, A0(a + (b - a) * 0.35) - Math.PI / 2, A0(a + (b - a) * 0.8) - Math.PI / 2); x.stroke(); rayon(x, A0(b), 118, 150, 7, '#e2402f'); for (let i = 0; i <= n * 5; i++) rayon(x, A0(a + (i * pas) / 5), i % 5 ? 132 : 120, 150, i % 5 ? 2.6 : 5); for (let i = 0; i <= n; i++) if (n < 6 || i % 2 === 0) chiffre(x, A0(a + i * pas), 92, a + i * pas, 28); aiguille(x, -136 * RAD, 124, 11); moyeu(x, 16); };
+  // Petit manomètre : « fixe:titre|unité|mini|maxi|pas ». Valeur non transmise : l'aiguille reste au repos, sous le zéro.
+  // Dans le simulateur : le vrai régime du moteur, et des valeurs normales ailleurs (pas de panne, et l'essence ne baisse pas)
+  const fixe = (nom, unite, a, b, pas) => (x, d) => { const c = d.cmd, v = !c ? null : nom === 'RPM' ? 7 + 20 * c.N : a + (b - a) * (nom === 'FUEL' ? 0.86 : 0.58), vu = v == null ? -1 : Math.round(((v - a) / (b - a)) * 500); if (x.vu === vu) return false; x.vu = vu; fondCadran(x); texte(x, nom, 160, 216, nom.length > 5 ? 26 : 34, B, 'center', 700); texte(x, unite, 160, 248, 22, '#cfd4d8'); const A0 = (v) => (-125 + ((v - a) / (b - a)) * 250) * RAD, n = Math.round((b - a) / pas); x.strokeStyle = '#2fae5a'; x.lineWidth = 12; x.beginPath(); x.arc(160, 160, 143, A0(a + (b - a) * 0.35) - Math.PI / 2, A0(a + (b - a) * 0.8) - Math.PI / 2); x.stroke(); rayon(x, A0(b), 118, 150, 7, '#e2402f'); for (let i = 0; i <= n * 5; i++) rayon(x, A0(a + (i * pas) / 5), i % 5 ? 132 : 120, 150, i % 5 ? 2.6 : 5); for (let i = 0; i <= n; i++) if (n < 6 || i % 2 === 0) chiffre(x, A0(a + i * pas), 92, a + i * pas, 28); aiguille(x, v == null ? -136 * RAD : A0(v), 124, 11); moyeu(x, 16); return true; };
   // Viseur tête haute : 25,8 pixels par degré, pour que sa ligne d'horizon tombe sur le vrai horizon
   function hud(x, d) { // 440 × 512
     const U = '#2cf06a', e = 25.8, cy = 256 - 47; x.clearRect(0, 0, 440, 512); x.shadowColor = 'rgba(70,255,130,.55)'; x.shadowBlur = 5; x.lineCap = 'round'; const L = (...p) => trait(x, U, 3.2, ...p);
     x.save(); x.beginPath(); x.rect(96, 66, 248, 392); x.clip(); x.translate(220, cy); x.rotate(-d.roulis * RAD); x.translate(0, d.assiette * e); for (let a = -30; a <= 30; a += 5) { x.setLineDash(a < 0 ? [11, 8] : []); const l = a ? 92 : 190, s = a ? Math.sign(a) * 9 : 0; L([-l, -a * e], [-34, -a * e]); L([34, -a * e], [l, -a * e]); x.setLineDash([]); if (a) { L([-l, -a * e], [-l, -a * e + s]); L([l, -a * e], [l, -a * e + s]); texte(x, Math.abs(a), -l + 2, -a * e + s * 2.2, 15, U); texte(x, Math.abs(a), l - 2, -a * e + s * 2.2, 15, U); } } x.restore();
     L([207, cy], [215, cy]); L([225, cy], [233, cy]); L([220, cy - 5], [220, cy + 5]);
-    for (const [g, v, n] of [[8, Math.round(d.vitesse || 0), 'SOL'], [346, Math.round(d.alt / 10) * 10, 'ALT']]) { x.strokeStyle = U; x.lineWidth = 2.6; x.strokeRect(g, cy - 17, 86, 34); texte(x, v, g + 43, cy + 1, 24, U, 'center', 700); texte(x, n, g + 43, cy + 32, 14, U); } for (let i = -5; i <= 5; i++) if (Math.abs(i) > 1) { const a = cy - i * 22; L([86, a], [i % 2 ? 80 : 74, a]); L([354, a], [i % 2 ? 360 : 366, a]); }
+    for (const [g, v, n] of [[8, Math.round(d.vitesse || 0), d.simule ? 'VIT' : 'SOL'], [346, Math.round(d.alt / 10) * 10, 'ALT']]) { x.strokeStyle = U; x.lineWidth = 2.6; x.strokeRect(g, cy - 17, 86, 34); texte(x, v, g + 43, cy + 1, 24, U, 'center', 700); texte(x, n, g + 43, cy + 32, 14, U); } for (let i = -5; i <= 5; i++) if (Math.abs(i) > 1) { const a = cy - i * 22; L([86, a], [i % 2 ? 80 : 74, a]); L([354, a], [i % 2 ? 360 : 366, a]); }
     for (let a = Math.floor((d.cap - 14) / 5) * 5; a <= d.cap + 14; a += 5) { const px = 220 + (a - d.cap) * 8; L([px, 54], [px, a % 10 ? 47 : 41]); if (a % 10 === 0) texte(x, deux((capDe(a) / 10) % 36), px, 28, 17, U); } x.strokeStyle = U; x.beginPath(); x.moveTo(220, 58); x.lineTo(213, 70); x.lineTo(227, 70); x.closePath(); x.stroke();
     x.save(); x.translate(220, cy); for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { const w = a * RAD, q = a % 30 ? 8 : 14; L([Math.sin(w) * 236, Math.cos(w) * 236], [Math.sin(w) * (236 + q), Math.cos(w) * (236 + q)]); } x.rotate(-clamp(d.roulis, -50, 50) * RAD); x.beginPath(); x.moveTo(0, 232); x.lineTo(-7, 218); x.lineTo(7, 218); x.closePath(); x.stroke(); x.restore(); texte(x, d.nom || '', 60, 486, 15, U); texte(x, `${d.vs < -50 ? '-' : '+'}${Math.abs(Math.round(d.vs / 100) * 100)}`, 389, 486, 15, U); x.shadowBlur = 0;
   }
@@ -200,9 +242,9 @@ window.COCKPIT = (function () {
 
   // nom : [dessin, largeur, hauteur, délai entre deux dessins en ms, transparent]
   const ECRANS = {
-    pfd: [pfdAirbus, 640, 640, 60], nd: [(x, d) => carte(x, d, false), 640, 640, 300], ndB: [(x, d) => carte(x, d, true), 640, 640, 300], ewd: [ficheVol, 640, 640, 400], sd: [position, 640, 640, 500], isis: [isis, 320, 320, 90], horloge: [horloge, 320, 320, 500], freins: [freins, 320, 320, 60000], mcdu: [mcdu, 480, 380, 700], compas: [compas, 208, 120, 120], train: [train, 80, 70, 400],
+    pfd: [pfdAirbus, 640, 640, 60], nd: [(x, d) => carte(x, d, false), 640, 640, 300], ndB: [(x, d) => carte(x, d, true), 640, 640, 300], ewd: [fiche, 640, 640, 120], sd: [position, 640, 640, 500], isis: [isis, 320, 320, 90], horloge: [horloge, 320, 320, 500], freins: [freins, 320, 320, 120], mcdu: [mcdu, 480, 380, 700], compas: [compas, 208, 120, 120], train: [train, 80, 70, 400],
     pfdB: [pfdBoeing, 640, 640, 60], isisB: [isis, 320, 320, 90], rmi: [rmi, 320, 320, 120],
-    ...Object.fromEntries(['vit', 'cap', 'alt', 'vs'].map((k) => [`mcp-${k}`, [(x, d) => { noir(x); texte(x, k === 'vit' ? deux(d.vitesse || 0, 3) : k === 'cap' ? deux(capDe(d.cap), 3) : k === 'alt' ? Math.round(d.alt / 100) * 100 : `${d.vs < -50 ? '-' : d.vs > 50 ? '+' : ''}${Math.abs(Math.round(d.vs / 100) * 100)}`, 128, 44, 74, '#ffb35a', 'center', 700); }, 256, 80, 250]])),
+    ...Object.fromEntries(['vit', 'cap', 'alt', 'vs'].map((k) => [`mcp-${k}`, [(x, d) => { noir(x); texte(x, k === 'vit' ? deux(d.cmd?.auto || d.vitesse || 0, 3) : k === 'cap' ? deux(capDe(d.cap), 3) : k === 'alt' ? Math.round(d.alt / 100) * 100 : `${d.vs < -50 ? '-' : d.vs > 50 ? '+' : ''}${Math.abs(Math.round(d.vs / 100) * 100)}`, 128, 44, 74, '#ffb35a', 'center', 700); }, 256, 80, 250]])),
     anemo: [anemo, 320, 320, 90], horizon: [cadranHorizon, 320, 320, 50], alti: [alti, 320, 320, 60], virage: [virage, 320, 320, 90], gyro: [gyro, 320, 320, 90], vario: [vario, 320, 320, 90], vor: [vor, 320, 320, 60000], hud: [hud, 440, 512, 40, true], miroir: [miroir, 250, 100, 120],
     pfdC: [pfdBoeing, 640, 640, 60], fcuC: [bandeau(170, [['vit', 110, 1], ['cap', 330, 1], ['alt', 590, 1], ['vs', 880, 1]], '#7dff9a', 0.5), 1024, 170, 200],
     fcu: [bandeau(58, [['vit', 62, 0], ['cap', 260, 0], ['alt', 735, 0], ['vs', 955, 0]], '#ffb35a'), 1024, 58, 200],
@@ -262,6 +304,17 @@ window.COCKPIT = (function () {
   const RELIEFS = { mur: 0.22, plaque: 0.12, tableau: 0.16, casquette: 0.22, console: 0.2, cuir: 0.16, caoutchouc: 0.3, sol: 0.7, bas: 0.3, housse: 0.4, coqueSiege: 0.16, noir: 0.12, mat: 0.2 };
   const TISSUS = { tissu: 0.5, sangle: 0.4, laine: 1.2 };
 
+  // Où regarder pour voir les commandes : nom, côté (+ à gauche), hauteur, grossissement
+  const REGARDS = {
+    airbus: [['Manche', 60, -38, 1.05], ['Manettes', -47, -44, 1.1]], boeing: [['Commandes', -22, -40, 0.95]], jumbo: [['Commandes', -22, -40, 0.95]],
+    leger: [['Commandes', -12, -31, 1]], chasse: [['Commandes', 0, -44, 1]],
+  };
+  // Téléphone tenu debout : l'image est étroite, on regarde une main après l'autre
+  const DEBOUT = {
+    boeing: [['Volant', 4, -46, 0.9], ['Manettes', -47, -56, 0.95]], jumbo: [['Volant', 4, -46, 0.9], ['Manettes', -47, -56, 0.95]], leger: [['Commandes', -9, -44, 0.85]],
+    airbus: [['Manche', 60, -50, 0.95], ['Manettes', -47, -58, 0.95]], chasse: [['Gaz', 40, -58, 0.9], ['Manche', -40, -58, 0.9]],
+  };
+
   // =====================================================================
   // Un poste prêt à afficher. gltf : fichier chargé
   // =====================================================================
@@ -300,10 +353,36 @@ window.COCKPIT = (function () {
     }
     groupe.add(racine);
 
+    // Pièces mobiles : chacune est accrochée à son point fixe, éventuellement sur une autre pièce mobile
+    const mobiles = [], accroche = {};
+    for (const [nom, { c, axes, dans }] of Object.entries(E.mobiles || {})) {
+      const p = E.mobiles[dans]?.c || [0, 0, 0], g = new THREE.Group(), repos = new THREE.Vector3(...c.map((v, i) => v - p[i]));
+      g.position.copy(repos); (accroche[dans] || groupe).add(g); accroche[nom] = g;
+      for (const o of maillages) if (o.userData.mobile === nom && o.parent) { g.add(o); o.position.set(-c[0], -c[1], -c[2]); }
+      mobiles.push({ g, repos, axes: axes.map((a) => ({ ...a, v: a.base || 0, r: a.r && [new THREE.Vector3(...a.r.slice(0, 3)).normalize(), a.r[3] * RAD], t: a.t && new THREE.Vector3(...a.t) })) });
+    }
+    const tour = new THREE.Quaternion(), LENTS = { roulis: 0.045, tangage: 0.045, lacet: 0.06, vibre: 0, trim: 0.12 }; // temps de réponse, en secondes ; 0,13 pour les leviers
+    // e : commandes, de 0 à 1 ou de −1 à 1. Une commande absente laisse la pièce au repos. Renvoie vrai si quelque chose a bougé
+    function bouge(e, dt) {
+      let fait = false;
+      for (const { g, repos, axes } of mobiles) {
+        let change = false;
+        for (const a of axes) {
+          let c = e[a.q] ?? a.base ?? 0; if (a.crans) { const i = clamp(Math.floor(c), 0, a.crans.length - 2); c = lerp(a.crans[i], a.crans[i + 1], c - i); }
+          const v = Math.abs(c - a.v) < 1e-4 ? c : a.v + (c - a.v) * (dt ? 1 - Math.exp(-dt / (LENTS[a.q] ?? 0.13)) : 1);
+          if (v !== a.v) { a.v = v; change = true; }
+        }
+        if (!change) continue;
+        fait = true; g.position.copy(repos); g.quaternion.identity();
+        for (const { v, base = 0, r, t } of axes) { if (r) g.quaternion.multiply(tour.setFromAxisAngle(r[0], r[1] * (v - base))); if (t) g.position.addScaledVector(t, v - base); }
+      }
+      return fait;
+    }
+
     // Écrans : image qui éclaire, derrière un verre un peu brillant
     const images = {}, aRafraichir = [];
     for (const { quoi, m, l, h, rond } of E.ecrans) {
-      const D = ECRANS[quoi] || (quoi.startsWith('fixe:') && ((p) => [fixe(p[0], p[1], +p[2], +p[3], +p[4]), 320, 320, 60000])(quoi.slice(5).split('|'))); if (!D) continue;
+      const D = ECRANS[quoi] || (quoi.startsWith('fixe:') && ((p) => [fixe(p[0], p[1], +p[2], +p[3], +p[4]), 320, 320, 90])(quoi.slice(5).split('|'))) || (quoi.startsWith('feu:') && feu(...quoi.slice(4).split('|'), l, h)); if (!D) continue;
       if (!images[quoi]) {
         const x = toile(D[1], D[2]), t = new THREE.CanvasTexture(x.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
         const mat = D[4] ? new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ color: '#020304', emissive: '#ffffff', emissiveMap: t, roughness: 0.22, metalness: 0, side: THREE.FrontSide });
@@ -328,9 +407,9 @@ window.COCKPIT = (function () {
     const soleil = new THREE.DirectionalLight('#fff1d8', 1); soleil.castShadow = true; soleil.shadow.mapSize.set(petit ? 1024 : 2048, petit ? 1024 : 2048);
     Object.assign(soleil.shadow.camera, { left: -1.75, right: 1.75, top: 1.75, bottom: -1.75, near: 0.1, far: 9 }); soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.006; soleil.shadow.autoUpdate = false; soleil.shadow.radius = 2.5;
     groupe.add(soleil, soleil.target);
-    const fait = {}, dernier = new THREE.Vector3(); let reflet = null;
+    const fait = {}, dernier = new THREE.Vector3(), poste = racine.children.find((o) => o.userData.ecrans)?.name || racine.name; let reflet = null, avant = null;
     return {
-      groupe, oeil: E.yeux, regard: E.regard, bornes: E.bornes, champ: E.champ,
+      groupe, poste, get regards() { return (innerWidth < innerHeight * 0.8 && DEBOUT[poste]) || REGARDS[poste] || []; }, oeil: E.yeux, regard: E.regard, bornes: E.bornes, champ: E.champ,
       // Reflets : image de la cabine prise depuis l'œil du pilote. À appeler pendant le dessin de la carte.
       prepare(renderer, scene) {
         if (reflet) return;
@@ -350,7 +429,9 @@ window.COCKPIT = (function () {
         for (const m of mats) m.envMapIntensity = 0.9 * j + 0.12 * nuit;
         if (dernier.distanceToSquared(dir) > 1e-5) { dernier.copy(dir); soleil.shadow.needsUpdate = true; }
       },
-      maj(d, ts) { if (helice) { helice.visible = !d.arrete; helice.material.uniforms.a.value = (ts * 0.00041 * E.helice.tours * 6) % (2 * Math.PI); } for (const [nom, i] of aRafraichir) { if (fait[nom] && ts - fait[nom] < i.D[3]) continue; fait[nom] = ts; i.D[0](i.x, d); i.t.needsUpdate = true; } },
+      maj(d, ts) {
+        if (bouge({ train: d.train > 0.5 ? 1 : 0, ...d.cmd }, avant == null ? 0 : Math.min(1, (ts - avant) / 1000))) soleil.shadow.needsUpdate = true; avant = ts;
+        if (helice) { helice.visible = !d.arrete; helice.material.uniforms.a.value = (ts * 0.00041 * E.helice.tours * 6) % (2 * Math.PI); } for (const [nom, i] of aRafraichir) { if (fait[nom] && ts - fait[nom] < i.D[3]) continue; fait[nom] = ts; if (i.D[0](i.x, d) !== false) i.t.needsUpdate = true; } },
       jette() { for (const j of jetables) j.dispose(); soleil.shadow.map?.dispose(); reflet?.dispose(); },
     };
   }
