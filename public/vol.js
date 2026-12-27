@@ -429,6 +429,7 @@ globalThis.VOL = (function () {
     const roues = v.h < 1.2 ? appuis(v, Fo, dt) : null, mo = nat.slice();
     if (roues) for (let i = 0; i < 3; i++) mo[i] += roues.mo[i];
     if (!roues) v.comp[0] = v.comp[1] = v.comp[2] = 0;
+    v.monde.forces?.(v, Fo, dt); // catapulte et brins d'arrêt du porte-avions
     v.gx = (dot(Fo, F) + a.W * F[2]) / a.W; v.gy = (dot(Fo, R) + a.W * R[2]) / a.W; v.g = (dot(Fo, U) + a.W * U[2]) / a.W; // ce que sentent les passagers, en g
 
     // ----- Gouvernes : ce que demande le pilote, ou l'ordinateur de bord -----
@@ -445,7 +446,8 @@ globalThis.VOL = (function () {
     w[1] = clamp(qq + ((mo[1] + (a.Iz - a.Ix) * p * r) / a.Iy) * dt, -3, 3);
     w[2] = clamp(r + ((mo[2] + (a.Ix - a.Iy) * p * qq) / a.Iz) * dt, -3, 3);
     for (let i = 0; i < 3; i++) v.vel[i] += (Fo[i] / a.m) * dt;
-    if (v.cale) { v.vel[0] = v.vel[1] = 0; w[2] = 0; if (v.gaz > 0.08 || !v.sol) v.cale = false; } // frein de parc
+    if (v.bloque) { v.vel[0] = v.vel[1] = 0; w[2] = 0; } // tenu par la catapulte, ou arrêté par un brin
+    else if (v.cale) { v.vel[0] = v.vel[1] = 0; w[2] = 0; if (v.gaz > 0.08 || !v.sol) v.cale = false; } // frein de parc
     else if (v.sol && v.vsol < 0.25 && v.gaz < 0.08) v.cale = true;
     const tour = [0, 1, 2].map((i) => w[0] * F[i] + w[1] * R[i] + w[2] * D[i]), an = Math.hypot(...tour) * dt;
     if (an > 1e-9) {
@@ -509,14 +511,14 @@ globalThis.VOL = (function () {
     }
     if (v.sol && v.posee && v.gaz >= 0.6) v.posee = false; // on remet les gaz : nouveau décollage
     if (v.sol && !v.fini) {
-      if (v.sous.eau && !v.sous.piste) v.fini = 'eau';
+      if (v.sous.eau && !v.sous.piste) { if (v.h < 1.5) v.fini = 'eau'; } // au bout du pont d'un navire, l'avion est encore en l'air
       else if (Math.abs(v.roulis) > (petit(a) ? 26 : 16)) v.fini = 'aile';
       else if (v.th > a.queue + 0.4) { v.queue = Math.max(v.queue || 0, v.th - a.queue); v.w[1] = Math.min(v.w[1], 0); v.secoue = Math.max(v.secoue, 0.7); } // la queue frotte
       if (!v.sous.piste) v.secoue = Math.max(v.secoue, clamp(v.V / 90, 0, 0.35));
     }
     const serre = (v.al - v.al0) / (angleMax(a, v.al0, v.clm) - v.al0); // 1 : au bord du décrochage
     v.tropLent = !v.sol && v.h > 2 && (v.perdu > 0.2 || (serre > 0.93 && !v.aide && !a.fbw));
-    if (v.h < -2.5 - v.V * dt) v.fini = 'relief';
+    if (v.h < -2.5 - v.V * dt) v.fini = v.sous.pont ? 'navire' : 'relief';
   }
   const petit = (a) => a.famille === 'leger' || a.famille === 'rapide';
   // L'avion touche quelque chose : atterrissage ou accident ?
@@ -524,7 +526,7 @@ globalThis.VOL = (function () {
     const { sous, a } = v, avant = v.rebonds ? v.contact : null;
     if (descente < 0.6 && v.gaz > 0.6 && !sous.eau && !v.posee && v.airT < 4) { v.sol = true; return; } // les roues frôlent le sol au décollage
     v.contact = { descente: Math.max(descente, avant?.descente || 0), rebonds: v.rebonds, vi: avant?.vi ?? v.vi, roulis: v.roulis, x: v.x, y: v.y, cap: v.cap, piste: avant ? avant.piste : sous.piste || null, assiette: v.th };
-    const non = sous.eau && !sous.piste ? 'eau' : !sous.piste && descente > 9 ? 'relief' : v.trainK < 0.9 && descente > 3.2 ? 'ventre-dur' : Math.abs(v.roulis) > (petit(a) ? 24 : 15) ? 'aile' : v.th < -5 ? 'nez' : descente > 5.5 ? 'dur' : !sous.piste && Math.hypot(...sous.pente) > 0.25 ? 'relief' : !sous.piste && !petit(a) && v.V > 45 ? 'hors-piste' : null;
+    const non = sous.eau && !sous.piste ? 'eau' : !sous.piste && descente > 9 ? 'relief' : v.trainK < 0.9 && descente > 3.2 ? 'ventre-dur' : Math.abs(v.roulis) > (petit(a) ? 24 : 15) ? 'aile' : v.th < -5 ? 'nez' : descente > (sous.pont ? 8.5 : 5.5) ? 'dur' : !sous.piste && Math.hypot(...sous.pente) > 0.25 ? 'relief' : !sous.piste && !petit(a) && v.V > 45 ? 'hors-piste' : null;
     if (non) { v.fini = non; return; }
     v.sol = v.posee = true;
     if (v.aide && v.gaz < 0.6) v.gaz = 0;
@@ -625,6 +627,7 @@ globalThis.VOL = (function () {
     if (Math.abs(sy) > 0.04 || v.plein || v.perdu > 0.2 || raide) v.tient = null;
     else {
       v.tient ??= Math.abs(v.gamma) < 0.7 ? 0 : v.gamma;
+      if (v.penteV != null) v.tient = v.penteV; // vers le porte-avions, l'aide garde la pente jusqu'au pont : on n'arrondit pas
       if (v.monte && v.gaz > 0.6) v.tient += (clamp(dispo + (marge - 1.34) * 25, 0.8, Math.min(8, a.monte * 0.6)) - v.tient) * part(dt, 1.2); // juste après le décollage, l'aide continue à monter, en gardant une bonne vitesse
       else if (v.tient > 0.5 && marge < 1.32) v.tient += (Math.min(v.tient, Math.max(0, dispo + (marge - 1.24) * 25)) - v.tient) * part(dt, 1.2); // montée trop raide : l'aide baisse un peu le nez
       n += clamp((v.tient - v.gamma) * 0.75 * parDeg, a.g > 5 ? -0.6 : -0.22, 0.22);
@@ -634,7 +637,7 @@ globalThis.VOL = (function () {
     if (v.haut > 120) v.monte = false;
     // Arrondi : juste avant de toucher, l'aide freine la descente. Hauteur et pente de la piste elle-même, pas celles du ravin juste avant
     const { hPiste, pentePiste: pp = v.sous.pente } = v.sous, hp = hPiste == null ? v.h : v.h + v.sous.h - hPiste, pente = pp[0] * f[0] + pp[1] * f[1], sol = v.V * pente, approche = v.vz - sol;
-    if (v.trainK < 0.9 || hp > 25 || v.gaz > 0.9 || !v.sous.proche) v.arrondi = false;
+    if (v.trainK < 0.9 || hp > 25 || v.gaz > 0.9 || !v.sous.proche || v.sous.pont) v.arrondi = false;
     else if (hp < Math.max(petit(a) ? 7 : 11, -3.4 * approche) && approche < 0) v.arrondi = true;
     if (v.arrondi && v.sy > -0.3) {
       const doux = -(0.55 + (0.2 + 2.5 * Math.max(0, pente)) * Math.max(0, hp)) + sol, ne = v.nl - d, vif = 1 + 12 * Math.max(0, pente), e = doux - v.vz - ((petit(a) ? 0.3 : 0.55) * G * ne) / vif; // on tient compte de ce que l'avion est déjà en train de faire : sinon, il ondule

@@ -8,6 +8,7 @@
 //   - gouvernes.js : les pièces de l'avion qui bougent (volets, ailerons, ailes souples…) ;
 //   - meteo3d.js   : le temps qu'il fait et l'heure (nuages, pluie, neige, brume, orage, nuit) ;
 //   - sensations.js: vapeur sur les ailes, cône du mur du son, fumée des pneus, embruns ;
+//   - porteavions.js : le navire au large de Nice, avec sa catapulte et ses brins d'arrêt ;
 //   - pistes.json  : les pistes et leurs deux bouts (OurAirports, domaine public), chargé à l'ouverture.
 //  Ici : l'écran de choix, les commandes, les pistes dessinées, les instruments, les sons et les conseils.
 //  Le vent et le ciel sont ceux du dernier bulletin de l'aéroport (METAR), demandé à notre serveur. Rien d'autre ne quitte l'appareil, et le vol simulé n'apparaît jamais sur la carte en direct.
@@ -33,7 +34,7 @@ window.SIMULATEUR = (function () {
 
   const AVIONS = FLOTTE.FLEET.filter((p) => VOL.fiche(p.id)); // sans les hélicoptères, le planeur et le drone : ils volent autrement
   const VEDETTES = 'narrow a350 b777 jumbo4 b747 turboprop g7500 light tbm delta f22 a400'.split(' ');
-  const LIEUX = 'LFMN LFPG LFKJ LSGG LFHM LOWI LPMA TNCM EGLC KJFK KSFO VHHH VNLK VQPR FMEE NTAA'.split(' ');
+  const LIEUX = 'LFMN PONT LFPG LFKJ LSGG LFHM LOWI LPMA TNCM EGLC KJFK KSFO VHHH VNLK VQPR FMEE NTAA'.split(' ');
   // Sens habituel ou le plus beau ; ailleurs : la plus longue piste. En pente (Megève, Lukla) : on se pose en montant, on décolle en descendant
   const SENS = { LFMN: '04L', LSGG: '22', LOWI: '26', LPMA: '05', TNCM: '10', EGLC: '27', KJFK: '04L', KSFO: '28R', VHHH: '07R', VQPR: '15', NTAA: '04', LFKJ: '02' };
 
@@ -43,10 +44,11 @@ window.SIMULATEUR = (function () {
   let aeros = null, parCode = null;
   async function chargePistes() {
     if (aeros) return;
-    const r = await fetch('pistes.json');
+    const [r] = await Promise.all([fetch('pistes.json'), window.PORTEAVIONS || AVIONS3D.loadScript('porteavions.js').catch(() => {})]);
     if (!r.ok) throw new Error(`pistes.json : ${r.status}`);
     const d = await r.json();
     aeros = d.aeroports.map((a) => ({ code: a[0], iata: a[1], ville: a[2], nom: a[3], pays: a[4], taille: a[5], alt: a[6], pistes: a[7], lat: (a[7][0][2] + a[7][0][4]) / 2, lon: (a[7][0][3] + a[7][0][5]) / 2, t: ` ${plat(a[2])} ${plat(a[3])} ` }));
+    if (window.PORTEAVIONS) aeros.push(PORTEAVIONS.lieu());
     parCode = new Map(aeros.map((a) => [a.code, a]));
   }
   function cherche(texte) {
@@ -68,7 +70,7 @@ window.SIMULATEUR = (function () {
   const longueur = (p) => metres(p[2], p[3], p[4], p[5]);
   const capDe = (la1, lo1, la2, lo2) => (Math.atan2((lo2 - lo1) * Math.cos(((la1 + la2) / 2) * RAD), la2 - la1) / RAD + 360) % 360;
   // Les bouts de piste d'un aéroport, du plus long au plus court : [{ nom, i, sens, L, cap }]
-  const bouts = (a) => a.pistes.flatMap((p, i) => [0, 1].map((sens) => ({ nom: p[sens], i, sens, L: longueur(p), cap: (capDe(p[2], p[3], p[4], p[5]) + 180 * sens) % 360 })));
+  const bouts = (a) => a.pistes.flatMap((p, i) => (a.pont ? [0] : [0, 1]).map((sens) => ({ nom: p[sens], i, sens, L: longueur(p), cap: (capDe(p[2], p[3], p[4], p[5]) + 180 * sens) % 360 })));
   const DESCEND = { LFHM: '33', VNLK: '24', LFLJ: '04' }; // pistes en pente : le bout d'où l'on décolle
   const boutDe = (a, nom) => { const L = bouts(a); return L.find((b) => b.nom === nom) || L.find((b) => b.nom === ((choix.mode === 'sol' && DESCEND[a.code]) || SENS[a.code])) || L[0]; };
 
@@ -84,7 +86,9 @@ window.SIMULATEUR = (function () {
   // Ce qu'on voit : nuages, pluie, brume. Choisi par la personne, ou lu dans le bulletin
   const cielDe = (m) => (choix.temps === 'reel' ? METEO3D.lis(m) || METEO3D.choisi('beau') : METEO3D.choisi(choix.temps));
   async function meteoDe(a, axe) {
-    const m = choix.vent === 'reel' || choix.temps === 'reel' ? await bulletin(a.code) : null, ciel = cielDe(m), T = (o) => ({ ...o, mu: ciel.blanc ? 0.5 : ciel.mouille > 0.5 ? 0.76 : 1, ciel, bulletin: Boolean(m) });
+    const m = choix.vent === 'reel' || choix.temps === 'reel' ? await bulletin(a.bulletin || a.code) : null, ciel = cielDe(m), T = (o) => ({ ...o, mu: ciel.blanc ? 0.5 : ciel.mouille > 0.5 ? 0.76 : 1, ciel, bulletin: Boolean(m) });
+    // Un porte-avions se met face au vent et avance : sur le pont, il souffle toujours de l'avant, plus fort qu'autour
+    if (a.pont) { const v = ventDe(m, axe), nat = Math.min(v.vit, 22); return T({ ...v, dir: axe + (choix.vent === 'fort' ? 9 : 0), vit: 18 + nat, raf: 18 + nat + (v.raf - v.vit) * 0.5, turb: v.turb * 0.6, nom: 'Vent sur le pont' }); }
     return T(ventDe(m, axe));
   }
   function ventDe(m, axe) {
@@ -152,6 +156,7 @@ window.SIMULATEUR = (function () {
       let r = { h: h0, pente: fin == null ? [0, 0] : [(g(x + d, y) - g(x - d, y)) / 28, (g(x, y - d) - g(x, y + d)) / 28], piste: null, eau: h0 === 0, proche: false };
       for (const { pistes } of decors.values()) for (const p of pistes) {
         if (!p.k) continue;
+        if (p.pont) { const q = solPont(p, x, y); if (q) return q; continue; }
         const [u, c] = local(p, x, y), bord = Math.abs(c) - p.larg / 2;
         if (u < -400 || u > p.L + 400 || bord > 60) continue;
         const du = clamp(u, 0, p.L), pp = pentePiste(p, du);
@@ -166,13 +171,14 @@ window.SIMULATEUR = (function () {
       }
       return r;
     },
+    forces: (v, Fo, dt) => forcesPont(v, Fo, dt),
   };
   let dernierSol = 0;
   // Hauteur du sol, lissée près des pistes : pour les voies de circulation
   function lisse(x, y) {
     let h = h12(x, y); if (h == null) return null;
     for (const { pistes } of decors.values()) for (const p of pistes) {
-      if (!p.k) continue;
+      if (!p.k || p.pont) continue;
       const [u, c] = local(p, x, y), bord = Math.max(Math.abs(c) - p.larg / 2, -u, u - p.L);
       if (bord < 260) h = lerp(hauteur(p, u), h, clamp((bord - 20) / 240, 0, 1));
     }
@@ -180,6 +186,81 @@ window.SIMULATEUR = (function () {
   }
 
   const surPiste = (x, y) => { for (const { pistes } of decors.values()) for (const p of pistes) { const [u, c] = local(p, x, y); if (u > 0 && u < p.L && Math.abs(c) < p.larg / 2) return p.dir; } return null; };
+
+  // ---------------------------------------------------------------------
+  // Porte-avions : le pont, la catapulte et les brins d'arrêt
+  // ---------------------------------------------------------------------
+  const CROSSE = new Set(['delta', 'fighter2']); // Rafale et F/A-18 : ils existent en version marine
+  const DOS = 4.4; // la crosse touche le pont à cette distance derrière le centre de l'avion
+  let porte = null; // le navire en 3D, quand il est dessiné
+  function solPont(p, x, y) {
+    const [u, c] = local(p, x, y); if (Math.abs(u - 100) > 260 || Math.abs(c) > 90) return null;
+    const N = PORTEAVIONS, [X, Y] = N.navire(u, c); if (!N.dedans(X, Y)) return null;
+    const lance = Boolean(vol?.cata);
+    return { h: N.H, pente: [0, 0], piste: { p, u, sens: 0, axe: lance ? N.CAP : p.axe, cote: lance ? X - N.CATA.x : c }, eau: false, proche: true, pont: true, hPiste: N.H, pentePiste: [0, 0] };
+  }
+  const lePont = () => decors.get('PONT')?.pistes[0] || null;
+  // Appelé par vol.js à chaque pas de calcul
+  function forcesPont(v, Fo, dt) {
+    if (v.cata?.etat === 'tire') { // le chariot tire l'avion : 75 m pour dépasser sa vitesse de décollage
+      const { cata } = v, d = [Math.sin(PORTEAVIONS.CAP * RAD), Math.cos(PORTEAVIONS.CAP * RAD)], F = Fo[0] * d[0] + Fo[1] * d[1], plus = Math.max(0, v.a.m * cata.A * Math.min(1, 0.4 + cata.t * 4) - F);
+      Fo[0] += d[0] * plus; Fo[1] += d[1] * plus; cata.t += dt; cata.d += v.vsol * dt;
+      if (cata.d > PORTEAVIONS.CATA.L || v.vsol > cata.V * 1.02) { v.cata = null; v.lance = true; }
+      return;
+    }
+    if (v.brin) { // le câble freine de plus en plus fort, puis l'avion s'arrête net
+      const { brin } = v; brin.d += v.vsol * dt;
+      if (v.vsol < 1.4) { v.bloque = true; v.vel[0] = v.vel[1] = 0; return; }
+      const f = (v.a.m * brin.A * Math.min(1, 0.3 + brin.d / 14)) / v.vsol; Fo[0] -= v.vel[0] * f; Fo[1] -= v.vel[1] * f; return;
+    }
+    const p = CROSSE.has(depart?.modele) && v.trainK > 0.9 && !v.cata && v.vsol > 18 ? lePont() : null; if (!p) { v.uCrosse = null; return; }
+    const [u, c] = local(p, v.x, v.y), uc = u - DOS, avant = v.uCrosse; v.uCrosse = uc;
+    if (avant == null || uc < 0 || uc > 90 || Math.abs(c) > p.larg / 2 + 1 || v.z - v.a.pattes - PORTEAVIONS.H > 0.75 || Math.abs(ecart(v.cap, p.axe)) > 25) return;
+    const i = PORTEAVIONS.BRINS.findIndex((b) => avant < b && uc >= b);
+    if (i >= 0) v.brin = { i, d: 0, A: (v.vsol * v.vsol) / (2 * 78), neuf: true, cote: c, vi: v.vi };
+  }
+  // Ce que fait le pont autour de l'avion : compte à rebours, vapeur, remise des gaz
+  function viePont(dt) {
+    const v = vol, { cata, brin } = v, N = window.PORTEAVIONS;
+    if (cata && cata.etat !== 'tire') {
+      v.bloque = true;
+      if (v.gaz > 0.85 && v.N > 0.82) { if (cata.etat === 'pret') { cata.etat = 'compte'; cata.t = 0; bruits.coup(320, 0.5, 1.2); } cata.t += dt; if (cata.t > 1.7) { Object.assign(cata, { etat: 'tire', t: 0, d: 0 }); v.bloque = v.cale = false; bruits.coup(420, 2, 2.1); v.secoue = 0.8; } } else if (cata.etat === 'compte') cata.etat = 'pret';
+    }
+    if (effets && cata) { const k = cata.etat === 'tire' ? 2 : Math.random() < (cata.etat === 'compte' ? 0.5 : 0.12) ? 1 : 0, F = v.ax[0]; for (let i = 0; i < k; i++) { const d = cata.etat === 'tire' ? -Math.random() * v.vsol * 0.05 : Math.random() * 26 - 6; effets.grain([F[0] * d + Math.random() - 0.5, F[1] * d + Math.random() - 0.5, 0.15 - v.a.pattes], [(Math.random() - 0.5) * 2 - F[0] * 7, (Math.random() - 0.5) * 2 - F[1] * 7, 0.6 + Math.random() * 1.4], 1.4 + Math.random() * 1.4, 0.3, 2.4, [0.9, 0.92, 0.94], 0.2); } }
+    if (brin?.neuf) { brin.neuf = false; v.gaz = Math.min(v.gaz, 1); bruits.coup(1500, 1.2, 0.9); v.secoue = 1; dis(`Brin n° ${brin.i + 1} accroché !`, 4); }
+    if (brin && v.gaz > 0 && brin.d > 25) v.gaz = Math.max(0, v.gaz - dt * 1.6); // l'avion est tenu : le pilote coupe les gaz
+    // Aucun brin pris : on remet les gaz et on repart. Avec l'aide, elle le fait elle-même
+    if (v.sol && !brin && !cata && v.sous.pont && CROSSE.has(depart?.modele) && v.vsol > 30 && (v.uCrosse ?? 0) > N.BRINS[2] + 1 && !v.rate) { v.rate = true; if (choix.aide) { v.gaz = 1; v.frein = false; } dis(choix.aide ? 'Aucun brin accroché : gaz à fond, on repart !' : 'Aucun brin accroché : gaz à fond, vite !', 5); }
+    if (!v.sol && v.h > 25) v.rate = false;
+  }
+  // La crosse : une barre rayée sous la queue, qui descend avec le train quand le navire est proche
+  let crosse = null;
+  function creeCrosse(THREE) {
+    if (!CROSSE.has(vue.model)) return null;
+    const l = 2.7, c = Object.assign(document.createElement('canvas'), { width: 4, height: 64 }), x = c.getContext('2d'); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#e9e9e6' : '#26282b'; x.fillRect(0, i * 8, 4, 8); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const geo = new THREE.CylinderGeometry(0.06, 0.075, l, 10).translate(0, -l / 2, 0), mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), pied = new THREE.BoxGeometry(0.22, 0.16, 0.34).translate(0, -l, 0), g = new THREE.Group();
+    g.add(new THREE.Mesh(geo, mat), new THREE.Mesh(pied, mat)); g.position.set(0, -0.42, 1.95 - DOS); vue.root.add(g);
+    return { g, l, k: 0, jette: [geo, mat, pied, t] };
+  }
+  function placeCrosse(dt) {
+    if (!crosse) return;
+    const p = lePont(), [u, c] = p ? local(p, vol.x, vol.y) : [0, 0], pres = p && !vol.cata && Math.hypot(u, c) < 9000 && (Boolean(vol.brin) || (u < 120 && Math.abs(ecart(vol.cap, p.axe)) < 50)), veut = vol.trainK > 0.5 && pres && !(vol.bloque && vol.brin) ? 1 : 0;
+    crosse.k = lerp(crosse.k, veut, part(dt, 0.5)); crosse.g.visible = crosse.k > 0.03;
+    const bas = Math.acos(clamp((vol.a.pattes - 0.42 - 0.06) / crosse.l, 0.2, 1)); crosse.g.rotation.x = lerp(Math.PI / 2, bas, crosse.k); // couchée sous la queue, puis baissée jusqu'au pont
+  }
+
+  // Lumières de piste
+  function matFeux(THREE) {
+    const beau = temps?.pret() ? temps : null;
+    return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...(beau ? beau.partages() : {}), px: { value: 0.001 } }, vertexColors: true,
+      // La nuit, les lumières ressortent ; dans la brume, elles percent plus loin que le sol. « nuit » : feux qui ne s'allument que dans le noir ou la brume
+      vertexShader: `attribute float t; uniform float px; varying vec3 v; varying float a; ${beau ? `${METEO3D.GLSL.REGLAGES.replace(/precision[^;]*;/g, '')} ${METEO3D.GLSL.AIR}` : ''}
+        void main() { vec4 q = modelViewMatrix * vec4(position, 1.); float d = max(-q.z, 1.), T = abs(t), b = 0., n = 0.; gl_Position = projectionMatrix * q; v = color; a = clamp(1.3 - d / 16000., .25, 1.);
+          ${beau ? 'vec3 o = (modelMatrix * vec4(position, 1.)).xyz + mPhareP; b = mTau(o.z, length(o)); n = clamp(mNuit + .35 * smoothstep(1., 4., mAir.x * 1000.), 0., 1.); a *= exp(-b * .38) * (1. + .35 * n); if (T < 1.5) { float j = clamp(mNuit * 1.6 + smoothstep(.4, 2., mAir.x * 1000.), 0., 1.); a *= mix(.55 * smoothstep(5000., 1500., d), 1., j); T *= mix(.4, 1., j); }'  : ''}
+          if (t < 0.) a *= n; gl_PointSize = clamp(T * 1.6 / (px * d), 2.4 + T, 16. + T * 6.) * (1. + .3 * n + .8 * smoothstep(.6, 3., b)); }`,
+      fragmentShader: 'varying vec3 v; varying float a; void main() { float r = length(gl_PointCoord - .5) * 2., f = smoothstep(1., .1, r); if (f < .02) discard; gl_FragColor = vec4(v * (.75 + .9 * smoothstep(.5, 0., r)), f * a); }' });
+  }
 
   // Dessin d'une piste : bitume, peinture, numéros et lumières, posés sur le profil
   function dessinePiste(THREE, p) {
@@ -243,19 +324,14 @@ window.SIMULATEUR = (function () {
     bords.forEach(([u0, s, seuil], sens) => { for (let i = 0; i < 4; i++) { p.papi.push({ sens, i, k: F.t.length }); feu(pos(u0 + s * (seuil + vise(p)), -s * (w + 12 + i * 8), 0.8), [1, 1, 1], 2); } });
     const G = new THREE.BufferGeometry();
     G.setAttribute('position', new THREE.Float32BufferAttribute(F.p, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(F.c, 3)); G.setAttribute('t', new THREE.Float32BufferAttribute(F.t, 1));
-    const M = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...(beau ? beau.partages() : {}), px: { value: 0.001 } }, vertexColors: true,
-      // La nuit, les lumières ressortent ; dans la brume, elles percent plus loin que le sol. « nuit » : feux qui ne s'allument que dans le noir ou la brume
-      vertexShader: `attribute float t; uniform float px; varying vec3 v; varying float a; ${beau ? `${METEO3D.GLSL.REGLAGES.replace(/precision[^;]*;/g, '')} ${METEO3D.GLSL.AIR}` : ''}
-        void main() { vec4 q = modelViewMatrix * vec4(position, 1.); float d = max(-q.z, 1.), T = abs(t), b = 0., n = 0.; gl_Position = projectionMatrix * q; v = color; a = clamp(1.3 - d / 16000., .25, 1.);
-          ${beau ? 'vec3 o = (modelMatrix * vec4(position, 1.)).xyz + mPhareP; b = mTau(o.z, length(o)); n = clamp(mNuit + .35 * smoothstep(1., 4., mAir.x * 1000.), 0., 1.); a *= exp(-b * .38) * (1. + .35 * n); if (T < 1.5) { float j = clamp(mNuit * 1.6 + smoothstep(.4, 2., mAir.x * 1000.), 0., 1.); a *= mix(.55 * smoothstep(5000., 1500., d), 1., j); T *= mix(.4, 1., j); }'  : ''}
-          if (t < 0.) a *= n; gl_PointSize = clamp(T * 1.6 / (px * d), 2.4 + T, 16. + T * 6.) * (1. + .3 * n + .8 * smoothstep(.6, 3., b)); }`,
-      fragmentShader: 'varying vec3 v; varying float a; void main() { float r = length(gl_PointCoord - .5) * 2., f = smoothstep(1., .1, r); if (f < .02) discard; gl_FragColor = vec4(v * (.75 + .9 * smoothstep(.5, 0., r)), f * a); }' });
+    const M = matFeux(THREE);
     const pts = new THREE.Points(G, M); pts.frustumCulled = false; pts.renderOrder = -9; g.add(pts); jette.push(G, M);
     g.traverse((o) => o.layers.set(1)); // dessinées avant les nuages (voir suivi3d.js)
     Object.assign(p, { groupe: g, feux: M, geoFeux: G, jette });
     return g;
   }
-  const vise = (p) => (p.L > 1800 ? 300 : p.L > 1000 ? 180 : 70); // où l'on vise, en mètres après l'entrée de piste
+  const pente = (p) => (p.pont ? PORTEAVIONS.PENTE : 3); // pente d'approche, en degrés
+  const vise = (p) => (p.pont ? PORTEAVIONS.VISE : p.L > 1800 ? 300 : p.L > 1000 ? 180 : 70); // où l'on vise, en mètres après l'entrée de piste
   let imgBitume = null;
   function bitume() {
     if (imgBitume) return imgBitume;
@@ -278,7 +354,7 @@ window.SIMULATEUR = (function () {
   function dessineCouloir(THREE, p, sens) {
     const g = new THREE.Group(), s = sens ? -1 : 1, u0 = (sens ? p.L : 0) + s * (p.seuils[sens] + vise(p)), z0 = hauteur(p, u0), coul = new THREE.Color('#37d6ff');
     for (let d = 700; d <= 9100; d += 700) {
-      const r = O.makeRibbon(THREE, 1.5), l = 26 + d * 0.016, h = 13 + d * 0.008, z = z0 + d * Math.tan(3 * RAD) + vol.a.pattes, u = u0 - s * d;
+      const r = O.makeRibbon(THREE, 1.5), l = (p.pont ? 11 : 26) + d * 0.016, h = (p.pont ? 7 : 13) + d * 0.008, z = z0 + d * Math.tan(pente(p) * RAD) + vol.a.pattes, u = u0 - s * d;
       const q = (c, dz) => ({ x: p.dir[0] * u + p.droite[0] * c, y: p.dir[1] * u + p.droite[1] * c, z: z + dz, c: coul, a: 0.85 });
       r.setPoints([q(-l, -h), q(l, -h), q(l, h), q(-l, h), q(-l, -h)]);
       r.renderOrder = -5;
@@ -291,7 +367,7 @@ window.SIMULATEUR = (function () {
   // Aéroports proches : leurs pistes apparaissent quand on approche, et s'effacent derrière
   function decor(a) {
     let d = decors.get(a.code);
-    if (!d) { d = { a, pistes: a.pistes.map(creePiste) }; decors.set(a.code, d); }
+    if (!d) { d = { a, pistes: a.pistes.map(creePiste) }; if (a.pont) for (const p of d.pistes) Object.assign(p, { pont: true, k: [PORTEAVIONS.H, 0, 0, 0] }); decors.set(a.code, d); }
     return d;
   }
   // Renvoie « true » s'il reste des pistes à dessiner : pendant le vol, une seule à la fois, pour que l'image ne se fige pas
@@ -302,16 +378,23 @@ window.SIMULATEUR = (function () {
     const pres = aeros.filter((a) => Math.abs(a.lat - lat) < 0.16).map((a) => [metres(lat, lon, a.lat, a.lon), a]).filter(([d]) => d < 16000).sort((a, b) => a[0] - b[0]).slice(0, 3);
     for (const [, a] of pres) decor(a);
     for (const [code, d] of decors) {
-      if (d.a !== cible?.a && metres(lat, lon, d.a.lat, d.a.lon) > 26000) { for (const p of d.pistes) if (p.groupe) { jetteGroupe(p.groupe); for (const j of p.jette) j.dispose(); } decors.delete(code); continue; }
+      if (d.a !== cible?.a && metres(lat, lon, d.a.lat, d.a.lon) > 26000) { for (const p of d.pistes) if (p.groupe) { jetteGroupe(p.groupe); for (const j of p.jette) j.dispose(); if (p.pont) porte = null; } decors.delete(code); continue; }
       for (const p of d.pistes) {
         if (!p.groupe && profil(p)) {
           if (faites && enVol) { reste = true; continue; }
-          vue.scene.add(dessinePiste(vue.THREE, p)); faites++;
+          vue.scene.add(p.pont ? dessinePont(vue.THREE, p) : dessinePiste(vue.THREE, p)); faites++;
         }
         if (p.groupe) p.cache = masque(p);
       }
     }
     return reste;
+  }
+  function dessinePont(THREE, p) {
+    const M = matFeux(THREE); for (const l of [vue.sun, vue.hemi]) { l.layers.enable(1); l.layers.enable(2); } // le navire est dessiné à part : les lumières doivent l'éclairer aussi
+    porte = PORTEAVIONS.construit(THREE, { p, meteo: temps?.pret() ? temps : null, mobile: Math.min(innerWidth, innerHeight) < 600, feux: M });
+    if (vue.copie) porte.gare(vue.copie, vol.a.pattes);
+    Object.assign(p, { groupe: porte.g, feux: M, jette: porte.jette, papi: [] });
+    return porte.g;
   }
   // Une montagne entre l'avion et la piste ? Alors on ne dessine pas la piste (elle se verrait à travers)
   function masque(p) {
@@ -328,6 +411,7 @@ window.SIMULATEUR = (function () {
       p.groupe.visible = !p.cache;
       place(p.groupe, p);
       p.feux.uniforms.px.value = O.pixel() / Math.min(devicePixelRatio || 1, 2);
+      if (p.pont) { placePont(p); continue; }
       const C = p.geoFeux.attributes.color, [u, c] = local(p, vol.x, vol.y);
       for (const f of p.papi) { // blanc : trop haut pour ce feu ; rouge : trop bas
         const s0 = f.sens ? -1 : 1, d = s0 * ((f.sens ? p.L : 0) + s0 * (p.seuils[f.sens] + vise(p)) - u), a = Math.atan2(vol.z - vol.a.pattes - hauteur(p, f.sens ? p.L : 0), Math.hypot(d, c)) / RAD, on = d > 0;
@@ -344,6 +428,12 @@ window.SIMULATEUR = (function () {
     }
   }
 
+  function placePont(p) {
+    const [u, c] = local(p, vol.x, vol.y), N = PORTEAVIONS, d = N.VISE - u, { brin } = vol, fige = pause || attente;
+    const q = brin ? N.navire(u - DOS, c) : null;
+    porte.maj(fige ? 0 : 1 / 60, { angle: Math.atan2(vol.z - vol.a.pattes - N.H, Math.max(1, d)) / RAD, visible: d > 0 && Math.abs(c) < d * 0.6 + 20, brin: brin && !brin.fini ? { i: brin.i, X: q[0], Y: q[1], Z: N.H + 0.14 } : null, catapulte: Boolean(vol.cata), nuit: temps?.pret() ? temps.ici.nuit : 0, loin: Math.hypot(d, c) });
+  }
+
   // Piste visée : sert au guide, à la flèche et aux conseils
   let cible = null, couloir = null;
   function viser(a, p, sens) {
@@ -353,14 +443,14 @@ window.SIMULATEUR = (function () {
   function guide() { // touche L : la piste la plus pratique autour de l'avion
     if (cible?.montre) { viser(null); return dis('Guide d\'atterrissage arrêté.', 3); }
     const lat = O.latOf(vol.y), lon = O.lonOf(vol.x), besoin = pisteMini(vol.a);
-    const L = aeros.filter((a) => Math.abs(a.lat - lat) < 3).map((a) => [metres(lat, lon, a.lat, a.lon), a]).filter(([d, a]) => d < 150000 && a.pistes.some((p) => longueur(p) >= besoin)).sort((x, y) => x[0] - y[0]);
+    const L = aeros.filter((a) => Math.abs(a.lat - lat) < 3).map((a) => [metres(lat, lon, a.lat, a.lon), a]).filter(([d, a]) => d < 150000 && (a.pont ? CROSSE.has(depart.modele) : a.pistes.some((p) => longueur(p) >= besoin))).sort((x, y) => x[0] - y[0]);
     if (!L.length) return dis('Aucune piste assez longue à moins de 150 km.', 5);
-    const a = L[0][1], d = decor(a), p = d.pistes.find((q) => q.L >= besoin);
+    const a = L[0][1], d = decor(a), p = d.pistes.find((q) => q.pont || q.L >= besoin);
     // Le bout le plus en face : l'avion doit arriver de l'extérieur de la piste
     const note = [0, 1].map((s) => { const [x, y] = point(p, s ? p.L : 0), vers = Math.atan2((x - vol.x) * 1, -(y - vol.y)) / RAD; return Math.abs(ecart(vers, s ? p.axe + 180 : p.axe)); });
-    const sens = note[0] <= note[1] ? 0 : 1;
+    const sens = p.pont || note[0] <= note[1] ? 0 : 1;
     viser(a, p, sens); cible.montre = true;
-    dis(`Guide vers la piste ${p.noms[sens]} de ${a.ville}. Suis la flèche, puis passe dans les cadres bleus.`, 7);
+    dis(`Guide vers ${p.pont ? 'le porte-avions' : `la piste ${p.noms[sens]} de ${a.ville}`}. Suis la flèche, puis passe dans les cadres bleus.`, 7);
   }
   // Où l'on est par rapport à la piste visée
   function versPiste() {
@@ -372,7 +462,7 @@ window.SIMULATEUR = (function () {
     const enFace = d > 0 && Math.abs(c) < d * 0.28 && tourne < 70 && (angle < 7 || d < 700) || d > -p.L * 0.5 && d <= 0 && h < 45 && tourne < 30 && Math.abs(c) < p.larg * 1.5, assez = d > D * (tourne < 90 ? 0.45 : 0.8);
     const [tx, ty] = enFace && (d < 1500 || Math.abs(c) < 40) ? point(p, u0) : point(p, u0 - s * (enFace || assez ? d * 0.6 : D));
     const cap = Math.atan2(tx - vol.x, -(ty - vol.y)) / RAD;
-    return { p, d, cote: s * c, h, axe, loin, enFace, angle, bonne: hauteur(p, u0) + D * Math.tan(3 * RAD), tourne: ecart(vol.cap, cap), seuil: s * (seuil - u) };
+    return { p, d, cote: s * c, h, axe, loin, enFace, angle: angle - pente(p) + 3, bonne: hauteur(p, u0) + D * Math.tan(pente(p) * RAD), tourne: ecart(vol.cap, cap), seuil: s * (seuil - u) };
   }
 
   // =====================================================================
@@ -422,6 +512,7 @@ window.SIMULATEUR = (function () {
       vol.a.pattes = view.legs;
       if (vol.sol) vol.z = monde.sol(vol.x, vol.y).h + vol.a.pattes;
       pose.hdg = vol.cap;
+      view.copie = CROSSE.has(view.model) ? view.root.clone(true) : null; crosse = creeCrosse(view.THREE); // copie : les avions garés sur le porte-avions
       pieces = window.GOUVERNES?.monte(view.THREE, view, vol.a);
       if (temps?.pret()) { temps.averse(view.scene); regleTemps(true); }
       if (ville && window.TRAFIC && temps?.pret()) trafic = TRAFIC.cree(view.THREE, view.L3, { O, ville, meteo: temps, mobile: Math.min(innerWidth, innerHeight) < 600, sol: lisse, sauf: depart.direct ? depart.hex : '' });
@@ -437,7 +528,8 @@ window.SIMULATEUR = (function () {
         evenements();
       }
       montrePose(pose, dt);
-      brule(dt); corps(dt);
+      if (!pause && !attente && !bilan?.arret) viePont(dt);
+      brule(dt); corps(dt); placeCrosse(dt);
       effets?.maj(vol, dt, { fige: pause || attente || Boolean(bilan?.arret), nuit: temps?.pret() ? temps.ici.nuit : 0, humide: temps?.pret() ? clamp(temps.ici.pluie + temps.ici.dans + temps.ici.couvre * 0.45, 0, 1) : 0 });
       placeDecors();
       const t = performance.now();
@@ -508,7 +600,7 @@ window.SIMULATEUR = (function () {
     temps.regle(c, depart.a?.alt ?? Math.max(0, vol.sous.h), choix.heure, vite); oeilA = null;
   }
   async function changeTemps() { // pendant la pause
-    const d = depart, m = choix.temps === 'reel' ? await bulletin(d.a?.code || prochePort()?.code || '') : null;
+    const d = depart, m = choix.temps === 'reel' ? await bulletin(d.a?.bulletin || d.a?.code || prochePort()?.code || '') : null;
     if (d !== depart || !vol) return;
     d.meteo = { ...(d.meteo || { turb: turb0 }), ciel: cielDe(m) }; regleTemps(false);
   }
@@ -569,6 +661,7 @@ window.SIMULATEUR = (function () {
     const lat = O.latOf(vol.y), lon = O.lonOf(vol.x); let b = null;
     for (const { a, pistes } of decors.values()) { const p = pistes.filter((q) => q.k).sort((q, r) => r.L - q.L)[0]; if (!p) continue; const d = metres(lat, lon, a.lat, a.lon); if (d < 14000 && (!b || d < b.d)) b = { d, p, a }; }
     if (!b) return null;
+    if (b.p.pont) { const N = PORTEAVIONS, [x, y] = point(b.p, ...N.oblique(17.5, 166)); return { x, y, z: N.H + 15, sol: 0, fixe: true }; } // la passerelle du navire
     const c = Math.min(260, b.p.larg / 2 + 130 + b.p.L * 0.04), [x, y] = point(b.p, b.p.L * 0.42, ecart(b.p.axe, 0) > 0 ? c : -c), sol = lisse(x, y) ?? hauteur(b.p, b.p.L * 0.42);
     return { x, y, z: sol + 42, sol, fixe: true };
   }
@@ -655,6 +748,7 @@ window.SIMULATEUR = (function () {
     vol.frein = k('Space') || doigt.frein || M.frein;
     vol.aide = choix.aide;
     const q = choix.aide && cible?.montre && !vol.sol ? versPiste() : null; // aligné, ou presque : l'aide garde l'axe de la piste
+    vol.penteV = q?.enFace && q.p.pont && q.d > 12 && vol.trainK > 0.5 ? -clamp(q.angle + 1 + (q.angle - 3) * 1.5, 0.5, 8) : null;
     vol.axe = q?.enFace && Math.abs(q.cote) < 60 + q.d * 0.008 && Math.abs(ecart(vol.route, q.axe)) < 25 ? { cap: q.axe, cote: q.cote } : null;
   }
   const actions = {
@@ -690,6 +784,7 @@ window.SIMULATEUR = (function () {
 
   // Le nez, la queue ou un bout d'aile dans un immeuble ?
   function heurte() {
+    const p = vol.z < 60 && lePont(); if (p) { const [u, c] = local(p, vol.x, vol.y); if (PORTEAVIONS.heurte(...PORTEAVIONS.navire(u, c), vol.z)) { vol.fini = 'ilot'; return false; } }
     if (!ville || vol.sous.piste || vol.h > 700) return false;
     const s = O.perMetre(O.latOf(vol.y)), [F, R] = vol.ax || VOL.axes(vol), l = O.taille() * 0.44;
     return [[0, 0], [l, 0], [-l, 0], [0, l], [0, -l]].some(([f, r]) => ville.touche(vol.x + (F[0] * f + R[0] * r) * s, vol.y - (F[1] * f + R[1] * r) * s, vol.z + F[2] * f + R[2] * r - 0.5));
@@ -700,12 +795,14 @@ window.SIMULATEUR = (function () {
     if (vol.decolle) { vol.decolle = false; vol.vole = true; bilan = null; if (ui) ui.bilan.hidden = true; }
     if (vol.posee && vol.contact && !vol.contact.vu) { vol.contact.vu = true; bruits.pneus(clamp(vol.contact.descente / 3, 0.25, 1)); effets?.pneus(vol, clamp(vol.contact.descente / 3, 0.3, 1)); note(); }
     if (!vol.fini && !bilan?.arret && heurte()) vol.fini = 'immeuble';
+    if (vol.brin && vol.bloque && !vol.brin.fini) { vol.brin.fini = true; vol.posee = true; bilan = noteBrin(); }
     if (vol.fini && !bilan?.arret) return termine(vol.fini);
     if (bilan && !bilan.montre && vol.sol && vol.V < 1.5) { bilan.montre = true; montreBilan(); }
   }
   // Note de l'atterrissage : douceur, précision ; cinq étoiles seulement sans l'aide
   function note() {
     const c = vol.contact, piste = c.piste && decors.size ? c.piste : null, p = piste?.p;
+    if (p?.pont && CROSSE.has(depart.modele)) return; // noté quand un brin a arrêté l'avion
     const s = piste?.sens ? -1 : 1, seuil = p ? s * (piste.u - ((piste.sens ? p.L : 0) + s * p.seuils[piste.sens])) : null;
     let n = c.descente < 1 ? 5 : c.descente < 1.7 ? 4 : c.descente < 2.7 ? 3 : c.descente < 4 ? 2 : 1;
     if (c.rebonds) n--;
@@ -713,7 +810,16 @@ window.SIMULATEUR = (function () {
     if (choix.aide) n = Math.min(n, 4);
     bilan = { n: clamp(n, 1, 5), c, p, seuil, cote: piste?.cote ?? null, bout: p ? p.noms[piste.sens] : '' };
   }
+  // Appontage : le brin n° 2 est le meilleur, comme sur un vrai porte-avions
+  function noteBrin() {
+    const { brin, contact: c } = vol; let n = brin.i === 1 ? 5 : 4;
+    if (Math.abs(brin.cote) > 2) n--; if (Math.abs(brin.cote) > 4.5) n--; if ((c?.descente || 0) > 6) n--;
+    if (choix.aide) n = Math.min(n, 4);
+    return { n: clamp(n, 1, 5), c: c || { descente: 0, vi: brin.vi }, p: lePont(), pont: brin, cote: brin.cote };
+  }
   const FINS = {
+    navire: ['Tu as touché la coque', 'Tu arrivais trop bas derrière le navire. Garde la boule orange entre les deux rangées vertes.'],
+    ilot: ['Tu as touché la tour du navire', 'L\'îlot est à droite de la piste oblique. Reste bien dans l\'axe.'],
     dur: ['Contact trop dur', 'L\'avion descendait trop vite en touchant le sol. Avant la piste, réduis les gaz et relève un peu le nez.'],
     'ventre-dur': ['Le train était rentré', 'Il faut le sortir avant de se poser, et arriver tout doucement.'],
     aile: ['Une aile a touché le sol', 'L\'avion penchait encore. Remets-le bien à plat avant de te poser.'],
@@ -733,10 +839,10 @@ window.SIMULATEUR = (function () {
     ui.bilan.hidden = false; ui.bilan.querySelector('button').focus({ preventScroll: true });
   }
   function montreBilan() {
-    const { n, c, p, seuil, cote, bout } = bilan, mot = ['', 'Aïe, ça a secoué', 'Un peu dur', 'Bon atterrissage', 'Très bel atterrissage', 'Atterrissage parfait'][n];
-    ui.bilan.innerHTML = `<div class="sm-etoiles" role="img" aria-label="${n} étoiles sur 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</div><h2>${p ? mot : 'Posé en dehors d\'une piste'}</h2>
+    const { n, c, p, seuil, cote, bout, pont } = bilan, mot = ['', 'Aïe, ça a secoué', 'Un peu dur', 'Bon atterrissage', 'Très bel atterrissage', 'Atterrissage parfait'][n];
+    ui.bilan.innerHTML = `<div class="sm-etoiles" role="img" aria-label="${n} étoiles sur 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</div><h2>${pont ? ['', 'Appontage limite', 'Appontage brutal', 'Bon appontage', 'Très bel appontage', 'Appontage parfait'][n] : p ? mot : 'Posé en dehors d\'une piste'}</h2>
       <dl><div><dt>Descente au contact</dt><dd>${nf1.format(Math.max(0, c.descente))} m/s</dd></div><div><dt>Vitesse</dt><dd>${vSpeed(c.vi)[0]}</dd></div>${c.rebonds ? `<div><dt>Rebonds</dt><dd>${c.rebonds}</dd></div>` : ''}
-      ${p ? `<div><dt>Après le début de la piste ${esc(bout)}</dt><dd>${nf0.format(seuil)} m</dd></div><div><dt>Écart avec l'axe</dt><dd>${nf0.format(Math.abs(cote))} m</dd></div>` : ''}</dl>
+      ${pont ? `<div><dt>Brin accroché</dt><dd>n° ${pont.i + 1} sur 3</dd></div><div><dt>Écart avec l'axe</dt><dd>${nf1.format(Math.abs(cote))} m</dd></div>` : p ? `<div><dt>Après le début de la piste ${esc(bout)}</dt><dd>${nf0.format(seuil)} m</dd></div><div><dt>Écart avec l'axe</dt><dd>${nf0.format(Math.abs(cote))} m</dd></div>` : ''}</dl>
       ${choix.aide && n === 4 ? '<p class="sm-petit">La cinquième étoile se gagne sans l\'aide au pilotage.</p>' : ''}
       <div class="sm-choix"><button type="button" class="sm-oui" data-a="repars">Redécoller</button><button type="button" data-a="recommence">Recommencer</button><button type="button" data-a="choisir">Changer d'avion ou de lieu</button></div>`;
     ui.bilan.hidden = false;
@@ -762,6 +868,8 @@ window.SIMULATEUR = (function () {
   function conseil() {
     if (performance.now() < dit.fin) return dit.t;
     const { a } = vol, direct = !choix.aide && !a.fbw, haut = touche(choix.inverse ? '↓' : '↑', choix.inverse ? 'le manche vers le bas' : 'le manche vers le haut');
+    if (vol.cata) return vol.cata.etat === 'pret' ? `Mets les gaz à fond : ${touche('maintiens Z', 'pousse la manette de gauche vers le haut')}. La catapulte part toute seule` : vol.cata.etat === 'compte' ? 'Accroche-toi : la catapulte va partir' : '';
+    if (vol.brin) return '';
     if (vol.sol && vol.posee) return vol.V > 12 ? `Posé ! Freine : ${touche('maintiens Espace', 'garde le doigt sur Freins')}` : '';
     if (vol.sol) {
       if (vol.V < 2 && vol.gaz < 0.5) return `Mets les gaz à fond : ${touche('maintiens Z', 'pousse la manette de gauche vers le haut')}`;
@@ -776,13 +884,13 @@ window.SIMULATEUR = (function () {
         if (vol.volets < 1) return `Sors les volets${touche(' : F', '')}`;
         if (vol.volets < 2 && q.d < 8000) return `Encore un cran de volets${touche(' : F', '')}`;
         if (!vol.auto && vol.vi > a.vref + 24 && q.d < 9000) return `Trop vite : réduis les gaz${touche(' (S)', '')}. Vise ${vKt(vApproche())}`;
-        if (vol.h < 12) return choix.aide ? 'Laisse l\'avion se poser, garde-le bien au milieu' : `Coupe les gaz et lève doucement le nez`;
-        if (Math.abs(q.cote) > 25 + q.d * 0.018) return `La piste est plus à ${q.cote > 0 ? 'gauche' : 'droite'}${vol.axe ? ' : l\'aide t\'y ramène' : ` : tourne un peu${touche(q.cote > 0 ? ' avec ←' : ' avec →', '')}`}`;
+        if (vol.h < 12) return q.p.pont ? 'Garde la même pente jusqu\'au pont, sans arrondir' : choix.aide ? 'Laisse l\'avion se poser, garde-le bien au milieu' : `Coupe les gaz et lève doucement le nez`;
+        if (Math.abs(q.cote) > 25 + q.d * 0.018) return `${q.p.pont ? 'Le pont' : 'La piste'} est plus à ${q.cote > 0 ? 'gauche' : 'droite'}${vol.axe ? ' : l\'aide t\'y ramène' : ` : tourne un peu${touche(q.cote > 0 ? ' avec ←' : ' avec →', '')}`}`;
         if (q.angle > 3.7) return 'Trop haut : descends un peu plus';
         if (q.angle < 2.4 && q.d > 900) return 'Trop bas : remonte un peu';
         return q.d > 2500 ? 'Bien aligné. Garde cette pente' : 'Parfait, continue comme ça';
       }
-      return `Suis la flèche vers la piste ${esc(cible.p.noms[cible.sens])}. ${Math.abs(vol.z - q.bonne) > 250 ? `${vol.z > q.bonne ? 'Descends' : 'Monte'} vers ${vAlt(Math.round(q.bonne / FT / 100) * 100)[0]} d'altitude` : vol.vi > a.vref * 1.8 ? 'Tu peux ralentir' : ''}`;
+      return `Suis la flèche vers ${cible.p.pont ? 'le porte-avions' : `la piste ${esc(cible.p.noms[cible.sens])}`}. ${Math.abs(vol.z - q.bonne) > 250 ? `${vol.z > q.bonne ? 'Descends' : 'Monte'} vers ${vAlt(Math.round(q.bonne / FT / 100) * 100)[0]} d'altitude` : vol.vi > a.vref * 1.8 ? 'Tu peux ralentir' : ''}`;
     }
     if (vol.vole && vol.train && !fixe && vol.h > 15 && vol.vz > 0.5) return `Ça monte ! Rentre le train${touche(' : G', '')}`;
     if (vol.volets && vol.vole && vol.vi > a.vref * 1.25) return `Rentre les volets${touche(' : D', '')}`;
@@ -869,6 +977,7 @@ window.SIMULATEUR = (function () {
   function demiTour() {
     const { piste } = vol.sous; vol.posee = vol.arrondi = false; vol.contact = null; vol.rebonds = 0; vol.gaz = 0; vol.vole = false; vol.dit = false; vol.train = true; viser(null);
     if (!piste) return;
+    if (piste.p.pont) { place(piste.p, 0, 'sol'); return dis(vol.cata ? 'L\'avion est revenu sur la catapulte.' : 'L\'avion est revenu au début du pont.', 4); }
     const { p, sens } = piste, reste = sens ? piste.u : p.L - piste.u;
     if (((hauteur(p, p.L) - hauteur(p, 0)) / p.L) * (sens ? -1 : 1) > 0.04) { place(p, 1 - sens, 'sol'); return dis('Piste en pente : tu repars dans l\'autre sens, en descendant.', 5); }
     if (reste > vol.a.vref * 14) return dis('Il reste assez de piste devant toi : mets les gaz !', 5);
@@ -915,7 +1024,7 @@ window.SIMULATEUR = (function () {
     ui.piste.hidden = !q; tropBas = false;
     if (q) {
       ui.piste.firstElementChild.style.transform = `rotate(${Math.round(q.tourne)}deg)`;
-      texte(ui.piste.children[1], `Piste ${cible.p.noms[cible.sens]} · ${cible.a.ville}`);
+      texte(ui.piste.children[1], cible.p.pont ? 'Porte-avions' : `Piste ${cible.p.noms[cible.sens]} · ${cible.a.ville}`);
       const km = nf1.format(q.loin / 1000);
       tropBas = q.enFace && q.angle < 2.3 && vol.h < 300;
       texte(ui.piste.children[2], `${km} km${q.enFace ? ` · ${q.angle > 3.5 ? 'trop haut' : q.angle < 2.5 ? 'trop bas' : 'bonne pente'}` : ` · cap de la piste ${String(Math.round(q.axe)).padStart(3, '0')}°`}`);
@@ -1020,11 +1129,11 @@ window.SIMULATEUR = (function () {
 
   // Longueur de l'approche : la plus longue qui passe au-dessus du relief
   async function finale(p, sens, a) {
-    const s = sens ? -1 : 1, u0 = (sens ? p.L : 0) + s * (p.seuils[sens] + vise(p)), z0 = hauteur(p, u0), max = a.famille === 'leger' ? 3600 : 7400;
+    const s = sens ? -1 : 1, u0 = (sens ? p.L : 0) + s * (p.seuils[sens] + vise(p)), z0 = hauteur(p, u0), max = a.famille === 'leger' ? 3600 : p.pont ? 5000 : 7400;
     const pts = Array.from({ length: Math.floor(max / 400) }, (_, i) => (i + 1) * 400), sol = (d) => O.groundAt(...point(p, u0 - s * d));
     await jusqua(() => pts.every((d) => sol(d) != null), 5000);
     let bon = 1600;
-    for (const d of pts) { if (d > 1200 && (sol(d) ?? 0) > z0 + d * Math.tan(3 * RAD) - 45) break; bon = Math.max(bon, d); }
+    for (const d of pts) { if (d > 1200 && (sol(d) ?? 0) > z0 + d * Math.tan(pente(p) * RAD) - 45) break; bon = Math.max(bon, d); }
     return bon;
   }
   // Pose l'avion au début de la piste, sur l'approche ou en l'air
@@ -1032,10 +1141,11 @@ window.SIMULATEUR = (function () {
     const s = sens ? -1 : 1, bout = sens ? p.L : 0, axe = sens ? (p.axe + 180) % 360 : p.axe, F = VOL.fiche(depart.modele), air = depart.meteo;
     const au = (u, c) => point(p, u, c);
     let o;
-    if (mode === 'sol') { const [x, y] = au(bout + s * Math.min(p.L * 0.1, 12 + (O.taille() || 38) * 0.75), 0); o = { x, y, z: hauteur(p, bout) + 3, cap: axe, sol: true, volets: 1 }; }
+    if (mode === 'sol' && p.pont) { const N = PORTEAVIONS, k = CROSSE.has(depart.modele), [x, y] = au(...(k ? N.oblique(N.CATA.x, N.CATA.y) : [14, 0])); o = { x, y, z: N.H + 3, cap: k ? N.CAP : p.axe, sol: true, volets: 1, catapulte: k }; }
+    else if (mode === 'sol') { const [x, y] = au(bout + s * Math.min(p.L * 0.1, 12 + (O.taille() || 38) * 0.75), 0); o = { x, y, z: hauteur(p, bout) + 3, cap: axe, sol: true, volets: 1 }; }
     else if (mode === 'approche') {
-      const u0 = bout + s * (p.seuils[sens] + vise(p)), c = (Math.random() > 0.5 ? 1 : -1) * Math.min(170, D * 0.03), [x, y] = au(u0 - s * D, s * c);
-      o = { x, y, z: hauteur(p, u0) + D * Math.tan(3 * RAD) + 18, cap: axe, vitesse: F.vref + 5 + clamp((air.raf - air.vit) / 2, 0, 10), pente: -3, volets: 2, gaz: 0.3 };
+      const u0 = bout + s * (p.seuils[sens] + vise(p)), c = (Math.random() > 0.5 ? 1 : -1) * (p.pont ? 40 : Math.min(170, D * 0.03)), [x, y] = au(u0 - s * D, s * c);
+      o = { x, y, z: hauteur(p, u0) + D * Math.tan(pente(p) * RAD) + (p.pont ? 4 : 18), cap: axe, vitesse: F.vref + 5 + clamp((air.raf - air.vit) / 2, 0, 10), pente: -3, volets: 2, gaz: 0.3 };
     } else { const [x, y] = au(bout - s * 5000, 0), petit = F.famille === 'leger' || F.famille === 'rapide'; o = { x, y, z: Math.max(hauteur(p, bout), (O.groundAt(x, y) ?? 0)) + (petit ? 900 : 2200), cap: axe, vitesse: F.vref * 1.7, volets: 0, train: false, gaz: 0.4 }; }
     const pattes = vol?.a.pattes ?? null;
     vol = null; pieds = compense = false;
@@ -1043,6 +1153,7 @@ window.SIMULATEUR = (function () {
     const v = VOL.cree(depart.modele, { ...o, pattes, fixe, aide: choix.aide, meteo: air }, monde);
     if (mode !== 'sol') v.auto = Math.round(o.vitesse * Math.sqrt(VOL.densite(o.z)) / KT);
     if (v.sol) v.z = hauteur(p, bout) + v.a.pattes;
+    if (o.catapulte) { const { L } = PORTEAVIONS.CATA, V = Math.max(v.a.vr * 1.14, v.a.vref * 1.16) * KT - air.vit * KT * 0.95; v.cata = { etat: 'pret', t: 0, d: 0, V, A: (V * V) / (2 * L) }; v.bloque = true; } // vitesse au bout du rail : de quoi voler, vent de face compris
     vol = v;
   }
 
@@ -1129,9 +1240,10 @@ window.SIMULATEUR = (function () {
   }
 
   function ferme3D() {
-    for (const { pistes } of decors.values()) for (const p of pistes) if (p.groupe) { jetteGroupe(p.groupe); for (const j of p.jette) j.dispose(); p.groupe = null; }
+    for (const { pistes } of decors.values()) for (const p of pistes) if (p.groupe) { jetteGroupe(p.groupe); for (const j of p.jette) j.dispose(); p.groupe = null; if (p.pont) porte = null; }
     if (couloir) { jetteGroupe(couloir.g); couloir = null; }
     if (flamme) for (const j of flamme.jette) j.dispose();
+    if (crosse) for (const j of crosse.jette) j.dispose(); crosse = null;
     trafic?.jette(); ville?.jette(); effets?.jette(); effets = null; flamme = vue = temps = ville = trafic = null; ouvert = false;
     Suivi3D.close();
   }
@@ -1229,13 +1341,13 @@ window.SIMULATEUR = (function () {
     for (const b of page.querySelectorAll('.su-mode [data-w], .su-mode [data-m]')) { const on = b.dataset.w ? b.dataset.w === choix.vent : b.dataset.m === choix.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     if (!a) return;
     q('.su-lieux').innerHTML = [...(LIEUX.includes(a.code) ? [] : [a.code]), ...LIEUX].map((c) => parCode.get(c)).filter(Boolean).map((l) => `<button type="button" data-c="${l.code}" class="${l === a ? 'on' : ''}" aria-pressed="${l === a}">${esc(l.ville)}</button>`).join('');
-    texte(q('#su-ou'), `Piste de ${a.ville}`);
+    texte(q('#su-ou'), a.pont ? 'Pont du porte-avions' : `Piste de ${a.ville}`);
     const b = boutDe(a, choix.bout), F = VOL.fiche(p.id), besoin = pisteMini(F);
     q('#su-bout').innerHTML = bouts(a).map((o) => `<option value="${esc(o.nom)}" ${o === b || o.nom === b.nom ? 'selected' : ''}>${esc(o.nom)} · vers ${versQuoi(o.cap)} · ${nf0.format(o.L)} m</option>`).join('');
     const court = choix.mode !== 'vol' && b.L < besoin;
     clearTimeout(avance);
     avance = setTimeout(() => { if (!page.hidden) { Suivi3D.preload(p.id); const r = creePiste(a.pistes[b.i]); for (const u of [0, r.L / 2, r.L]) h12(...point(r, u)); } }, 350); // pendant que la personne choisit, on prend de l'avance
-    q('.su-note').textContent = court ? `Piste courte pour cet avion : il lui faut environ ${nf0.format(besoin)} m. Tu peux essayer quand même.` : '';
+    q('.su-note').textContent = a.pont ? (CROSSE.has(p.id) ? 'Navire inventé, posé au large de Nice. Catapulte au départ, brins d\'arrêt à l\'arrivée.' : 'Cet avion n\'a pas de crosse pour s\'arrêter sur 200 m. Prends le Rafale ou le F/A-18 pour la catapulte et les brins.') : court ? `Piste courte pour cet avion : il lui faut environ ${nf0.format(besoin)} m. Tu peux essayer quand même.` : '';
   }
   const duQuoi = (c) => ['du nord', 'du nord-est', 'de l\'est', 'du sud-est', 'du sud', 'du sud-ouest', 'de l\'ouest', 'du nord-ouest'][Math.round(c / 45) % 8];
   const versQuoi = (c) => ['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'][Math.round(c / 45) % 8];

@@ -1224,12 +1224,14 @@ window.Suivi3D = (function () {
     const { meteo } = view, propre = () => { renderer.resetState(); renderer.setViewport(0, 0, w, hgt); };
     if (meteo?.pret()) {
       const o = renderer.shadowMap, auto = o.autoUpdate; o.autoUpdate = false; // les ombres de l'avion se calculent une seule fois, au second passage
-      camera.layers.set(1); renderer.render(scene, camera); camera.layers.set(0); o.autoUpdate = auto;
       const ville = view.regard?.monde ? pilote?.ville?.() : null, dessous = ville?.sous(view.regard.monde[2]); // immeubles et arbres (ville.js)
+      camera.layers.set(1); if (!dessous) camera.layers.enable(2); renderer.render(scene, camera); // couche 2 : le porte-avions. Sous les nuages, il se dessine après eux, car sa tour dépasse l'horizon
       if (ville && !dessous) ville.dessine(renderer, camera, view.regard);
       renderer.resetState(); meteo.poseNuages(view.regard); propre();
+      if (dessous) { camera.layers.set(2); renderer.render(scene, camera); }
+      camera.layers.set(0); o.autoUpdate = auto;
       if (ville && dessous) ville.dessine(renderer, camera, view.regard);
-    } else camera.layers.enable(1);
+    } else { camera.layers.enable(1); camera.layers.enable(2); }
     if (IN && look.mode === 'hublot') { // le soleil entre par le hublot : sa direction dans le repère de la cabine, vue en miroir à droite
       const dir = view.sun.position.clone().normalize(), [l, u, f] = planeAxes(THREE);
       view.rooms.hublot.eclaire(new THREE.Vector3(l.dot(dir) * look.side, u.dot(dir), f.dot(dir)), sunTint(), view.nuit ?? (view.night ? 1 : 0));
