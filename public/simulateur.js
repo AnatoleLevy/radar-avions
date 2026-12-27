@@ -7,6 +7,7 @@
 //   - flotte.js    : la liste des avions, la même que celle du hangar ;
 //   - gouvernes.js : les pièces de l'avion qui bougent (volets, ailerons, ailes souples…) ;
 //   - meteo3d.js   : le temps qu'il fait et l'heure (nuages, pluie, neige, brume, orage, nuit) ;
+//   - sensations.js: vapeur sur les ailes, cône du mur du son, fumée des pneus, embruns ;
 //   - pistes.json  : les pistes et leurs deux bouts (OurAirports, domaine public), chargé à l'ouverture.
 //  Ici : l'écran de choix, les commandes, les pistes dessinées, les instruments, les sons et les conseils.
 //  Le vent et le ciel sont ceux du dernier bulletin de l'aéroport (METAR), demandé à notre serveur. Rien d'autre ne quitte l'appareil, et le vol simulé n'apparaît jamais sur la carte en direct.
@@ -16,6 +17,7 @@
 window.SIMULATEUR = (function () {
   const RAD = Math.PI / 180, { KT, FT } = VOL, O = Suivi3D.outils;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, u) => a + (b - a) * u, part = (dt, tau) => 1 - Math.exp(-dt / tau);
+  const doux = (a, b, v) => { const u = clamp((v - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
   const ecart = (de, a) => ((((a - de) % 360) + 540) % 360) - 180;
   const plat = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const attends = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
@@ -415,7 +417,7 @@ window.SIMULATEUR = (function () {
   const pilote = {
     fiche: {},
     debut(pose, view) {
-      vue = view; flamme = null; FL = 0;
+      vue = view; flamme = null; FL = 0; sang = passe = 0; haut = null; ailleurs = null; if (EXT !== 'suite') EXT = 'suite';
       fixe = vol.a.fixe = !view.gear.length;
       vol.a.pattes = view.legs;
       if (vol.sol) vol.z = monde.sol(vol.x, vol.y).h + vol.a.pattes;
@@ -423,6 +425,7 @@ window.SIMULATEUR = (function () {
       pieces = window.GOUVERNES?.monte(view.THREE, view, vol.a);
       if (temps?.pret()) { temps.averse(view.scene); regleTemps(true); }
       if (ville && window.TRAFIC && temps?.pret()) trafic = TRAFIC.cree(view.THREE, view.L3, { O, ville, meteo: temps, mobile: Math.min(innerWidth, innerHeight) < 600, sol: lisse, sauf: depart.direct ? depart.hex : '' });
+      effets = window.SENSATIONS?.cree(view.THREE, view, { O, mobile: Math.min(innerWidth, innerHeight) < 600 }) || null;
       montrePose(pose, 0);
     },
     avance(dt, pose) {
@@ -434,7 +437,8 @@ window.SIMULATEUR = (function () {
         evenements();
       }
       montrePose(pose, dt);
-      brule(dt);
+      brule(dt); corps(dt);
+      effets?.maj(vol, dt, { fige: pause || attente || Boolean(bilan?.arret), nuit: temps?.pret() ? temps.ici.nuit : 0, humide: temps?.pret() ? clamp(temps.ici.pluie + temps.ici.dans + temps.ici.couvre * 0.45, 0, 1) : 0 });
       placeDecors();
       const t = performance.now();
       ville?.place(vol, dt, O.pixel()); trafic?.place(vol, dt, O.taille());
@@ -472,8 +476,11 @@ window.SIMULATEUR = (function () {
     axes: () => VOL.axes(vol),
     assiette: () => vol.th,
     vers: () => (vol.sol || vol.vsol < 20 ? vol.cap : vol.route), // en vol, la caméra regarde où l'avion va : par vent de travers, on le voit voler en crabe
+    sens: () => (vol.V > 25 && !vol.sol ? vol.f : vol.vsol > 6 ? [vol.vel[0] / vol.vsol, vol.vel[1] / vol.vsol, 0] : [Math.sin(vol.cap * RAD), Math.cos(vol.cap * RAD), 0]),
+    champ: () => (FOV = lerp(FOV, 37 + 9 * doux(130, 330, vol.V) + 3 * FL, 0.04)), // plus on va vite, plus le champ s'élargit
     regime: () => Math.max(vol.N, vol.inverse * 0.75),
-    tete: () => TETE.p, recule: () => recule,
+    tete: () => TETE.p.map((q, i) => q + secousse[i] * 0.05), recule: () => recule.map((q, i) => q + secousse[i] * O.taille() * 0.014),
+    camera: (dt) => camera(dt), reprend: () => { if (EXT !== 'suite') { EXT = 'suite'; marqueVue(); } },
     train: () => (fixe ? 1 : vol.trainK),
     vue: () => marqueVue(),
     habille: null,
@@ -517,7 +524,77 @@ window.SIMULATEUR = (function () {
     for (let i = 0; i < 3; i++) recule[i] += (-k * (vol.gx * F[i] + vol.gy * R[i] + vol.g * U[i] - (i === 2 ? 1 : 0)) - recule[i]) * part(dt, 0.45);
     const l = Math.hypot(...recule), max = O.taille() * 0.3; if (l > max) for (let i = 0; i < 3; i++) recule[i] *= max / l;
   }
+  // L'image tremble quand l'avion force : virage serré, mur du son, vol très bas et très vite, postcombustion au décollage
+  const secousse = [0, 0, 0]; let effets = null, sang = 0, passe = 0;
+  function tremble(dt) {
+    const M = vol.mach, k = pause || attente || bilan?.arret ? 0 : vol.sol ? FL * 0.35 * doux(0, 40, vol.V + 20) : 0.75 * doux(4.2, 8.8, Math.abs(vol.n)) + 0.5 * doux(0.93, 0.98, M) * (1 - doux(1.0, 1.04, M)) + 0.22 * (1 - doux(40, 160, vol.h)) * doux(140, 280, vol.V);
+    const t = performance.now() / 1000;
+    for (let i = 0; i < 3; i++) secousse[i] = lerp(secousse[i], k * (Math.sin(t * 53 + i * 2.1) * 0.5 + Math.sin(t * 83 + i * 4.7) * 0.35 + (Math.random() - 0.5) * 0.5), part(dt, 0.03));
+  }
+  // Ce que supporte le corps : au-delà de 6 g environ (4 g sans combinaison), le sang quitte la tête et l'image devient sombre par les bords.
+  // Tête en bas, il y monte : voile rouge. Tout revient en deux secondes quand on relâche le manche
+  function corps(dt) {
+    tremble(dt);
+    const tient = vol.a.famille === 'chasse' ? 6.4 : 4.2, g = vol.g, veut = pause || bilan?.arret ? 0 : g > tient ? clamp((g - tient) / 2.7, 0, 1) : g < -1.3 ? -clamp((-1.3 - g) / 1.8, 0, 1) : 0;
+    sang = lerp(sang, veut, part(dt, Math.abs(veut) > Math.abs(sang) ? 2.4 : 0.8));
+    if (ui) { ui.voile.style.opacity = Math.abs(sang) < 0.02 ? 0 : Math.min(1, Math.abs(sang) * 1.25); ui.voile.style.setProperty('--r', `${Math.round(lerp(78, 12, doux(0.1, 1, Math.abs(sang))))}%`); ui.voile.classList.toggle('rouge', sang < 0); }
+    // Mur du son : le bang s'entend dehors ; dedans, on ne sent qu'une petite secousse
+    if (vol.mach > 1.005 && !passe && !pause) { passe = 1; vol.secoue = Math.max(vol.secoue, 0.55); if (O.mode() === 'dehors') bruits.bang(); dis(`Mur du son franchi : Mach 1, ${vSpeed(vol.vsol / KT)[0]}.`, 5); } else if (vol.mach < 0.96) passe = 0;
+  }
+
+  // ---------------------------------------------------------------------
+  // Caméras de dehors. « suite » : derrière l'avion. « queue » : en haut de la dérive, elle penche avec lui.
+  // « passage » : quelqu'un au sol ou en l'air le regarde passer. « tour » : depuis la tour de contrôle la plus proche.
+  // ---------------------------------------------------------------------
+  let FOV = 37, EXT = 'suite', haut = null, ailleurs = null, doppler = 1, loinVu = 0;
+  const VUES = { suite: 'Extérieur', cockpit: 'Cockpit', hublot: 'Hublot', queue: 'Dérive', passage: 'Passage', tour: 'Tour' };
+  const vueNow = () => (O.mode() === 'dehors' ? EXT : O.mode());
+  // Le point le plus haut de l'avion : le bout de la dérive
+  function dessus() {
+    const v = new vue.THREE.Vector3(), inv = new vue.THREE.Matrix4(), m = new vue.THREE.Matrix4(); let b = [0, -1e9, 0], nez = 0;
+    vue.root.updateWorldMatrix(true, true); inv.copy(vue.root.matrixWorld).invert();
+    vue.root.traverse((o) => { const P = o.isMesh && o.geometry?.attributes.position; if (!P || !o.visible || /helice|rotor|disque/i.test(o.name)) return; m.multiplyMatrices(inv, o.matrixWorld); const k = Math.max(1, Math.floor(P.count / 4000)); for (let i = 0; i < P.count; i += k) { v.fromBufferAttribute(P, i).applyMatrix4(m); nez = Math.max(nez, v.z); if (v.y > b[1]) b = [0, v.y, v.z]; } });
+    return { b, nez };
+  }
+  const versScene = (l, h, f) => { const [L, U, F] = VOL.axes(vol); return [0, 1, 2].map((i) => L[i] * l + U[i] * h + F[i] * f); };
+  // Un point d'observation, là où l'avion passera dans trois secondes
+  function posteGuet() {
+    const s = O.perMetre(O.latOf(vol.y)), V = Math.max(vol.V, 14), t = vol.sol ? 4.5 : 3.4, av = clamp(V * t, 70, 1300), rate = clamp(ecart(vol.capAvant ?? vol.cap, vol.cap), -30, 30), route = ((vol.vsol > 8 ? vol.route : vol.cap) + rate * t * 0.5) * RAD;
+    const f = [Math.sin(route), Math.cos(route)], c = (Math.random() > 0.5 ? 1 : -1) * (O.taille() * 0.85 + V * 0.1);
+    const x = vol.x + (f[0] * av + f[1] * c) * s, y = vol.y - (f[1] * av - f[0] * c) * s, sol = monde.sol(x, y).h, z = vol.sol ? sol + 1.8 : Math.max(sol + 2, vol.z + vol.vz * t + (Math.random() - 0.65) * O.taille());
+    return { x, y, z, sol, av, passe: false };
+  }
+  // La tour de contrôle : à côté de la piste la plus longue de l'aéroport le plus proche
+  function tourDe() {
+    const lat = O.latOf(vol.y), lon = O.lonOf(vol.x); let b = null;
+    for (const { a, pistes } of decors.values()) { const p = pistes.filter((q) => q.k).sort((q, r) => r.L - q.L)[0]; if (!p) continue; const d = metres(lat, lon, a.lat, a.lon); if (d < 14000 && (!b || d < b.d)) b = { d, p, a }; }
+    if (!b) return null;
+    const c = Math.min(260, b.p.larg / 2 + 130 + b.p.L * 0.04), [x, y] = point(b.p, b.p.L * 0.42, ecart(b.p.axe, 0) > 0 ? c : -c), sol = lisse(x, y) ?? hauteur(b.p, b.p.L * 0.42);
+    return { x, y, z: sol + 42, sol, fixe: true };
+  }
+  function camera(dt) {
+    if (EXT === 'suite' || O.mode() !== 'dehors' || !vue?.root) { ailleurs = null; doppler = 1; loinVu = 0; return null; }
+    if (EXT === 'queue') {
+      haut ||= dessus(); const l = haut.nez - haut.b[2], k = O.taille();
+      const p = versScene(0, haut.b[1] + 0.25 + k * 0.012, haut.b[2] - 0.2), vers = versScene(0, -0.16, 1).map((q, i) => q + secousse[i] * 0.006);
+      doppler = 1; loinVu = 0; void l;
+      return { pos: p, fwd: vers, up: versScene(0, 1, 0), fov: 58 };
+    }
+    const s = O.perMetre(O.latOf(vol.y)), ici = (q) => [(q.x - vol.x) / s, -(q.y - vol.y) / s, q.z - vol.z];
+    if (EXT === 'tour') { if (!ailleurs?.fixe) ailleurs = tourDe(); if (!ailleurs) { EXT = 'passage'; marqueVue(); } }
+    if (EXT === 'passage') {
+      let p = ailleurs && !ailleurs.fixe ? ici(ailleurs) : null; const d = p ? Math.hypot(...p) : 0, fuit = p ? p[0] * vol.vel[0] + p[1] * vol.vel[1] + p[2] * vol.vel[2] < 0 : false;
+      if (!p || (fuit && d > Math.max(ailleurs.av * 0.95, 110)) || d > ailleurs.av * 1.6 + 60) { ailleurs = posteGuet(); }
+    }
+    const pos = ici(ailleurs), d = Math.max(1, Math.hypot(...pos)), vers = pos.map((q) => -q / d), rel = -(vers[0] * vol.vel[0] + vers[1] * vol.vel[1] + vers[2] * vol.vel[2]);
+    doppler = clamp(340 / Math.max(120, 340 - rel), 0.6, 1.7); loinVu = d;
+    const veut = clamp((2 * Math.atan((O.taille() * 1.35) / d)) / RAD, EXT === 'tour' ? 5 : 12, 52); ailleurs.fov = ailleurs.fov ? lerp(ailleurs.fov, veut, part(dt, 0.25)) : veut;
+    const t = performance.now() / 1000, main = 0.0016 * Math.min(1, ailleurs.fov / 25); // image tenue à la main
+    return { pos, fwd: [vers[0] + Math.sin(t * 1.7) * main, vers[1] + Math.cos(t * 1.3) * main, vers[2] + Math.sin(t * 2.1) * main], up: [0, 0, 1], fov: ailleurs.fov, sol: ailleurs.sol };
+  }
+
   function montrePose(pose, dt) {
+    if (dt > 0) vol.capAvant = lerp(vol.cap - ecart(vol.capHier ?? vol.cap, vol.cap) / dt, vol.capAvant ?? vol.cap, 0.9), vol.capHier = vol.cap;
     sensations(dt); pieces?.maj(vol, dt);
     const avant = pose.hdg, tremble = vol.secoue * (O.mode() === 'dehors' ? 0.18 : 0.05);
     pose.x = vol.x; pose.y = vol.y; pose.lat = O.latOf(vol.y); pose.lon = O.lonOf(vol.x);
@@ -531,27 +608,51 @@ window.SIMULATEUR = (function () {
     pose.ground = vol.sol; pose.air = vol.sol ? 0 : 1; pose.guess = false;
   }
 
+  // Manette de jeu ou joystick branché à l'ordinateur. Le navigateur ne le montre qu'après un premier appui.
+  // Manette : manche à gauche, gâchettes pour les gaz, A : freins, B : train, X et LB : volets, Y : vue, RB : vitesse automatique, croix : guide et volets
+  // Joystick : axes 0 et 1, torsion pour le palonnier, dernier axe pour les gaz, gâchette pour les freins
+  const M = { on: false, x: 0, y: 0, p: 0, g: 0, frein: false, avant: [], cran: null };
+  const mou = (v, z = 0.1) => (Math.abs(v) < z ? 0 : Math.sign(v) * ((Math.abs(v) - z) / (1 - z)) ** 1.5);
+  function manette() {
+    let G = null; try { G = [...(navigator.getGamepads?.() || [])].find((q) => q?.connected && q.axes.length >= 2) || null; } catch { /* manettes interdites sur cette page */ }
+    if (!G) { M.on = false; M.x = M.y = M.p = M.g = 0; M.frein = false; return; }
+    const std = G.mapping === 'standard', b = G.buttons.map((q) => q.value > 0.5), neuf = (i) => b[i] && !M.avant[i], A = G.axes;
+    if (!M.on) { M.on = true; dis(std ? 'Manette de jeu reconnue : manche à gauche, gâchettes pour les gaz.' : 'Joystick reconnu : à toi de piloter.', 5); }
+    M.x = mou(A[0]); M.y = mou(A[1]); M.p = mou(std ? A[2] || 0 : A[5] ?? A[2] ?? 0, 0.16);
+    if (std) {
+      M.g = (G.buttons[7]?.value || 0) - (G.buttons[6]?.value || 0); if (Math.abs(M.g) < 0.06) M.g = 0; M.frein = b[0];
+      if (attente && (b.some(Boolean) || M.x || M.y)) partez();
+      else if (b.some((q, i) => neuf(i))) { if (neuf(9)) mettrePause(!pause); else if (!pause && !bilan?.arret) { if (neuf(1)) train(); if (neuf(2) || neuf(13)) volets(1); if (neuf(4) || neuf(12)) volets(-1); if (neuf(3)) changeVue(); if (neuf(5)) vitesseAuto(); if (neuf(14) || neuf(15)) guide(); } }
+    } else {
+      const c = A.length > 3 ? A[A.length > 6 ? 6 : 3] : null; M.g = 0; M.frein = b[0]; // manette des gaz : une position, pas un mouvement
+      if (c != null) { if (M.cran != null && Math.abs(c - M.cran) > 0.015) { vol.auto = null; vol.gaz = clamp((1 - c) / 2, 0, 1); M.cran = c; } M.cran ??= c; }
+      if (attente && b.some(Boolean)) partez(); else if (!pause) { if (neuf(1)) train(); if (neuf(2)) volets(1); if (neuf(3)) volets(-1); if (neuf(4)) changeVue(); if (neuf(5)) guide(); }
+    }
+    M.avant = b;
+  }
   // Manche : clavier (doucement) ou manche tactile
   function commandes(dt) {
     const k = (...c) => c.some((q) => touches.has(q)), bas = (k('ArrowDown') ? 1 : 0) - (k('ArrowUp') ? 1 : 0);
     let x = (k('ArrowRight') ? 1 : 0) - (k('ArrowLeft') ? 1 : 0), y = choix.inverse ? bas : -bas;
+    manette();
     if (doigt.on) { x = doigt.x; y = choix.inverse ? doigt.y : -doigt.y; }
+    const analogue = doigt.on || M.on && Boolean(M.x || M.y); if (analogue && !doigt.on) { x = M.x; y = M.y; } // sur une manette, tirer vers soi fait monter, comme sur un avion
     // Sans l'aide, une touche tapée donne un petit coup de manche ; il faut la garder pour aller jusqu'au bout
-    if (!doigt.on && !choix.aide) { tenu.x = x ? tenu.x + dt : 0; tenu.y = y ? tenu.y + dt : 0; x *= clamp(0.35 + tenu.x * 0.8, 0, 1); y *= clamp(0.35 + tenu.y * 0.65, 0, 1); }
-    const vite = part(dt, doigt.on ? 0.05 : choix.aide ? 0.12 : 0.15);
+    if (!analogue && !choix.aide) { tenu.x = x ? tenu.x + dt : 0; tenu.y = y ? tenu.y + dt : 0; x *= clamp(0.35 + tenu.x * 0.8, 0, 1); y *= clamp(0.35 + tenu.y * 0.65, 0, 1); }
+    const vite = part(dt, analogue ? 0.05 : choix.aide ? 0.12 : 0.15);
     vol.sx += (x - vol.sx) * vite; vol.sy += (y - vol.sy) * vite;
     if (!x && Math.abs(vol.sx) < 0.03) vol.sx = 0;
     if (!y && Math.abs(vol.sy) < 0.03) vol.sy = 0;
-    const g = (k('KeyW', 'PageUp', 'NumpadAdd') ? 1 : 0) - (k('KeyS', 'PageDown', 'NumpadSubtract') ? 1 : 0);
+    const g = (k('KeyW', 'PageUp', 'NumpadAdd') ? 1 : 0) - (k('KeyS', 'PageDown', 'NumpadSubtract') ? 1 : 0) || M.g;
     if (g && !pause) { vol.auto = null; vol.gaz = clamp(vol.gaz + g * dt * 0.6, 0, 1); }
     // Palonnier : la direction. Tant qu'on n'y touche pas, l'avion garde tout seul le nez dans le vent de sa route
-    const pied = (k('KeyX', 'NumpadDecimal', 'NumpadEnter') ? 1 : 0) - (k('KeyZ', 'Numpad0') ? 1 : 0);
+    const pied = (k('KeyX', 'NumpadDecimal', 'NumpadEnter') ? 1 : 0) - (k('KeyZ', 'Numpad0') ? 1 : 0) || M.p;
     if (pied) pieds = true;
     vol.sp += (pied - vol.sp) * part(dt, 0.18); if (!pied && Math.abs(vol.sp) < 0.03) vol.sp = 0;
     vol.piedsAuto = !pieds;
     const comp = (k('KeyI') ? 1 : 0) - (k('KeyK') ? 1 : 0); // compensateur
     if (comp) { vol.tr = clamp(vol.tr + comp * dt * 0.09, -0.6, 0.9); compense = true; }
-    vol.frein = k('Space') || doigt.frein;
+    vol.frein = k('Space') || doigt.frein || M.frein;
     vol.aide = choix.aide;
     const q = choix.aide && cible?.montre && !vol.sol ? versPiste() : null; // aligné, ou presque : l'aide garde l'axe de la piste
     vol.axe = q?.enFace && Math.abs(q.cote) < 60 + q.d * 0.008 && Math.abs(ecart(vol.route, q.axe)) < 25 ? { cap: q.axe, cote: q.cote } : null;
@@ -578,9 +679,13 @@ window.SIMULATEUR = (function () {
     dis(vol.auto ? `Vitesse automatique : ${vSpeed(vol.auto)[0]}. Les gaz se règlent tout seuls.` : 'Vitesse automatique coupée : à toi de régler les gaz.', 4);
   }
   function regarde() { if (O.prochain()) { O.regarde(); marqueVue(); } }
-  function changeVue() {
-    const L = ['dehors', ...(O.places() ? ['cockpit'] : []), ...(O.places()?.hublot ? ['hublot'] : [])], i = L.indexOf(O.mode());
-    O.setMode(L[(i + 1) % L.length]);
+  const vues = () => ['suite', ...(O.places() ? ['cockpit'] : []), ...(O.places()?.hublot ? ['hublot'] : []), 'queue', 'passage', ...(tourDe() ? ['tour'] : [])];
+  function changeVue() { const L = vues(); choisitVue(L[(L.indexOf(vueNow()) + 1) % L.length]); }
+  function choisitVue(k) {
+    if (!vues().includes(k)) return dis(k === 'tour' ? 'Pas de tour de contrôle près d\'ici.' : 'Cette vue n\'existe pas pour cet avion.', 3);
+    ailleurs = null;
+    if (k === 'cockpit' || k === 'hublot') { EXT = 'suite'; return O.setMode(k); }
+    EXT = k; O.setMode('dehors'); marqueVue();
   }
 
   // Le nez, la queue ou un bout d'aile dans un immeuble ?
@@ -593,7 +698,7 @@ window.SIMULATEUR = (function () {
   // Ce qui se passe pendant le vol
   function evenements() {
     if (vol.decolle) { vol.decolle = false; vol.vole = true; bilan = null; if (ui) ui.bilan.hidden = true; }
-    if (vol.posee && vol.contact && !vol.contact.vu) { vol.contact.vu = true; bruits.pneus(clamp(vol.contact.descente / 3, 0.25, 1)); note(); }
+    if (vol.posee && vol.contact && !vol.contact.vu) { vol.contact.vu = true; bruits.pneus(clamp(vol.contact.descente / 3, 0.25, 1)); effets?.pneus(vol, clamp(vol.contact.descente / 3, 0.3, 1)); note(); }
     if (!vol.fini && !bilan?.arret && heurte()) vol.fini = 'immeuble';
     if (vol.fini && !bilan?.arret) return termine(vol.fini);
     if (bilan && !bilan.montre && vol.sol && vol.V < 1.5) { bilan.montre = true; montreBilan(); }
@@ -620,6 +725,7 @@ window.SIMULATEUR = (function () {
   };
   function termine(raison) {
     bilan = { arret: true };
+    if (raison === 'eau') effets?.gerbe([0, 0, vol.sous.h - vol.z], 220, { v: 22, haut: 34, vie: 2.4, r0: 1, r1: 9, teinte: [0.94, 0.97, 1], force: 0.75, avance: [vol.vel[0] * 0.25, vol.vel[1] * 0.25, 0] });
     bruits.choc();
     const [t, d] = FINS[raison] || FINS.dur, c = vol.contact;
     ui.bilan.innerHTML = `<h2>${t}</h2><p>${d}</p>${c ? `<p class="sm-petit">Descente au contact : ${nf1.format(c.descente)} m/s. Au-delà de 5,5 m/s, le train casse.</p>` : ''}
@@ -709,6 +815,7 @@ window.SIMULATEUR = (function () {
     const r = document.createElement('div');
     r.id = 'sm';
     r.innerHTML = `
+      <div class="sm-voile"></div>
       <div class="sm-haut">
         <div class="sm-vals">
           <div><span>Vitesse</span><b data-v="vi"></b><small data-s="vi"></small></div><div><span>Altitude</span><b data-v="alt"></b><small data-s="alt"></small></div>
@@ -738,7 +845,7 @@ window.SIMULATEUR = (function () {
       <p class="sm-simule">Simulateur : ce vol n'est pas réel</p>`;
     O.racine().append(r); hVu = '';
     const q = (s) => r.querySelector(s);
-    ui = { r, val: (k) => q(`[data-v="${k}"]`), sub: (k) => q(`[data-s="${k}"]`), piste: q('.sm-piste'), alerte: q('.sm-alerte'), conseil: q('.sm-conseil'), gaz: q('.sm-gaz'), horizon: q('.sm-horizon'), manche: q('.sm-manche'), pret: q('.sm-pret'),
+    ui = { r, val: (k) => q(`[data-v="${k}"]`), sub: (k) => q(`[data-s="${k}"]`), voile: q('.sm-voile'), piste: q('.sm-piste'), alerte: q('.sm-alerte'), conseil: q('.sm-conseil'), gaz: q('.sm-gaz'), horizon: q('.sm-horizon'), manche: q('.sm-manche'), pret: q('.sm-pret'),
       bilan: q('.sm-bilan'), pause: q('.sm-pause'), b: (a) => q(`[data-a="${a}"]`), vols: q('.sm-volets small'), vz: q('[data-l="vz"]') };
     const faire = { vue: changeVue, regard: regarde, son: coupeSon, pause: () => mettrePause(true), auto: vitesseAuto, vmoins: () => volets(-1), vplus: () => volets(1), train, guide, recommence: () => lance(depart), choisir: () => { quitte(true); ouvre(); }, quitte: () => quitte(), reprends: () => mettrePause(false), repars: () => { bilan = null; ui.bilan.hidden = true; vol.volets = 1; demiTour(); } };
     r.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && faire[b.dataset.a]) { faire[b.dataset.a](); if (e.detail) b.blur(); } });
@@ -834,10 +941,10 @@ window.SIMULATEUR = (function () {
     aile(); x.strokeStyle = '#f4c430'; x.lineWidth = 5; aile();
     x.strokeStyle = 'rgba(10,12,15,.9)'; x.lineWidth = 5; x.beginPath(); x.arc(0, 0, R - 3, 0, 7); x.stroke(); x.restore();
   }
-  function marqueVue() { if (ui) { const p = O.prochain(); ui.b('regard').hidden = !p; if (p) texte(ui.b('regard').querySelector('span'), p); texte(ui.b('vue').querySelector('span'), { dehors: 'Extérieur', cockpit: 'Cockpit', hublot: 'Hublot' }[O.mode()]); } ui?.r.classList.toggle('dedans', O.mode() !== 'dehors'); }
+  function marqueVue() { if (ui) { const p = O.prochain(); ui.b('regard').hidden = !p; if (p) texte(ui.b('regard').querySelector('span'), p); texte(ui.b('vue').querySelector('span'), VUES[vueNow()]); } ui?.r.classList.toggle('dedans', O.mode() !== 'dehors'); }
 
   // Pause : reprendre, réglages, aide-mémoire des touches
-  const TOUCHES = [['↑ ↓', 'Monter, descendre'], ['← →', 'Tourner'], ['Z / S', 'Plus ou moins de gaz'], ['W / X', 'Palonnier : nez à gauche, à droite'], ['I / K', 'Compensateur : nez plus haut, plus bas'], ['F / D', 'Sortir, rentrer les volets'], ['G', 'Train d\'atterrissage'], ['Espace', 'Freins, aérofreins en vol'], ['A', 'Vitesse automatique'], ['L', 'Guide d\'atterrissage'], ['C', 'Changer de vue'], ['V', 'Dans le cockpit : regarder les commandes'], ['M', 'Son'], ['R', 'Recommencer'], ['P', 'Pause']];
+  const TOUCHES = [['↑ ↓', 'Monter, descendre'], ['← →', 'Tourner'], ['Z / S', 'Plus ou moins de gaz'], ['W / X', 'Palonnier : nez à gauche, à droite'], ['I / K', 'Compensateur : nez plus haut, plus bas'], ['F / D', 'Sortir, rentrer les volets'], ['G', 'Train d\'atterrissage'], ['Espace', 'Freins, aérofreins en vol'], ['A', 'Vitesse automatique'], ['L', 'Guide d\'atterrissage'], ['C ou 1 à 6', 'Changer de vue : extérieur, cockpit, hublot, dérive, passage, tour'], ['V', 'Dans le cockpit : regarder les commandes'], ['M', 'Son'], ['R', 'Recommencer'], ['P', 'Pause']];
   const listeTouches = () => `<dl class="sm-touches">${TOUCHES.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>`;
   const bascule = (o, t, d) => `<label class="switch"><input type="checkbox" data-o="${o}" ${choix[o] ? 'checked' : ''}><i></i><span>${t}<small>${d}</small></span></label>`;
   const reglages = () => bascule('aide', 'Aide au pilotage', 'L\'avion se remet à plat, garde l\'axe de la piste, ne décroche pas et se pose en douceur. Sans elle, il réagit comme le vrai') + bascule('inverse', 'Comme un vrai manche', touche('↓ pour monter, ↑ pour descendre', 'Tirer vers le bas pour monter'));
@@ -883,10 +990,10 @@ window.SIMULATEUR = (function () {
       maj() {
         if (!N || c.state !== 'running') return;
         const muet = !choix.son || pause || attente || bilan?.arret, dedans = O.mode() !== 'dehors', n = Math.max(vol.N, vol.inverse * 0.8), h = vol.a.helice, chasse = vol.a.famille === 'chasse';
-        vers(N.sortie.gain, muet ? 0 : dedans ? 0.32 : 0.5);
-        vers(N.rug.frequency, (h ? 180 : 260) + n * (chasse ? 1500 : 760) * (dedans ? 0.5 : 1)); vers(N.rugG.gain, (h ? 0.18 : 0.42) * (0.18 + n * (chasse ? 1.5 : 1)));
-        N.sif.forEach((o, i) => vers(o.frequency, (240 + n * 760) * (i ? 1.52 : 1))); vers(N.sifF.frequency, 500 + n * 1300); vers(N.sifG.gain, h ? 0 : 0.035 * (0.35 + n));
-        const tr = vol.a.famille === 'leger' ? 58 + n * 42 : 78 + n * 22; vers(N.helO[0].frequency, tr); vers(N.helO[1].frequency, tr * 2.01); vers(N.helG.gain, h ? 0.16 * (0.35 + n) : 0);
+        vers(N.sortie.gain, muet ? 0 : dedans ? 0.32 : 0.5 * (loinVu ? clamp(1.5 - Math.log10(Math.max(loinVu, 30) / 30) * 0.85, 0.05, 1.5) : 1), 0.06);
+        vers(N.rug.frequency, doppler * (h ? 180 : 260) + doppler * n * (chasse ? 1500 : 760) * (dedans ? 0.5 : 1)); vers(N.rugG.gain, (h ? 0.18 : 0.42) * (0.18 + n * (chasse ? 1.5 : 1)));
+        N.sif.forEach((o, i) => vers(o.frequency, doppler * (240 + n * 760) * (i ? 1.52 : 1))); vers(N.sifF.frequency, 500 + n * 1300); vers(N.sifG.gain, h ? 0 : 0.035 * (0.35 + n));
+        const tr = doppler * (vol.a.famille === 'leger' ? 58 + n * 42 : 78 + n * 22); vers(N.helO[0].frequency, tr); vers(N.helO[1].frequency, tr * 2.01); vers(N.helG.gain, h ? 0.16 * (0.35 + n) : 0);
         vers(N.ventG.gain, 0.3 * Math.min(1.2, vol.vi / vol.a.vmax) ** 1.7 + 0.14 * vol.aero + 0.16 * Math.min(1, vol.secoue) * (vol.sol ? 0 : 1)); vers(N.ventF.frequency, 700 + vol.vi * 2.4);
         const il = temps?.ici; vers(N.pluG.gain, il ? il.pluie * (dedans ? 0.34 : 0.13) * (0.5 + Math.min(1, vol.vi / 200)) : 0); vers(N.pluF.frequency, dedans ? 2300 : 4200);
         vers(N.roulG.gain, vol.sol ? Math.min(0.9, vol.V / 70) * (vol.sous.piste ? 0.8 : 1.5) : 0);
@@ -898,6 +1005,7 @@ window.SIMULATEUR = (function () {
       },
       alarme(on) { if (!N || on === sonne) { if (N && on) N.alG.gain.setTargetAtTime(Math.floor(performance.now() / 260) % 2 ? 0.05 : 0, c.currentTime, 0.01); return; } sonne = on; if (!on) vers(N.alG.gain, 0, 0.02); },
       coup(f, v, t) { if (!N || !choix.son) return; N.chocF.frequency.setValueAtTime(f, c.currentTime); N.chocG.gain.cancelScheduledValues(c.currentTime); N.chocG.gain.setValueAtTime(v, c.currentTime); N.chocG.gain.exponentialRampToValueAtTime(0.001, c.currentTime + t); },
+      bang() { this.coup(160, 2.2, 1.5); setTimeout(() => this.coup(120, 1.6, 1.8), 130); },
       pneus(k) { this.coup(2600, 0.5 * k, 0.35); }, choc() { this.coup(500, 1.2, 0.9); }, clic() { this.coup(1800, 0.09, 0.06); },
       ferme() { c?.close().catch(() => {}); c = N = null; sonne = false; },
     };
@@ -948,7 +1056,7 @@ window.SIMULATEUR = (function () {
     if (ui) { ui.bilan.hidden = ui.pause.hidden = true; ui.pret.hidden = true; }
     voile('Préparation du vol…');
     try {
-      await Promise.all([chargePistes(), window.GOUVERNES || AVIONS3D.loadScript('gouvernes.js'), window.METEO3D || AVIONS3D.loadScript('meteo3d.js'), window.VILLE || AVIONS3D.loadScript('ville.js'), window.TRAFIC || AVIONS3D.loadScript('trafic.js')]);
+      await Promise.all([chargePistes(), window.GOUVERNES || AVIONS3D.loadScript('gouvernes.js'), window.METEO3D || AVIONS3D.loadScript('meteo3d.js'), window.VILLE || AVIONS3D.loadScript('ville.js'), window.TRAFIC || AVIONS3D.loadScript('trafic.js'), window.SENSATIONS || AVIONS3D.loadScript('sensations.js')]);
       if (my !== tour) return;
       viser(null);
       if (d.direct) {
@@ -1024,7 +1132,7 @@ window.SIMULATEUR = (function () {
     for (const { pistes } of decors.values()) for (const p of pistes) if (p.groupe) { jetteGroupe(p.groupe); for (const j of p.jette) j.dispose(); p.groupe = null; }
     if (couloir) { jetteGroupe(couloir.g); couloir = null; }
     if (flamme) for (const j of flamme.jette) j.dispose();
-    trafic?.jette(); ville?.jette(); flamme = vue = temps = ville = trafic = null; ouvert = false;
+    trafic?.jette(); ville?.jette(); effets?.jette(); effets = null; flamme = vue = temps = ville = trafic = null; ouvert = false;
     Suivi3D.close();
   }
   function quitte(silence) {
@@ -1048,6 +1156,7 @@ window.SIMULATEUR = (function () {
     if (k === 'escape') { e.preventDefault(); if (bilan?.arret) quitte(); else mettrePause(!pause); return; }
     if (attente) { e.preventDefault(); if (k === 'p') mettrePause(true); else partez(); return; }
     if (/^(Arrow|Page|Space|Key[WSZXIK]$|Numpad(Add|Subtract|0|Decimal|Enter)$)/.test(e.code)) { e.preventDefault(); touches.add(e.code); return; }
+    if (/^Digit[1-6]$/.test(e.code)) { e.preventDefault(); if (!pause) choisitVue(Object.keys(VUES)[e.code[5] - 1]); return; }
     if (actions[k] && !e.repeat) { e.preventDefault(); if (/^[afdgl]$/.test(k)) reveille(2600); if (!pause || k === 'p' || k === 'r') actions[k](); }
   }, true);
   addEventListener('keyup', (e) => { touches.delete(e.code); }, true);

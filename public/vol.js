@@ -620,7 +620,7 @@ globalThis.VOL = (function () {
     if (sy > 0) sy *= clamp((Math.min(a.monte, dispo + Math.max(0, marge - 1.16) * 50) - v.gamma) / 4, 0, 1) * clamp((marge - 1.14) / 0.12, 0, 1);
     if (sy < 0) sy *= clamp((v.gamma - a.pique) / 4, 0, 1);
     const d = droit(v, 66), dn = Math.min(a.g - 0.8, a.tangage * parDeg);
-    let n = d + sy * (sy > 0 ? dn : Math.min(dn, 0.7));
+    let n = d + sy * (sy > 0 ? dn : Math.min(dn, a.g > 5 ? 1.7 : 0.7)); // un chasseur accepte de plonger franchement
     // Manche lâché : la pente est tenue ; presque à plat, l'avion se met en palier
     if (Math.abs(sy) > 0.04 || v.plein || v.perdu > 0.2 || raide) v.tient = null;
     else {
@@ -643,7 +643,7 @@ globalThis.VOL = (function () {
       if (v.h < (petit(a) ? 4 : 9)) { if (v.auto) { v.gaz = Math.min(v.gaz, 0.6); v.auto = null; } if (v.gaz < 0.7) v.gaz = Math.max(0, v.gaz - dt * 0.3); }
       v.tient = null;
     }
-    return clamp(n, 0.1, a.g);
+    return clamp(n, a.g > 5 ? -0.8 : 0.1, a.g);
   }
 
   // Au sol : roue avant, direction, et lever du nez au décollage
