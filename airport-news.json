@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26T20:04:38+01:00",
+  "updated": "2026-12-27T20:37:24+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,7 +15,7 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-25T11:01:00+00:00",
+        "date": "2026-12-27T17:01:00+00:00",
         "title": "Riyad : trafic très perturbé, la menace de missiles et de drones continue",
         "summary": "Plusieurs compagnies restent absentes : Air France jusqu'au 4 janvier, British Airways jusqu'au 11, IndiGo jusqu'au 15, Etihad jusqu'au 20, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
         "source": "Airspace Times",
@@ -73,9 +73,9 @@
         "end": "2027-01-03T23:59:00+00:00"
       },
       {
-        "date": "2026-12-26T05:02:00+00:00",
-        "title": "Portugal : grève de l'assistance au sol de Ryanair les 27 et 28 décembre",
-        "summary": "Des agents de Groundlink, qui s'occupe des avions Ryanair, appellent à 48 heures de grève. Ryanair a annulé quelques vols au Portugal et prévient de retards possibles ; 86 vols sont protégés dans le pays.",
+        "date": "2026-12-27T17:01:00+00:00",
+        "title": "Portugal : grève de l'assistance au sol de Ryanair jusqu'au 28 décembre",
+        "summary": "La grève de 48 heures a commencé. Ryanair a annulé quelques vols au Portugal et prévient de retards possibles ; 86 vols sont protégés dans le pays.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/groundlink-ground-staff-strike-hits-ryanair-handling-in-portugal-2728--2026-12-27/",
         "severity": 1,
@@ -119,83 +119,59 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-25T13:59:00-05:00",
-        "source": "Fox News",
-        "url": "https://www.foxnews.com/us/storms-force-hundreds-us-flight-cancellations-nearly-1900-delays-christmas-day",
+        "date": "2026-12-27T18:30:47+00:00",
+        "title": "New York-JFK : tempête attendue lundi, vols menacés",
+        "summary": "Fortes pluies et rafales jusqu'à 95 km/h sont possibles le 28 décembre dans le nord-est des États-Unis. Delta, American, United et JetBlue permettent déjà de changer de vol sans frais.",
+        "source": "JBizNews",
+        "url": "https://jbiznews.com/noreaster-airline-waivers-united-jetblue-newark-jfk-laguardia-december-28/",
         "severity": 1,
-        "title": "New York-JFK : 37 vols annulés le jour de Noël",
-        "summary": "Bilan provisoire du 25 décembre après les tempêtes : 15 départs et 22 arrivées annulés. Plus de 360 vols étaient alors supprimés dans tout le pays."
+        "start": "2026-12-28T00:00:00-05:00",
+        "end": "2026-12-29T23:59:00-05:00"
       }
     ],
     "KEWR": [
       {
-        "date": "2026-12-25T14:52:00-05:00",
-        "title": "Newark : 14 vols annulés et 106 retardés le jour de Noël",
-        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
-        "source": "Patch",
-        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
-        "severity": 1
+        "date": "2026-12-27T18:30:47+00:00",
+        "title": "Newark : tempête attendue lundi, vols menacés",
+        "summary": "Fortes pluies et rafales jusqu'à 95 km/h sont possibles le 28 décembre dans le nord-est des États-Unis. Delta, American, United et JetBlue permettent déjà de changer de vol sans frais.",
+        "source": "JBizNews",
+        "url": "https://jbiznews.com/noreaster-airline-waivers-united-jetblue-newark-jfk-laguardia-december-28/",
+        "severity": 1,
+        "start": "2026-12-28T00:00:00-05:00",
+        "end": "2026-12-29T23:59:00-05:00"
       }
     ],
     "KLGA": [
       {
-        "date": "2026-12-25T13:59:00-05:00",
-        "source": "Fox News",
-        "url": "https://www.foxnews.com/us/storms-force-hundreds-us-flight-cancellations-nearly-1900-delays-christmas-day",
+        "date": "2026-12-27T18:30:47+00:00",
+        "title": "LaGuardia : tempête attendue lundi, vols menacés",
+        "summary": "Fortes pluies et rafales jusqu'à 95 km/h sont possibles le 28 décembre dans le nord-est des États-Unis. Delta, American, United et JetBlue permettent déjà de changer de vol sans frais.",
+        "source": "JBizNews",
+        "url": "https://jbiznews.com/noreaster-airline-waivers-united-jetblue-newark-jfk-laguardia-december-28/",
         "severity": 1,
-        "title": "LaGuardia : 23 vols annulés le jour de Noël",
-        "summary": "Bilan provisoire du 25 décembre après les tempêtes : 15 départs et 8 arrivées annulés. Plus de 360 vols étaient alors supprimés dans tout le pays."
+        "start": "2026-12-28T00:00:00-05:00",
+        "end": "2026-12-29T23:59:00-05:00"
       }
     ],
-    "YSSY": [
+    "KBOS": [
       {
-        "date": "2026-12-26T02:21:00+11:00",
-        "title": "Sydney : grève de pilotes QantasLink, quelques vols annulés",
-        "summary": "36 vols ont été annulés en Australie le jour de Noël, dont 4 à Sydney. Le mouvement est prévu jusqu'au 27 décembre, sans accord annoncé.",
-        "source": "IBTimes Australia",
-        "url": "https://www.ibtimes.com.au/qantas-cancels-flights-qantaslink-pilot-strike-1881875",
+        "date": "2026-12-27T18:30:47+00:00",
+        "title": "Boston : tempête attendue lundi, vols menacés",
+        "summary": "Fortes pluies et rafales jusqu'à 95 km/h sont possibles le 28 décembre dans le nord-est des États-Unis. Delta, American, United et JetBlue permettent déjà de changer de vol sans frais.",
+        "source": "JBizNews",
+        "url": "https://jbiznews.com/noreaster-airline-waivers-united-jetblue-newark-jfk-laguardia-december-28/",
         "severity": 1,
-        "start": "2026-12-20T00:00:00+11:00",
-        "end": "2026-12-27T23:59:00+11:00"
+        "start": "2026-12-28T00:00:00-05:00",
+        "end": "2026-12-29T23:59:00-05:00"
       }
     ],
-    "KATL": [
+    "RJTT": [
       {
-        "date": "2026-12-25T14:52:00-05:00",
-        "title": "Atlanta : 34 vols annulés et 145 retardés le jour de Noël",
-        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
-        "source": "Patch",
-        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
-        "severity": 1
-      }
-    ],
-    "KORD": [
-      {
-        "date": "2026-12-25T14:52:00-05:00",
-        "title": "Chicago O'Hare : 17 vols annulés et 131 retardés le jour de Noël",
-        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
-        "source": "Patch",
-        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
-        "severity": 1
-      }
-    ],
-    "KLAX": [
-      {
-        "date": "2026-12-25T14:52:00-05:00",
-        "title": "Los Angeles : 22 vols annulés et 113 retardés le jour de Noël",
-        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
-        "source": "Patch",
-        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
-        "severity": 1
-      }
-    ],
-    "KDEN": [
-      {
-        "date": "2026-12-25T14:52:00-05:00",
-        "title": "Denver : 115 vols retardés et 8 annulés le jour de Noël",
-        "summary": "Bilan provisoire du 25 décembre à 14 h 30, heure de New York. Plus de 400 vols étaient alors annulés dans tout le pays.",
-        "source": "Patch",
-        "url": "https://patch.com/us/across-america/more-2-200-flights-delayed-400-canceled-christmas-day",
+        "date": "2026-12-27T14:17:22+01:00",
+        "title": "Japon : 204 vols annulés par la neige, dont des liaisons avec Tokyo-Haneda",
+        "summary": "ANA et Japan Airlines ont annulé ces vols intérieurs samedi 26 décembre. Les liaisons entre Haneda et Hokkaido sont touchées, et d'autres perturbations restent possibles lundi dans le nord et l'ouest du pays.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/27/japan-cancels-more-than-200-holiday-flights-as-heavy-snow-disrupts-travel/",
         "severity": 1
       }
     ]
