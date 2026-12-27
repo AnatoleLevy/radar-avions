@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27T20:37:24+01:00",
+  "updated": "2026-12-27T20:38:48+01:00",
   "airports": {
     "EBBR": [
       {
@@ -63,9 +63,9 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-24T20:45:00+01:00",
+        "date": "2026-12-27T11:15:00+01:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "Les hôtesses et stewards d'easyJet maintiennent leur grève, qui peut toucher jusqu'à 105 vols à Lisbonne. Selon la presse portugaise, 280 vols sont déjà annulés dans le pays ; un service minimum est fixé.",
+        "summary": "Les hôtesses et stewards d'easyJet maintiennent leur grève après avoir rejeté la dernière offre. Jusqu'à 105 vols peuvent être touchés à Lisbonne ; selon la presse, 280 vols sont déjà annulés dans le pays.",
         "source": "Flight-Delayed",
         "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 2,
