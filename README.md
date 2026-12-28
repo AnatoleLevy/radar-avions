@@ -513,6 +513,10 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   au pilotage reprend la main : il suffit de rentrer le train pour retrouver tous les mouvements. Les lois de la physique
   restent : un avion de ligne perd de l'altitude dans un tonneau et n'a pas la puissance de finir un looping.
   Pour que les avions de combat répondent au doigt, leurs gouvernes de roulis sont plus fortes que les vraies dans ce mode.
+- **Virages** : pencher l'avion avec `← →`, lâcher : il tourne tout seul en gardant sa hauteur. Garder `↑` serre le virage :
+  l'avion se penche juste assez pour rester à la même altitude, jusqu'à 85° et 9 g pour un avion de combat, 67° et 2,5 g pour
+  un avion de ligne. Quand on lâche, le nez reste où il pointe et l'avion reprend l'inclinaison de départ. Avec l'aide, un
+  avion de combat qui ralentit tire un peu moins fort, pour garder de l'élan. Ailes à plat, `↑` fait toujours monter.
 - **Sans le contrôle total**, l'avion se remet à plat tout seul et ne penche pas trop. Un avion de combat penche à 80° en une
   seconde, puis tire jusqu'à 5,6 g quand on garde `← →`, et jusqu'à 9 g si l'on ajoute `↑`.
 - **Aide au pilotage** (allumée au départ) : elle garde la vitesse et adoucit le contact avec la piste. Au décollage,

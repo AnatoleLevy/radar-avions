@@ -604,7 +604,7 @@ window.SIMULATEUR = (function () {
     vers: () => (vol.sol || vol.vsol < 20 ? vol.cap : vol.route), // en vol, la caméra regarde où l'avion va : par vent de travers, on le voit voler en crabe
     sens: () => (vol.V > 25 && !vol.sol ? vol.f : vol.vsol > 6 ? [vol.vel[0] / vol.vsol, vol.vel[1] / vol.vsol, 0] : [Math.sin(vol.cap * RAD), Math.cos(vol.cap * RAD), 0]),
     champ: () => (FOV = lerp(FOV, 37 + 9 * doux(130, 330, vol.V) + 3 * FL, 0.04)), // plus on va vite, plus le champ s'élargit
-    penche: () => (vol.a.g > 5 && !vol.sol ? lerp(0.2, 0.52, doux(1.4, 5, Math.abs(vol.n))) : 0.16), // l'horizon penche avec l'avion, surtout quand un chasseur serre son virage
+    penche: () => (vol.sol ? 0.16 : vol.a.g > 5 ? lerp(0.24, 0.78, doux(1.4, 6, Math.abs(vol.n))) : lerp(0.16, 0.4, doux(1.05, 2, Math.abs(vol.n)))), // l'horizon penche avec l'avion, surtout quand il serre son virage
     regime: () => Math.max(vol.N, vol.inverse * 0.75),
     tete: () => TETE.p.map((q, i) => q + secousse[i] * 0.005), recule: () => recule.map((q, i) => q + secousse[i] * O.taille() * 0.003),
     camera: (dt) => camera(dt), reprend: () => { if (EXT !== 'suite') { EXT = 'suite'; marqueVue(); } },
@@ -821,13 +821,14 @@ window.SIMULATEUR = (function () {
     vol.remet = true; vol.remetT = 0; vol.tonneau = 0; dis('L\'avion se remet à plat. Touche au manche pour reprendre la main.', 3);
   }
   // Contrôle total : les gestes à connaître, une seule fois, et un rappel quand l'aide de décollage retient encore l'avion
-  const leconLibre = { dit: 0, retient: 0, dos: 0, t: 0 };
+  const leconLibre = { dit: 0, retient: 0, dos: 0, vire: 0, t: 0 };
   function leconFranc(dt) {
     if (vol.sol || !choix.libre || performance.now() < leconLibre.t) return;
     const note = (k, m, s) => { leconLibre[k]++; leconLibre.t = performance.now() + s * 1000 + 6000; dis(m, s); };
     if (!vol.franc) { leconLibre.tenu = Math.abs(vol.sx) > 0.9 && Math.abs(vol.roulis) > vol.a.bank * 0.9 ? (leconLibre.tenu || 0) + dt : 0; if (leconLibre.tenu > 0.8 && !fixe && vol.train && vol.aide && leconLibre.retient < 3) note('retient', `Rentre le train${touche(' (G)', '')} pour avoir le contrôle total`, 4); return; }
     if (defi) return;
     if (vol.a.g > 5 && !leconLibre.dit && vol.h > 200) return note('dit', `Contrôle total : garde ${touche('→', 'le manche à droite')} pour un tonneau, ${touche(choix.inverse ? '↓' : '↑', 'tire')} pour un looping, les deux pour une barrique`, 8);
+    if (vol.a.g > 5 && leconLibre.dit && !leconLibre.vire && !vol.vire && !vol.tonneau && !vol.remet && Math.abs(vol.sx) < 0.1 && Math.abs(vol.roulis) > 30 && Math.abs(vol.roulis) < 100 && vol.h > 200) { leconLibre.penche = (leconLibre.penche || 0) + dt; if (leconLibre.penche > 1.5) return note('vire', `Penché : garde ${touche(choix.inverse ? '↓' : '↑', 'le manche tiré')} pour serrer le virage. L'avion garde sa hauteur`, 5); }
     if (Math.abs(vol.roulis) > 100 && Math.abs(vol.sx) < 0.1 && Math.abs(vol.sy) < 0.1 && !vol.tonneau && !vol.remet && leconLibre.dos < 2) { leconLibre.surDos = (leconLibre.surDos || 0) + dt; if (leconLibre.surDos > 2.5) { leconLibre.surDos = 0; note('dos', `Tu voles sur le dos. ${touche('E', 'Le bouton « À plat »')} remet l'avion à l'endroit`, 5); } } else leconLibre.surDos = 0;
   }
   // Première fois qu'on vire en avion de combat : deux conseils, au bon moment
@@ -1303,7 +1304,7 @@ window.SIMULATEUR = (function () {
     else if (mode === 'approche') {
       const u0 = bout + s * (p.seuils[sens] + vise(p)), c = (Math.random() > 0.5 ? 1 : -1) * (p.pont ? 40 : Math.min(170, D * 0.03)), [x, y] = au(u0 - s * D, s * c);
       o = { x, y, z: hauteur(p, u0) + D * Math.tan(pente(p) * RAD) + (p.pont ? 4 : 18), cap: axe, vitesse: F.vref + 5 + clamp((air.raf - air.vit) / 2, 0, 10), pente: -3, volets: 2, gaz: 0.3 };
-    } else { const [x, y] = au(bout - s * 5000, 0), petit = F.famille === 'leger' || F.famille === 'rapide'; o = { x, y, z: Math.max(hauteur(p, bout), (O.groundAt(x, y) ?? 0)) + (petit ? 900 : 2200), cap: axe, vitesse: F.vref * 1.7, volets: 0, train: false, gaz: 0.4 }; }
+    } else { const [x, y] = au(bout - s * 5000, 0), petit = F.famille === 'leger' || F.famille === 'rapide'; o = { x, y, z: Math.max(hauteur(p, bout), (O.groundAt(x, y) ?? 0)) + (petit ? 900 : 2200), cap: axe, vitesse: F.vref * (F.famille === 'chasse' ? 3.3 : F.famille === 'ecole' ? 2.3 : 1.7), volets: 0, train: false, gaz: 0.4 }; }
     const pattes = vol?.a.pattes ?? null;
     vol = null; pieds = compense = false;
     if (o.vitesse) o.vitesse *= KT / Math.sqrt(VOL.densite(o.z)); // vitesse lue au cadran -> vitesse vraie

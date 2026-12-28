@@ -137,9 +137,9 @@ window.METEO3D = (function () {
     // La mer : des vagues poussées par le vent, le reflet du ciel et celui du soleil
     vec3 mMer(vec3 c, vec3 o, float L, float f) {
       vec2 P = mOeil.xy + o.xy + mDer * .12, n = vec2(mBrin(P, 130., f), mBrin(P.yx + 33., 130., f)) * .09 + vec2(mBrin(P, 31., f), mBrin(P.yx + 7., 31., f)) * .16 + vec2(mBrin(P, 7.3, f), mBrin(P.yx + 3., 7.3, f)) * .22;
-      vec3 d = o / L, N = normalize(vec3(n, 1.)), R = reflect(d, N); float k = smoothstep(200., 9000., L); R.z = abs(R.z) + .2 * k; float t = 1. - clamp(R.z / .42, 0., 1.);
+      vec3 d = o / L, N = normalize(vec3(n, 1.)), R = reflect(d, N); float k = smoothstep(200., 9000., L); R.z = abs(R.z); float t = 1. - clamp((R.z + .2 * k) / .42, 0., 1.);
       vec3 ciel = mix(mHautC, mBasC, t * t), lum = max(mLum, vec3(.12)); float F = min(.02 + .98 * pow(1. - max(dot(-d, N), 0.), 5.), .5);
-      return mix(c, ciel / lum, F * .8) + mLueurC / lum * pow(max(dot(R, mSoleil), 0.), mix(420., 70., k)) * mix(1.1, .9, k) * clamp(mSolP.x * 1.8, 0., 1.);
+      return mix(c, ciel / lum, F * .8) + mLueurC / lum * pow(clamp(dot(R, mSoleil), 0., 1.), mix(420., 45., k)) * mix(1.1, .38, smoothstep(300., 3500., L)) * clamp(mSolP.x * 1.8, 0., 1.);
     }
     vec3 mGrainSol(vec3 c, vec3 o) {
       float L = length(o), f = L * mPixel * min(L / max(abs(o.z), .5), 14.), mer = step(abs(mOeil.z + o.z), 1.5) * smoothstep(1., 1.25, mBleu < 0. ? c.b / max(c.r, .02) : mBleu);
