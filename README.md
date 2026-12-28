@@ -330,6 +330,13 @@ Bon à savoir :
   montée. Ce que l'avion ne transmet pas reste éteint, à zéro ou marqué « --- » : essence, régime du moteur, radios…
   Le soleil éclaire la cabine du vrai côté, selon l'heure et le cap. La nuit (thème sombre avec le fond « Plan »),
   les inscriptions s'allument.
+- **Le radar du cockpit montre les vrais avions autour**, captés en direct : une flèche dirigée comme l'avion (pleine s'il est à
+  moins de 6 milles et de 1 200 pieds), son nom et son écart de hauteur en centaines de pieds (`+12` : 1 200 pieds plus haut),
+  avec `↑` ou `↓` s'il monte ou descend. Touche l'écran pour le voir de près, puis encore pour changer sa portée : 10, 20 ou
+  40 milles. Au début, le site choisit la plus petite qui montre au moins trois avions. Comme sur un vrai écran, seuls les avions
+  en vol à moins de 9 900 pieds au-dessus ou au-dessous sont affichés, et surtout ceux de devant. Leurs positions sont
+  redemandées toutes les 8 à 12 secondes, seulement quand tu es au cockpit ; entre deux, ils avancent tout droit.
+  Dehors, la vue reste celle du seul avion suivi.
 - **Au hublot aussi, la lumière est la vraie** : le soleil entre du bon côté selon l'heure et le cap, et sa tache tombe sur
   la paroi ou la tablette de devant. En altitude, un peu de givre se forme autour du petit trou de la vitre. La nuit, la
   cabine se reflète dans le hublot. Les sièges et leurs couleurs sont inventés : ce ne sont pas ceux de la compagnie.
@@ -557,7 +564,8 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   aérofreins, le frein de parc, le levier du train et les roues du compensateur suivent le vol. Chaque famille garde ses
   habitudes : sur Airbus, le petit manche ne bouge que sous ta main et les manettes restent dans leur cran en vitesse
   automatique ; sur Boeing et avion léger, le volant suit les gouvernes et tremble près du décrochage. Les voyants, les boutons
-  et l'écran des moteurs disent l'état de l'avion. Le bouton « Commandes » (touche `V`) tourne la tête vers elles.
+  et l'écran des moteurs disent l'état de l'avion. Le bouton « Commandes » (touche `V`) tourne la tête vers elles,
+  puis vers le radar, où les vrais avions autour de toi s'affichent en direct (jusqu'à 40 milles).
   En suivi d'un vrai vol et au hangar, elles restent au repos : l'avion ne transmet pas leur position.
 - **Pièces qui bougent** (`gouvernes.js`) : volets, becs, ailerons, profondeur, direction, aérofreins, train qui se replie,
   amortisseurs, et ailes qui plient avec la portance. Les modèles 3D ne changent pas : les pièces sont repérées à l'ouverture

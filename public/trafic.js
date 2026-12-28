@@ -15,12 +15,13 @@ window.TRAFIC = (function () {
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, u) => a + (b - a) * u;
   const ecart = (a, b) => ((b - a + 540) % 360) - 180;
   const RETARD = 7000; // on montre les avions avec 7 s de retard : leur trajet entre deux positions est alors connu
-  const RAYON = 25, CADENCE = 5000; // milles marins ; millisecondes
+  const RAYON = 42, CADENCE = 5000; // milles marins (la portée du radar du cockpit) ; millisecondes
+  const VUE = 46000; // mètres : plus loin, un avion n'est plus que sur le radar
 
   // ville : objet de ville.js ; O : outils de suivi3d.js ; sol(x, y) : hauteur du sol ; sauf : avion à ne pas montrer (celui que l'on pilote)
   function cree(THREE, L3, { O, ville, meteo, mobile = false, sol, sauf = '' }) {
     const { LUMIERE, communs, scene } = ville.atelier, avions = new Map(), formes = new Map(), max = mobile ? 3 : 8, peints = mobile ? 2 : 6;
-    let fini = false, minuterie = 0, encours = false, qnh = 1013.25, dernierPeint = 0, vol = null, vus = 0;
+    let fini = false, minuterie = 0, encours = false, qnh = 1013.25, dernierPeint = 0, vol = null, vus = 0, reponse = false;
 
     // -------------------------------------------------------------------
     // Positions en direct
@@ -38,6 +39,7 @@ window.TRAFIC = (function () {
       if (!fini) minuterie = setTimeout(demande, CADENCE);
     }
     function recoit(d) {
+      reponse = true;
       const heure = Math.abs(d.now - d.fetchedAt) < 15000 ? d.now : d.fetchedAt, Q = [];
       for (const ac of d.aircraft || []) {
         if (!ac.hex || ac.hex === sauf || !Number.isFinite(ac.lat) || !Number.isFinite(ac.lon) || ac.seen_pos > 30) continue;
@@ -203,7 +205,9 @@ window.TRAFIC = (function () {
       for (const [hex, a] of avions) {
         if (maintenant - a.vu > 45000 || !a.S.length) { if (a.g) demonte(a); avions.delete(hex); continue; }
         const q = pose(a, t); let dx = (q.x - moi.x) / s, dy = -(q.y - moi.y) / s;
-        const h = q.sol && q.mi == null ? null : q.alt * FT + (qnh - 1013.25) * 8.23, terre = h == null || h < 5500 ? sol(q.x, q.y) : null, pattes = a.pattes || 3.5;
+        const h = q.sol && q.mi == null ? null : q.alt * FT + (qnh - 1013.25) * 8.23, pattes = a.pattes || 3.5;
+        if (Math.hypot(dx, dy) > VUE) { if (a.g) demonte(a); Object.assign(a, { q, d: Infinity, dx, dy, dz: h == null ? 0 : h - moi.z, z: null }); continue; }
+        const terre = h == null || h < 5500 ? sol(q.x, q.y) : null;
         let z = h == null ? (terre ?? 0) + pattes : terre == null ? h : Math.max(h, terre + pattes); if (q.mi != null) z = lerp((terre ?? 0) + pattes, z, clamp(q.mi, 0, 1));
         a.z = a.z == null || Math.abs(z - a.z) > 300 ? z : a.z + (z - a.z) * (1 - Math.exp(-dt / 0.7)); z = a.z; // les altitudes arrivent par marches de 8 m
         const dz = z - moi.z, d = Math.hypot(dx, dy, dz);
@@ -211,7 +215,7 @@ window.TRAFIC = (function () {
         if (d < (taille + (a.demi || 18)) * 0.9 || couvert(z)) a.d = Infinity; // jamais dans notre avion ; et caché par les nuages
         L.push(a);
       }
-      L.sort((a, b) => a.d - b.d); vus = L.filter((a) => a.d < 46000).length;
+      L.sort((a, b) => a.d - b.d); vus = L.filter((a) => a.d < VUE).length;
       let n = 0;
       L.forEach((a, i) => {
         const pres = i < max && a.d < 14000;
@@ -245,7 +249,9 @@ window.TRAFIC = (function () {
       return [[mNa.value, mMa.value], [mNb.value, mMb.value]].some(([n, m]) => m[3] > 0 && m[0] > 0.55 && ((moi < n[0] && z > (n[0] + n[1]) / 2) || (moi > n[1] && z < (n[0] + n[1]) / 2)));
     }
     function jette() { fini = true; clearTimeout(minuterie); for (const a of avions.values()) if (a.g) demonte(a); avions.clear(); for (const j of formes.values()) j.then((f) => { for (const k of ['corps', 'sorti', 'rentre']) f[k]?.G.dispose(); }).catch(() => {}); formes.clear(); GF.dispose(); MF.dispose(); GO.dispose(); feux.removeFromParent(); }
-    return { place, gare, jette, combien: () => vus, liste: () => [...avions.values()].filter((a) => Number.isFinite(a.d)).sort((a, b) => a.d - b.d).map((a) => ({ hex: a.hex, nom: callsignOf(a.ac) || a.ac.r || a.hex, type: a.ac.t || '', d: a.d, dx: a.dx, dy: a.dy, dz: a.dz, vs: a.q.vs, sol: a.q.sol, etat: a.etat, peint: Boolean(a.peint) })) };
+    // Pour le radar du cockpit : tous les avions en vol captés autour, même cachés par les nuages. Écarts en mètres et en pieds
+    const voisins = () => (reponse ? [...avions.values()].filter((a) => a.q && !a.q.sol && a.dx != null).map((a) => ({ nom: callsignOf(a.ac) || a.ac.r || '', e: a.dx, n: a.dy, dh: a.dz / FT, vs: a.q.vs / FT * 60, cap: a.q.cap })) : null);
+    return { place, gare, jette, voisins, combien: () => vus, liste: () => [...avions.values()].filter((a) => Number.isFinite(a.d)).sort((a, b) => a.d - b.d).map((a) => ({ hex: a.hex, nom: callsignOf(a.ac) || a.ac.r || a.hex, type: a.ac.t || '', d: a.d, dx: a.dx, dy: a.dy, dz: a.dz, vs: a.q.vs, sol: a.q.sol, etat: a.etat, peint: Boolean(a.peint) })) };
   }
   return { cree };
 })();

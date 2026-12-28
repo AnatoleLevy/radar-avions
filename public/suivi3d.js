@@ -600,7 +600,7 @@ window.Suivi3D = (function () {
   function lookAtControls() {
     const L = look.mode === 'cockpit' ? roomFor('cockpit').regards : [];
     glance = (glance + 1) % (L.length + 1);
-    if (!glance) lookHome(); else { const [, yaw, pitch, zoom] = L[glance - 1]; Object.assign(look, { yawTo: yaw, pitchTo: pitch, fovTo: look.base / zoom }); }
+    if (!glance) lookHome(); else { const [, yaw, pitch, zoom, ecran] = L[glance - 1]; Object.assign(look, ecran ? versRadar() : { yawTo: yaw, pitchTo: pitch, fovTo: look.base / zoom }); }
     syncControls();
   }
   const nextLook = () => { const L = (look.mode === 'cockpit' && view.rooms?.cockpit?.regards) || []; return L.length ? L[glance]?.[0] || 'Devant' : ''; };
@@ -660,9 +660,86 @@ window.Suivi3D = (function () {
       view.m.setVerticalFieldOfView(FOV_OUT);
       cam.hdg = pose.hdg; cam.lift = 0;
     }
+    if (mode === 'cockpit') demandeAutour();
     syncControls();
     measure();
     pilote?.vue?.(mode);
+  }
+
+  // =====================================================================
+  // Radar du cockpit : les avions autour, à leur vraie place
+  // =====================================================================
+  // La carte est en pause pendant le suivi : quand on est assis au cockpit, on demande donc les avions du coin de temps en temps.
+  // Entre deux réponses, chacun avance tout droit à sa vitesse. Dans le simulateur, ce sont ceux de trafic.js
+  const PORTEES = [10, 20, 40]; // milles marins
+  const radar = { nm: 40, fixe: false, at: 0, recu: 0, avions: [], minuterie: 0 };
+  async function demandeAutour() {
+    clearTimeout(radar.minuterie);
+    if (phase !== 'on' || pilote || look.mode !== 'cockpit') return;
+    const my = session;
+    if (!document.hidden && !lost && pose) {
+      try {
+        const res = await fetch(`${API}/api/aircraft?lat=${pose.lat.toFixed(2)}&lon=${(((pose.lon % 360) + 540) % 360 - 180).toFixed(2)}&dist=${PORTEES[2] + 2}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) }), d = await res.json();
+        if (my !== session) return;
+        if (d.ok) {
+          const clock = Math.abs(d.now - d.fetchedAt) < 15000 ? d.now : d.fetchedAt;
+          radar.recu = Date.now();
+          radar.avions = (d.aircraft || []).filter((a) => a.hex && a.hex.toLowerCase() !== hex && isNum(a.lat) && isNum(a.lon) && !(a.seen_pos > 30) && !isGround(a) && altFt(a) != null).map((a) => ({
+            t: clock - (a.seen_pos || 0) * 1000, x: mercX(a.lon), y: mercY(a.lat), alt: altFt(a), nom: callsignOf(a) || a.r || '',
+            v: isNum(a.gs) ? a.gs * KT_MS : 0, cap: a.track ?? headingOf(a) ?? 0, vs: a.baro_rate ?? a.geom_rate ?? 0,
+          }));
+        }
+      } catch { /* on réessaie plus tard ; sans réponse récente, le radar n'affiche rien */ }
+    }
+    if (my !== session) return;
+    clearTimeout(radar.minuterie);
+    radar.minuterie = setTimeout(demandeAutour, IS_LOCAL ? 8000 : 12000);
+  }
+  // Écarts avec notre avion : e et n en mètres (est, nord), dh en pieds. Comme en vrai, seulement à moins de 9 900 pieds au-dessus ou au-dessous
+  function voisins() {
+    let L = null;
+    if (pilote) L = pilote.voisins?.() || null;
+    else if (Date.now() - radar.recu < 45000 && !lost) {
+      const M = perMetre(pose.lat), moi = pose.ground ? (groundAt(pose.x, pose.y) || 0) / FT_TO_M : pose.alt; // au sol, l'avion ne transmet pas sa hauteur : celle du terrain
+      L = radar.avions.filter((a) => Math.abs(T - a.t) < 60000).map((a) => {
+        const s = (T - a.t) / 1000, c = a.cap * RAD, dx = a.x - pose.x;
+        return { nom: a.nom, e: (dx - Math.round(dx)) / M + Math.sin(c) * a.v * s, n: (pose.y - a.y) / M + Math.cos(c) * a.v * s, dh: a.alt + (a.vs * s) / 60 - moi, vs: a.vs, cap: a.cap };
+      });
+    }
+    L &&= L.filter((a) => Math.abs(a.dh) < 9900);
+    if (L && !radar.fixe && Date.now() - radar.at > 4000) { // portée automatique : la plus petite qui montre au moins trois avions
+      const c = pose.hdg * RAD, i = radar.at ? PORTEES.indexOf(radar.nm) : 0;
+      const j = PORTEES.findIndex((p, k) => L.filter((a) => Math.hypot(a.e, a.n) < p * 1852 && a.e * Math.sin(c) + a.n * Math.cos(c) > -0.2 * p * 1852).length >= (k < i ? 6 : 3));
+      radar.nm = PORTEES[j] || PORTEES[2]; radar.at = Date.now();
+    }
+    return L;
+  }
+  // Le radar en gros plan : il remplit la place libre de l'image. Simulateur sur un écran tactile : les boutons restent affichés, on le remonte au-dessus
+  function versRadar() {
+    const v = look.mode === 'cockpit' && view.rooms?.cockpit?.radar;
+    if (!v) return null;
+    const cache = pilote?.cache?.() || [0, 0], H = box.full, h = (H - box.top - box.bottom - cache[0] - cache[1]) / H, l = (box.total - box.left) / H;
+    const fovTo = Math.max(look.base * 0.2, v[4][0] / (0.92 * h), v[4][1] / (0.88 * l));
+    return { yawTo: v[1], pitchTo: v[2] - Math.atan(((cache[1] - cache[0]) / H) * Math.tan((fovTo * RAD) / 2)) / RAD, fovTo };
+  }
+  const devantRadar = () => { const v = versRadar(); return Boolean(v) && Math.abs(look.yawTo - v.yawTo) < 4 && Math.abs(look.pitchTo - v.pitchTo) < 4 && look.fovTo < v.fovTo * 1.6; };
+  function lookAtRadar() {
+    const v = versRadar();
+    if (!v || devantRadar()) lookHome(); else { Object.assign(look, v); glance = view.rooms.cockpit.regards.length; }
+    syncControls(); pilote?.vue?.();
+  }
+  // Doigt ou souris sur l'écran du radar
+  function surRadar(e) {
+    const room = look.mode === 'cockpit' && view?.rooms?.cockpit;
+    if (!room || !room.vu) return false;
+    const r = ui.map.getBoundingClientRect(), p = (z) => new view.THREE.Vector3(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, z).unproject(room.camera), o = p(-1);
+    return room.surRadar(o, p(1).sub(o).normalize());
+  }
+  function toucheRadar() { // une fois pour le voir de près, puis pour changer sa portée
+    const t = performance.now();
+    if (!devantRadar()) { lookAtRadar(); radar.pres = t; return; }
+    if (t - (radar.pres || 0) < 450) return; // double clic
+    radar.fixe = true; radar.nm = PORTEES[(PORTEES.indexOf(radar.nm) + 1) % PORTEES.length];
   }
 
   // Ce que les écrans du cockpit affichent : seulement des valeurs transmises ou calculées à partir d'elles
@@ -684,7 +761,7 @@ window.Suivi3D = (function () {
     }
     const level = pose.ground || Math.abs(pose.vs) < 100;
     const slope = Math.atan2(pose.vs * FT_TO_M / 60, Math.max(25, (pose.gs || 0) * KT_MS)) / RAD * pose.air;
-    return { ...dataSlow, pluie: pilote?.pluie?.(), roulis: pose.roll, assiette: pilote ? pilote.assiette() : clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: (pilote ? pose.vi : pose.gs) || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0, lat: pose.lat, lon: pose.lon, train: view.gearOut, arrete: view.power < 0.01, cmd: pilote?.commandes?.(view.rooms?.cockpit?.poste),
+    return { ...dataSlow, voisins, portee: radar.nm, pluie: pilote?.pluie?.(), roulis: pose.roll, assiette: pilote ? pilote.assiette() : clamp(slope, -28, 28), cap: ((pose.hdg % 360) + 360) % 360, alt: pose.ground ? 0 : Math.max(0, pose.alt), vitesse: (pilote ? pose.vi : pose.gs) || 0, vs: level ? 0 : pose.vs, sol: pose.ground, virage: pose.rate || 0, lat: pose.lat, lon: pose.lon, train: view.gearOut, arrete: view.power < 0.01, cmd: pilote?.commandes?.(view.rooms?.cockpit?.poste),
       altTxt: pose.ground ? 'Au sol' : vAlt(Math.round(pose.alt))[0], vitTxt: vSpeed(pilote ? pose.vi : pose.gs)[0], vsTxt: pose.ground ? '—' : vVRate(level ? 0 : Math.round(pose.vs / 10) * 10)[0] };
   }
 
@@ -1442,6 +1519,7 @@ window.Suivi3D = (function () {
         <div class="v3d-seg" data-set="side" role="group" aria-label="Point de vue">
           <button type="button" data-v="arriere">Arrière</button><button type="button" data-v="gauche">Gauche</button><button type="button" data-v="droite">Droite</button><button type="button" data-v="avant">Avant</button></div>
         <button class="v3d-engine" type="button" aria-pressed="false"></button>
+        <button class="v3d-engine v3d-radar" type="button" aria-pressed="false" hidden></button>
         <label class="v3d-range"><span>Zoom</span><input type="range" min="0" max="1" step="0.001" data-r="zoom"><output></output></label>
         <label class="v3d-range"><span>Angle</span><input type="range" min="4" max="85" step="0.5" data-r="angle"><output></output></label>
         <label class="v3d-range" title="Multiplie la hauteur de l'avion et celle du relief"><span>Altitude</span><input type="range" min="1" max="5" step="0.5" data-r="k"><output></output></label>
@@ -1466,6 +1544,8 @@ window.Suivi3D = (function () {
     ui.more = q('.v3d-more');
     ui.engine = q('.v3d-engine');
     ui.engine.addEventListener('click', () => lookAtEngine(!focus.on));
+    ui.radar = q('.v3d-radar');
+    ui.radar.addEventListener('click', lookAtRadar);
     ui.more.addEventListener('click', () => showControls(ui.ctl.hidden));
     ui.ctl.addEventListener('click', (e) => {
       const b = e.target.closest('.v3d-seg button');
@@ -1514,11 +1594,15 @@ window.Suivi3D = (function () {
     const hublot = ui.seg('mode').querySelector('[data-v="hublot"]');
     hublot.disabled = Boolean(noWindow); hublot.title = noWindow ? view.seats.why : '';
     const zoomBy = matchMedia('(pointer: coarse)').matches ? 'pince' : 'molette';
-    ui.tip.textContent = IN ? `Glisse sur l'image pour regarder autour de toi, ${zoomBy} pour zoomer. Intérieur type : ce n'est pas la copie exacte de cet avion.`
+    ui.tip.textContent = IN ? `Glisse sur l'image pour regarder autour de toi, ${zoomBy} pour zoomer.${look.mode === 'cockpit' ? ' Le radar montre les vrais avions autour : touche-le pour le voir de près, puis pour changer sa portée.' : ''} Intérieur type : ce n'est pas la copie exacte de cet avion.`
       : `Glisse sur l'image pour tourner autour de l'avion, ${zoomBy} pour zoomer.`;
     ui.engine.hidden = !view.engine || IN;
     if (view.engine) ui.engine.textContent = focus.on ? 'Revenir à l\'avion entier' : `Voir ${{ helice: 'l\'hélice', rotor: 'le rotor' }[view.engine.kind] || 'le moteur'} de près`;
     ui.engine.setAttribute('aria-pressed', String(focus.on));
+    const ecran = devantRadar();
+    ui.radar.hidden = look.mode !== 'cockpit' || !view.rooms?.cockpit?.radar;
+    ui.radar.textContent = ecran ? 'Revenir devant' : 'Voir le radar de près';
+    ui.radar.setAttribute('aria-pressed', String(ecran));
     const set = (k, v, text) => { const r = ui.range(k); if (document.activeElement !== r || Math.abs(r.value - v) > 0.02) r.value = v; r.parentElement.querySelector('output').textContent = text; };
     if (IN) { const [a, z] = fovRange(); set('zoom', Math.log(look.fovTo / a) / Math.log(z / a), `× ${nf1.format(Math.tan(look.base * RAD / 2) / Math.tan(look.fovTo * RAD / 2))}`); } else set('zoom', distToZoom(cam.distTo), lengthTxt(cam.distTo));
     set('angle', cam.angleTo, `${Math.round(cam.angleTo)}°`);
@@ -1531,12 +1615,12 @@ window.Suivi3D = (function () {
   // Souris et doigts : glisser pour tourner autour de l'avion, molette ou pincement pour zoomer
   function bindGestures(el) {
     const fingers = new Map();
-    let pinch = 0;
+    let pinch = 0, tape = null; // tape : début d'un appui bref, sans glisser
     const zoomBy = (f) => { const [a, b] = distRange(); if (inside()) fovBy(f); else cam.distTo = clamp(cam.distTo * f, a, b); syncControls(); };
-    el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
+    el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; tape = fingers.size === 1 ? [e.clientX, e.clientY, e.timeStamp] : null; });
     el.addEventListener('pointermove', (e) => {
       const old = fingers.get(e.pointerId);
-      if (!old) return;
+      if (!old) { el.style.cursor = surRadar(e) ? 'pointer' : ''; return; }
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (fingers.size === 1 && inside()) { // l'image suit le doigt
         const k = look.fov / ui.map.clientHeight;
@@ -1554,10 +1638,10 @@ window.Suivi3D = (function () {
       }
     });
     const end = (e) => { fingers.delete(e.pointerId); pinch = 0; };
-    el.addEventListener('pointerup', end);
+    el.addEventListener('pointerup', (e) => { if (tape && e.timeStamp - tape[2] < 400 && Math.hypot(e.clientX - tape[0], e.clientY - tape[1]) < 7 && surRadar(e)) toucheRadar(); tape = null; end(e); });
     el.addEventListener('pointercancel', end);
     el.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY * (e.deltaMode ? 16 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0022))); }, { passive: false });
-    el.addEventListener('dblclick', () => { if (inside()) { lookHome(); syncControls(); return; } focus.on = false; cam.azTo = opening(); cam.angleTo = 14; cam.distTo = startDist(); syncControls(); });
+    el.addEventListener('dblclick', (e) => { if (surRadar(e)) return; if (inside()) { lookHome(); syncControls(); return; } focus.on = false; cam.azTo = opening(); cam.angleTo = 14; cam.distTo = startDist(); syncControls(); });
   }
 
   let hudAt = 0;
@@ -1688,6 +1772,7 @@ window.Suivi3D = (function () {
     openedAt = Date.now();
     S = []; T = 0; lag = 0; transit = 0; arrivals = []; pose = null; misses = 0; lost = false; outage = false; okAt = Date.now();
     err = { x: 0, y: 0, alt: 0 };
+    Object.assign(radar, { nm: 40, fixe: false, at: 0, recu: 0, avions: [] });
     poll();
     const giveUp = new Promise((_, no) => { setTimeout(() => no(new Error('trop long')), LOAD_TIMEOUT_MS); });
     const L3 = await Promise.race([loadLibs(), giveUp]);
@@ -1786,6 +1871,7 @@ window.Suivi3D = (function () {
     phase = 'off';
     clearTimeout(pollTimer);
     clearTimeout(cutTimer);
+    clearTimeout(radar.minuterie);
     cancelAnimationFrame(raf);
     document.body.classList.remove('v3d-on');
     if (ui) { ui.root.hidden = true; ui.root.classList.remove('pilote'); }

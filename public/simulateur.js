@@ -580,6 +580,12 @@ window.SIMULATEUR = (function () {
       ville = window.VILLE ? VILLE.cree(THREE, { O, meteo: temps, mobile: Math.min(innerWidth, innerHeight) < 600, photo: BASEMAPS.satellite.layers[0].url, sol: lisse, piste: surPiste, sauf: zones() }) : null;
       return temps;
     },
+    cache() { // écran tactile : hauteurs prises par les valeurs, en haut, et par les boutons, en bas (ailleurs, ils s'effacent)
+      if (!ui || matchMedia('(hover: hover) and (pointer: fine) and (min-width: 761px) and (min-height: 481px)').matches) return [0, 0]; // même règle que simulateur.css
+      const r = ui.r.getBoundingClientRect(), q = (s) => ui.r.querySelector(s).getBoundingClientRect(), a = q('.sm-vals').bottom - r.top, b = r.bottom - q('.sm-cmds').top;
+      return a + b < r.height * 0.7 ? [a, b] : [0, 0];
+    },
+    voisins: () => trafic?.voisins() || null, // vrais avions autour, pour le radar du cockpit
     ville: () => ville, // immeubles, aérogares et arbres (ville.js)
     // Ce que font les commandes du poste de pilotage (cockpit.js) et les voyants
     commandes(poste) {
@@ -858,7 +864,12 @@ window.SIMULATEUR = (function () {
     vol.auto = vol.auto ? null : Math.round(clamp(vol.vi, (vol.vs / KT) * 1.2, vol.a.vmax * 0.95));
     dis(vol.auto ? `Vitesse automatique : ${vSpeed(vol.auto)[0]}. Les gaz se règlent tout seuls.` : 'Vitesse automatique coupée : à toi de régler les gaz.', 4);
   }
-  function regarde() { if (O.prochain()) { O.regarde(); marqueVue(); } }
+  let ditRadar = false;
+  function regarde() {
+    if (!O.prochain()) return;
+    const radar = O.prochain() === 'Radar'; O.regarde(); marqueVue();
+    if (radar && !ditRadar) { ditRadar = true; dis('Radar : les vrais avions autour de toi, en direct. Touche-le pour changer sa portée.', 6); }
+  }
   const vues = () => ['suite', ...(O.places() ? ['cockpit'] : []), ...(O.places()?.hublot ? ['hublot'] : []), 'queue', 'passage', ...(tourDe() ? ['tour'] : [])];
   function changeVue() { const L = vues(); choisitVue(L[(L.indexOf(vueNow()) + 1) % L.length]); }
   function choisitVue(k) {

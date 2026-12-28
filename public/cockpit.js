@@ -95,17 +95,35 @@ window.COCKPIT = (function () {
   }
   // Carte centrée sur l'avion. boeing : rose blanche et avion en triangle
   function carte(x, d, boeing) { // 640 × 640
-    noir(x); const R = 440, cx = 320, cy = 530, k = R / (40 * 1852);
+    noir(x); const R = 440, cx = 320, cy = 530, portee = d.portee || 40, k = R / (portee * 1852);
     trait(x, B, 0.01, [0, 0], [0, 0]); x.strokeStyle = B; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, R, -Math.PI * 0.835, -Math.PI * 0.165); x.stroke(); x.setLineDash(boeing ? [] : [9, 13]); x.lineWidth = 2; for (const f of [0.25, 0.5, 0.75]) { x.beginPath(); x.arc(cx, cy, R * f, -Math.PI * (f < 0.6 ? 1 : 0.86), -Math.PI * (f < 0.6 ? 0 : 0.14)); if (!boeing || f === 0.5) x.stroke(); } x.setLineDash([]);
-    for (const f of [0.5]) for (const s of [-1, 1]) texte(x, '20', cx + s * R * f * 0.78, cy - R * f * 0.72, 19, boeing ? B : C);
+    for (const f of [0.5]) for (const s of [-1, 1]) texte(x, portee * f, cx + s * R * f * 0.78, cy - R * f * 0.72, 19, boeing ? B : C);
     for (let a = 0; a < 360; a += 5) { const q = ((((a - d.cap) % 360) + 540) % 360) - 180; if (Math.abs(q) > 59) continue; const s = Math.sin(q * RAD), c = -Math.cos(q * RAD), l = a % 10 ? 10 : 18; trait(x, B, 2.6, [cx + s * R, cy + c * R], [cx + s * (R + l * (boeing ? -1 : 1)), cy + c * (R + l * (boeing ? -1 : 1))]); if (a % 10 === 0) { x.save(); x.translate(cx + s * (R + (boeing ? -36 : 36)), cy + c * (R + (boeing ? -36 : 36))); x.rotate(q * RAD); texte(x, a / 10, 0, 0, a % 30 ? 17 : 24); x.restore(); } }
     const ch = Math.cos(d.cap * RAD), sh = Math.sin(d.cap * RAD), P = ([e, n]) => [cx + (e * ch - n * sh) * k, cy - (e * sh + n * ch) * k];
     x.save(); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.clip(); const tr = (d.trace || []).map(P); if (tr.length) trait(x, boeing ? '#e85bd6' : V, 3.4, ...tr, [cx, cy]);
     for (const [code, e, n] of d.aeroports || []) { const [a, b] = P([e, n]); if (boeing) { x.strokeStyle = C; x.lineWidth = 2.6; x.beginPath(); x.arc(a, b, 8, 0, 7); x.stroke(); } else { for (let i = 0; i < 4; i++) { const w = (i * Math.PI) / 4; trait(x, '#e85bd6', 2.6, [a - Math.cos(w) * 10, b - Math.sin(w) * 10], [a + Math.cos(w) * 10, b + Math.sin(w) * 10]); } } texte(x, code, a + 15, b + 4, 20, boeing ? C : '#e85bd6', 'left'); }
-    x.restore();
+    x.restore(); voisins(x, d, P, cx, cy, R - (boeing ? 52 : 6)); // rose blanche : ses chiffres sont à l'intérieur du cercle
     if (boeing) { x.strokeStyle = B; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, cy - 4); x.lineTo(cx - 14, cy + 34); x.lineTo(cx + 14, cy + 34); x.closePath(); x.stroke(); trait(x, B, 2, [cx, cy - 4], [cx, cy - R]); x.fillStyle = '#000'; x.fillRect(cx - 46, 24, 92, 40); x.strokeRect(cx - 40, 26, 80, 36); texte(x, deux(capDe(d.cap), 3), cx, 45, 28, B); texte(x, 'CAP', cx - 78, 45, 20, V); } else { trait(x, J, 5, [cx, cy - 20], [cx, cy + 34]); trait(x, J, 5, [cx - 26, cy], [cx + 26, cy]); trait(x, J, 5, [cx - 11, cy + 27], [cx + 11, cy + 27]); trait(x, J, 5, [cx, cy - R - 14], [cx, cy - R + 14]); }
     texte(x, 'GS', 16, 30, 21, B, 'left'); texte(x, Math.round(d.vitesse || 0), 48, 30, 25, V, 'left'); const p = (d.aeroports || [])[0]; // l'aéroport le plus proche
     if (p) { const D = Math.hypot(p[1], p[2]) / 1852, w = capDe(Math.atan2(p[1], p[2]) / RAD); texte(x, p[0], 622, 30, 24, V, 'right'); texte(x, `${deux(w, 3)}°`, 622, 58, 22, V, 'right'); texte(x, `${D.toFixed(D < 20 ? 1 : 0)} NM`, 622, 86, 22, V, 'right'); }
+  }
+  // Les avions autour, captés en direct : une flèche tournée vers là où ils vont, pleine quand l'avion est tout près
+  // (6 milles et 1 200 pieds). À côté : son nom, et l'écart de hauteur en centaines de pieds, avec ↑ ou ↓ s'il monte ou descend
+  function voisins(x, d, P, cx, cy, R) {
+    const L = d.voisins?.(); if (!L) return; // sans réponse des antennes, on ne fait pas croire que le ciel est vide
+    const vus = L.map((a) => ({ ...a, D: Math.hypot(a.e, a.n), p: P([a.e, a.n]) })).filter(({ p: [a, b] }) => Math.hypot(a - cx, b - cy) < R && b < 600 && a > 8 && a < 632).sort((a, b) => a.D - b.D);
+    const pris = [[cx - 30, cy - 24, cx + 30, cy + 40], ...vus.map(({ p: [a, b] }) => [a - 11, b - 11, a + 11, b + 11])];
+    const libre = (q) => q[0] > 2 && q[2] < 638 && !pris.some((o) => q[0] < o[2] && q[2] > o[0] && q[1] < o[3] && q[3] > o[1]);
+    for (const { p: [a, b], cap, dh, D } of vus) {
+      x.save(); x.translate(a, b); x.rotate((cap - d.cap) * RAD); x.beginPath(); x.moveTo(0, -14); x.lineTo(10, 11); x.lineTo(0, 5); x.lineTo(-10, 11); x.closePath();
+      if (D < 6 * 1852 && Math.abs(dh) < 1200) { x.fillStyle = B; x.fill(); } else { x.fillStyle = '#020304'; x.fill(); } x.strokeStyle = B; x.lineWidth = 2.4; x.stroke(); x.restore();
+    }
+    for (const { p: [a, b], nom, dh, vs } of vus) { // les plus proches d'abord : quand la place manque, ce sont les autres qui perdent leur étiquette
+      const h = Math.round(dh / 100), t = `${h > 0 ? '+' : h < 0 ? '-' : ''}${deux(Math.abs(h))}${vs >= 500 ? '↑' : vs <= -500 ? '↓' : ''}`, l = Math.max(nom.length * 10.2, t.length * 11.4) + 4;
+      const g = [a + 15, a - 15 - l].find((g) => libre([g, b - 19, g + l, b + 19])); if (g == null) continue;
+      pris.push([g, b - 19, g + l, b + 19]); const cote = g > a ? 'left' : 'right', px = g > a ? g : g + l; x.fillStyle = 'rgba(2,3,4,.82)'; x.fillRect(g - 2, b - 19, l + 2, 38); texte(x, nom, px, b - 9, 17, C, cote); texte(x, t, px, b + 10, 19, B, cote);
+    }
+    texte(x, `TRAFIC ${vus.length}`, 624, 622, 19, V, 'right');
   }
   function pfdBoeing(x, d) { // 640 × 640
     noir(x); const cx = 300, cy = 300, r = 176; x.fillStyle = G; x.fillRect(176, 14, 250, 30); trait(x, B, 2, [259, 14], [259, 44]); trait(x, B, 2, [343, 14], [343, 44]);
@@ -380,7 +398,7 @@ window.COCKPIT = (function () {
     }
 
     // Écrans : image qui éclaire, derrière un verre un peu brillant
-    const images = {}, aRafraichir = [];
+    const images = {}, aRafraichir = [], radars = [];
     for (const { quoi, m, l, h, rond } of E.ecrans) {
       const D = ECRANS[quoi] || (quoi.startsWith('fixe:') && ((p) => [fixe(p[0], p[1], +p[2], +p[3], +p[4]), 320, 320, 90])(quoi.slice(5).split('|'))) || (quoi.startsWith('feu:') && feu(...quoi.slice(4).split('|'), l, h)); if (!D) continue;
       if (!images[quoi]) {
@@ -392,7 +410,9 @@ window.COCKPIT = (function () {
       }
       const g = rond ? new THREE.CircleGeometry(l / 2, 48) : new THREE.PlaneGeometry(l, h), o = new THREE.Mesh(g, images[quoi].mat); if (D[4]) o.renderOrder = 12; jetables.push(g);
       o.matrixAutoUpdate = false; o.matrix.set(...m, 0, 0, 0, 1); o.frustumCulled = false; o.receiveShadow = true; groupe.add(o);
+      if (/^ndB?$/.test(quoi)) { const [a, b, c] = [3, 7, 11].map((i, k) => m[i] - E.yeux[k]), D = Math.hypot(a, b, c); radars.push({ D, vu: ['Radar', Math.atan2(a, c) / RAD, Math.asin(b / D) / RAD, 1, [h, l].map((q) => (2 * Math.atan(q / 2 / D)) / RAD)], envers: o.matrix.clone().invert(), l, h }); }
     }
+    radars.sort((a, b) => a.D - b.D); // le plus proche des yeux d'abord
     const pos = [];
     for (const { q } of vitres) for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...q[i].toArray());
     if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const o = new THREE.Mesh(g, verre); o.frustumCulled = false; o.renderOrder = 10; groupe.add(o); jetables.push(g); } jetables.push(verre);
@@ -409,7 +429,11 @@ window.COCKPIT = (function () {
     groupe.add(soleil, soleil.target);
     const fait = {}, dernier = new THREE.Vector3(), poste = racine.children.find((o) => o.userData.ecrans)?.name || racine.name; let reflet = null, avant = null;
     return {
-      groupe, poste, get regards() { return (innerWidth < innerHeight * 0.8 && DEBOUT[poste]) || REGARDS[poste] || []; }, oeil: E.yeux, regard: E.regard, bornes: E.bornes, champ: E.champ,
+      groupe, poste, // Coups d'œil : nom, direction (gauche, haut), grossissement ; pour le radar, la hauteur et la largeur de l'écran vues d'ici, en degrés
+      get regards() { return [...((innerWidth < innerHeight * 0.8 && DEBOUT[poste]) || REGARDS[poste] || []), ...(radars.length ? [radars[0].vu] : [])]; }, radar: radars[0]?.vu,
+      // Le rayon parti de o vers v (repère du poste) touche-t-il un radar ?
+      surRadar: (o, v) => radars.some(({ envers, l, h }) => { const p = o.clone().applyMatrix4(envers), q = v.clone().transformDirection(envers), k = -p.z / q.z; return k > 0 && Math.abs(p.x + q.x * k) < l / 2 && Math.abs(p.y + q.y * k) < h / 2; }),
+      oeil: E.yeux, regard: E.regard, bornes: E.bornes, champ: E.champ,
       // Reflets : image de la cabine prise depuis l'œil du pilote. À appeler pendant le dessin de la carte.
       prepare(renderer, scene) {
         if (reflet) return;
