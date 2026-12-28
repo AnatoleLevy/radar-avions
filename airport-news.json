@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27T20:38:48+01:00",
+  "updated": "2026-12-28T10:22:56+01:00",
   "airports": {
     "EBBR": [
       {
@@ -65,7 +65,7 @@
       {
         "date": "2026-12-27T11:15:00+01:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "Les hôtesses et stewards d'easyJet maintiennent leur grève après avoir rejeté la dernière offre. Jusqu'à 105 vols peuvent être touchés à Lisbonne ; selon la presse, 280 vols sont déjà annulés dans le pays.",
+        "summary": "Les hôtesses et stewards d'easyJet maintiennent leur grève. Jusqu'à 105 vols peuvent être touchés à Lisbonne ; selon les sources, 175 à 280 vols sont déjà annulés dans le pays.",
         "source": "Flight-Delayed",
         "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
         "severity": 2,
@@ -73,9 +73,9 @@
         "end": "2027-01-03T23:59:00+00:00"
       },
       {
-        "date": "2026-12-27T17:01:00+00:00",
+        "date": "2026-12-28T05:02:00+00:00",
         "title": "Portugal : grève de l'assistance au sol de Ryanair jusqu'au 28 décembre",
-        "summary": "La grève de 48 heures a commencé. Ryanair a annulé quelques vols au Portugal et prévient de retards possibles ; 86 vols sont protégés dans le pays.",
+        "summary": "Au moins 40 vols Ryanair ont été annulés dimanche entre Lisbonne, Porto et Faro. La grève se termine lundi soir.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/groundlink-ground-staff-strike-hits-ryanair-handling-in-portugal-2728--2026-12-27/",
         "severity": 1,
@@ -119,11 +119,11 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-27T18:30:47+00:00",
-        "title": "New York-JFK : tempête attendue lundi, vols menacés",
-        "summary": "Fortes pluies et rafales jusqu'à 95 km/h sont possibles le 28 décembre dans le nord-est des États-Unis. Delta, American, United et JetBlue permettent déjà de changer de vol sans frais.",
-        "source": "JBizNews",
-        "url": "https://jbiznews.com/noreaster-airline-waivers-united-jetblue-newark-jfk-laguardia-december-28/",
+        "date": "2026-12-27T20:30:00-05:00",
+        "title": "New York-JFK : tempête lundi, 33 départs déjà annulés",
+        "summary": "Chiffre de dimanche soir, qui peut encore monter. Des rafales jusqu'à 95 km/h sont attendues lundi 28 décembre, et plusieurs compagnies permettent de changer de vol sans frais.",
+        "source": "Travelers Today",
+        "url": "https://www.travelerstoday.com/articles/61686/20261227/jetblue-storm-waiver-leaves-out-newer-bookings-check-your-purchase-date.htm",
         "severity": 1,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
@@ -143,11 +143,11 @@
     ],
     "KLGA": [
       {
-        "date": "2026-12-27T18:30:47+00:00",
-        "title": "LaGuardia : tempête attendue lundi, vols menacés",
-        "summary": "Fortes pluies et rafales jusqu'à 95 km/h sont possibles le 28 décembre dans le nord-est des États-Unis. Delta, American, United et JetBlue permettent déjà de changer de vol sans frais.",
-        "source": "JBizNews",
-        "url": "https://jbiznews.com/noreaster-airline-waivers-united-jetblue-newark-jfk-laguardia-december-28/",
+        "date": "2026-12-27T20:30:00-05:00",
+        "title": "LaGuardia : tempête lundi, 52 départs déjà annulés",
+        "summary": "Chiffre de dimanche soir, qui peut encore monter. Des rafales jusqu'à 95 km/h sont attendues lundi 28 décembre, et plusieurs compagnies permettent de changer de vol sans frais.",
+        "source": "Travelers Today",
+        "url": "https://www.travelerstoday.com/articles/61686/20261227/jetblue-storm-waiver-leaves-out-newer-bookings-check-your-purchase-date.htm",
         "severity": 1,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
@@ -155,11 +155,11 @@
     ],
     "KBOS": [
       {
-        "date": "2026-12-27T18:30:47+00:00",
-        "title": "Boston : tempête attendue lundi, vols menacés",
-        "summary": "Fortes pluies et rafales jusqu'à 95 km/h sont possibles le 28 décembre dans le nord-est des États-Unis. Delta, American, United et JetBlue permettent déjà de changer de vol sans frais.",
-        "source": "JBizNews",
-        "url": "https://jbiznews.com/noreaster-airline-waivers-united-jetblue-newark-jfk-laguardia-december-28/",
+        "date": "2026-12-27T20:30:00-05:00",
+        "title": "Boston : tempête lundi, 52 départs déjà annulés",
+        "summary": "Chiffre de dimanche soir, qui peut encore monter. Des rafales jusqu'à 105 km/h sont attendues lundi 28 décembre, et plusieurs compagnies permettent de changer de vol sans frais.",
+        "source": "Travelers Today",
+        "url": "https://www.travelerstoday.com/articles/61686/20261227/jetblue-storm-waiver-leaves-out-newer-bookings-check-your-purchase-date.htm",
         "severity": 1,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
@@ -173,6 +173,46 @@
         "source": "RusTourismNews",
         "url": "https://www.rustourismnews.com/2026/12/27/japan-cancels-more-than-200-holiday-flights-as-heavy-snow-disrupts-travel/",
         "severity": 1
+      }
+    ],
+    "KDFW": [
+      {
+        "date": "2026-12-28T12:00:00+01:00",
+        "source": "Travel Extra",
+        "url": "https://www.travelextra.ie/us-christmas-week-storm-threat/",
+        "severity": 1,
+        "title": "Dallas : près de 500 vols retardés dimanche",
+        "summary": "L'aéroport a compté 283 départs et 212 arrivées en retard le 27 décembre, pendant les retours de Noël."
+      }
+    ],
+    "KATL": [
+      {
+        "date": "2026-12-28T12:00:00+01:00",
+        "source": "Travel Extra",
+        "url": "https://www.travelextra.ie/us-christmas-week-storm-threat/",
+        "severity": 1,
+        "title": "Atlanta : plus de 200 départs retardés dimanche",
+        "summary": "Les retards du 27 décembre s'ajoutent à une semaine de Noël difficile dans tout le pays."
+      }
+    ],
+    "KDEN": [
+      {
+        "date": "2026-12-28T12:00:00+01:00",
+        "source": "Travel Extra",
+        "url": "https://www.travelextra.ie/us-christmas-week-storm-threat/",
+        "severity": 1,
+        "title": "Denver : environ 200 arrivées retardées dimanche",
+        "summary": "Les retards du 27 décembre s'ajoutent à une semaine de Noël difficile dans tout le pays."
+      }
+    ],
+    "KSFO": [
+      {
+        "date": "2026-12-28T12:00:00+01:00",
+        "source": "Travel Extra",
+        "url": "https://www.travelextra.ie/us-christmas-week-storm-threat/",
+        "severity": 1,
+        "title": "San Francisco : 622 vols retardés ce week-end",
+        "summary": "Au moins 22 vols ont aussi été annulés pendant le week-end des 26 et 27 décembre."
       }
     ]
   }
