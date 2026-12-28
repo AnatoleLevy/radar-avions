@@ -500,6 +500,10 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   position aussi : les vrais porte-avions ne la donnent pas.
 - **Guide d'atterrissage** : une flèche mène à la piste assez longue la plus proche, puis des cadres bleus dessinent la bonne
   pente. Les quatre feux à côté de la piste marchent comme les vrais : deux blancs et deux rouges, c'est la bonne hauteur.
+- **Virages** : l'avion prend de l'élan avant de rouler et tourne autour de sa route, sans déraper. Un gros porteur met quatre
+  secondes à s'incliner de 28°. Un avion de combat penche à 80° en une seconde, puis tire jusqu'à 5,6 g quand on garde `← →`,
+  et jusqu'à 9 g si l'on ajoute `↑` : il tourne alors de 20 à 25° par seconde et perd de la vitesse. Un petit appui corrige la
+  route ; après un appui plus long, l'avion de combat reste penché jusqu'à la flèche opposée. `T` lance un tonneau.
 - **Aide au pilotage** (allumée au départ) : l'avion se remet à plat, garde sa vitesse et adoucit le contact. Au décollage,
   un seul appui sur `↑` suffit : elle finit de lever le nez, et le lève même toute seule si l'on attend trop. En approche,
   une fois l'avion presque aligné, elle garde l'axe de la piste et la bonne pente quand on lâche le manche. Train rentré, au ras

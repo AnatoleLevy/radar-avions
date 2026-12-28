@@ -732,7 +732,7 @@ window.Suivi3D = (function () {
     cam.hdg = pilote.vers();
     placeHeight(dt);
     d.lerp(sens, part(dt, 0.42)).normalize();
-    const [, dessus] = planeAxes(THREE), w = new THREE.Vector3(0, 0, 1).addScaledVector(dessus, 0.16); w.addScaledVector(d, -w.dot(d));
+    const [, dessus] = planeAxes(THREE), w = new THREE.Vector3(0, 0, 1).addScaledVector(dessus, (cam.penche = lerp(cam.penche ?? 0.16, pilote.penche?.() ?? 0.16, part(dt, 0.5)))); w.addScaledVector(d, -w.dot(d));
     u.addScaledVector(d, -u.dot(d)).normalize(); const l = w.length(); if (l > 0.03) u.lerp(w.divideScalar(l), part(dt, 0.55 / Math.max(l * l, 0.1))).normalize();
     // Point regardé : l'avion, ou un de ses moteurs. La caméra a un peu de retard quand l'avion accélère, freine ou tourne
     focus.k += ((focus.on ? 1 : 0) - focus.k) * part(dt, 0.3); if (focus.k < 0.001) focus.k = 0;
