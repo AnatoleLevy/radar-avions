@@ -502,13 +502,14 @@ window.Suivi3D = (function () {
     pose.z = Math.max(lerp(pose.floor + view.legs, drawnHeight(real, dem) * k, pose.air), pose.floor + view.legs);
   }
 
-  // Près du sol, MapLibre arrête le relief à 4 km : les collines du fond manqueraient. Au simulateur, on voit plus loin.
+  // MapLibre coupe le sol au loin à une distance qui change avec l'inclinaison de la caméra (4 km parfois) : en virage, l'horizon
+  // disparaissait puis revenait d'un coup. Au simulateur, cette distance ne dépend que de la hauteur de l'avion, et change doucement.
   // (réglage interne de MapLibre 6.22 ; s'il disparaît un jour, on garde simplement sa limite habituelle)
   function voisLoin(m, zoom, s, h) {
     const v = m._camera?._state?.view;
     if (!pilote || !v || !('nearFarZOverride' in v)) return;
-    const loin = pilote.loin?.() || 24000;
-    v.nearFarZOverride = h < 520 ? { nearZ: ui.map.clientHeight / 50, farZ: loin * 512 * 2 ** zoom * s } : null;
+    const loin = clamp(24000 + Math.max(0, h - 200) * 22, 24000, 80000);
+    v.nearFarZOverride = { nearZ: ui.map.clientHeight / 50, farZ: loin * 512 * 2 ** zoom * s };
   }
 
   function moveCamera(dt) {
@@ -1328,6 +1329,33 @@ window.Suivi3D = (function () {
       : { 'raster-fade-duration': 200 },
   }));
 
+  // Photos du satellite : deux socles moins fins restent toujours sous la photo nette. Quand l'avion ou la caméra tourne vite,
+  // on voit le sol un peu flou pendant un instant, au lieu d'un grand trou blanc.
+  const SOCLES = [9, 12];
+  function socles(def) {
+    if (opts.ground !== 'satellite') return [];
+    const [{ source }] = couchesFond(def);
+    return SOCLES.map((z) => ({ id: `socle-${z}`, source: { ...source, maxzoom: z }, paint: { 'raster-fade-duration': 0 } }));
+  }
+  // Au simulateur, ces photos sont aussi demandées d'avance tout autour de l'avion, même derrière : le navigateur les garde,
+  // et elles sont prêtes dès qu'on se retourne.
+  let autour = { cle: '', vues: new Set() };
+  function prevoit() {
+    if (!pilote || opts.ground !== 'satellite') return;
+    const cle = SOCLES.map((z) => [pose.x, pose.y].map((q) => Math.floor(q * 2 ** z)).join()).join('/');
+    if (cle === autour.cle) return;
+    autour.cle = cle;
+    const photo = couchesFond(groundDef())[0].source.tiles[0], petit = Math.min(innerWidth, innerHeight) < 600;
+    // [adresse, finesse, nombre de carrés autour] : les photos, puis le relief, sinon une montagne surgit d'un coup
+    for (const [url, z, R] of [[photo, 9, 1], [photo, 12, petit ? 2 : 3], [RELIEF_URL, 9, 1], ...(petit ? [] : [[RELIEF_URL, 11, 1], [RELIEF_URL, 12, 1]])]) {
+      const n = 2 ** z, cx = Math.floor(pose.x * n), cy = Math.floor(pose.y * n);
+      for (let j = Math.max(0, cy - R); j <= Math.min(n - 1, cy + R); j++) for (let i = cx - R; i <= cx + R; i++) {
+        const k = url.replace('{z}', z).replace('{y}', j).replace('{x}', ((i % n) + n) % n); if (autour.vues.has(k)) continue;
+        autour.vues.add(k); fetch(k, { priority: 'low' }).then((q) => q.arrayBuffer()).catch(() => autour.vues.delete(k));
+      }
+    }
+  }
+
   // Sol vu en biais : sans filtrage « anisotrope », les photos paraissent étalées sur les côtés. MapLibre ne le
   // demande pas pour le sol en relief : on l'ajoute à chaque image du sol, au moment où elle est réduite.
   function sharpGround(gl) {
@@ -1342,15 +1370,16 @@ window.Suivi3D = (function () {
     const def = groundDef(), dark = groundDark(def);
     for (const id of view.groundIds) { m.removeLayer(id); m.removeSource(id); }
     view.groundIds = [];
+    autour = { cle: '', vues: new Set() };
     const night = view.night = opts.ground !== 'satellite' && dark;
     const haze = night ? '#2a2f3a' : '#d3e2ee'; // brume de l'horizon, visible aussi là où les images ne sont pas encore arrivées
-    m.setPaintProperty('vide', 'background-color', haze);
+    m.setPaintProperty('vide', 'background-color', pilote && opts.ground === 'satellite' && opts.relief ? '#55645f' : haze); // au simulateur, la brume s'ajoute par-dessus : une couleur de terrain se voit moins que du blanc
     ui.map.style.backgroundColor = haze; // sinon, fine ligne noire entre la carte et le ciel
-    for (const { id, source, paint } of couchesFond(def, dark)) {
+    for (const { id, source, paint } of [...socles(def), ...couchesFond(def, dark)]) {
       m.addSource(id, source);
       m.addLayer({ id, type: 'raster', source: id, paint }, 'trace-passee');
       // Simulateur : on vole bas, on demande des photos plus fines entre l'avion et l'horizon (moins sur un téléphone)
-      if (pilote) m.setSourceTileLodParams(...(Math.min(innerWidth, innerHeight) < 600 ? [8.5, 4] : [7.5, 5]), id);
+      if (pilote && !id.startsWith('socle')) m.setSourceTileLodParams(...(Math.min(innerWidth, innerHeight) < 600 ? [8.5, 4] : [7.5, 5]), id);
       view.groundIds.push(id);
     }
     // Sur un plan clair, un avion blanc se verrait mal : il est assombri
@@ -1587,6 +1616,7 @@ window.Suivi3D = (function () {
     pilote?.apres?.(Math.min(real, 0.1));
     if (view.meteo?.pret() && !view.sansSol && ts - view.shownAt > 4000 && !view.meteo.sols()) { view.sansSol = true; applyGround(); } // le sol n'a pas accepté nos lignes : brume habituelle de MapLibre
     if (view.meteo?.pret() && !view.m.repaint) view.m.repaint = true; // redessinée à chaque image : nuages et pluie bougent même quand l'avion est immobile
+    prevoit();
     growTrail(ts);
     growWake();
     AVIONS3D.turnEngines(view, powerNow(), dt, inside());

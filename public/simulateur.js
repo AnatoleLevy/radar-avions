@@ -568,7 +568,7 @@ window.SIMULATEUR = (function () {
       defi?.place?.(vol, temps?.pret() ? temps.ici.nuit : 0);
       const t = performance.now();
       ville?.place(vol, dt, O.pixel()); trafic?.place(vol, dt, O.taille());
-      if (t - lent > 700) { ville?.maj({ x: vol.x, y: vol.y, h: vol.h, cap: vol.sol ? vol.cap : vol.route }); lent = majDecors() ? t - 600 : t; if (cible?.montre && !couloir && cible.p.k) { couloir = { p: cible.p, sens: cible.sens, g: dessineCouloir(vue.THREE, cible.p, cible.sens) }; vue.scene.add(couloir.g); } relief(); }
+      if (t - lent > 700) { ville?.maj({ x: vol.x, y: vol.y, h: vol.h, cap: vol.sol ? vol.cap : vol.route }); lent = majDecors() ? t - 600 : t; if (cible?.montre && !couloir && cible.p.k) { couloir = { p: cible.p, sens: cible.sens, g: dessineCouloir(vue.THREE, cible.p, cible.sens) }; vue.scene.add(couloir.g); } relief(); placeDecors(); } // placés tout de suite : une piste toute neuve apparaîtrait une image sur l'avion
       if (!ditTrafic && vol.h > 350 && t > dit.fin && !attente) { ditTrafic = true; const n = trafic?.combien() || 0; if (n) dis(n > 1 ? `Autour de toi : ${n} vrais avions, en direct.` : 'Autour de toi : un vrai avion, en direct.', 6); }
       instruments(t);
       bruits.maj();
@@ -606,7 +606,7 @@ window.SIMULATEUR = (function () {
     champ: () => (FOV = lerp(FOV, 37 + 9 * doux(130, 330, vol.V) + 3 * FL, 0.04)), // plus on va vite, plus le champ s'élargit
     penche: () => (vol.a.g > 5 && !vol.sol ? lerp(0.2, 0.52, doux(1.4, 5, Math.abs(vol.n))) : 0.16), // l'horizon penche avec l'avion, surtout quand un chasseur serre son virage
     regime: () => Math.max(vol.N, vol.inverse * 0.75),
-    tete: () => TETE.p.map((q, i) => q + secousse[i] * 0.05), recule: () => recule.map((q, i) => q + secousse[i] * O.taille() * 0.014),
+    tete: () => TETE.p.map((q, i) => q + secousse[i] * 0.005), recule: () => recule.map((q, i) => q + secousse[i] * O.taille() * 0.003),
     camera: (dt) => camera(dt), reprend: () => { if (EXT !== 'suite') { EXT = 'suite'; marqueVue(); } },
     train: () => (fixe ? 1 : vol.trainK),
     vue: () => marqueVue(),
@@ -651,12 +651,14 @@ window.SIMULATEUR = (function () {
     for (let i = 0; i < 3; i++) recule[i] += (-k * (vol.gx * F[i] + vol.gy * R[i] + vol.g * U[i] - (i === 2 ? 1 : 0)) - recule[i]) * part(dt, 0.45);
     const l = Math.hypot(...recule), max = O.taille() * 0.3; if (l > max) for (let i = 0; i < 3; i++) recule[i] *= max / l;
   }
-  // L'image tremble quand l'avion force : virage serré, mur du son, vol très bas et très vite, postcombustion au décollage
-  const secousse = [0, 0, 0]; let effets = null, sang = 0, passe = 0;
+  // L'image tremble un peu quand l'avion force : virage serré, décrochage, mur du son, vol très bas et très vite, postcombustion au décollage.
+  // Des ondes lentes et petites (quelques pixels au plus) : un tirage au hasard à chaque image ferait sauter tout l'écran
+  const secousse = [0, 0, 0]; let effets = null, sang = 0, passe = 0, force = 0;
   function tremble(dt) {
-    const M = vol.mach, k = pause || attente || bilan?.arret ? 0 : vol.sol ? FL * 0.35 * doux(0, 40, vol.V + 20) : 0.75 * doux(4.2, 8.8, Math.abs(vol.n)) + 0.5 * doux(0.93, 0.98, M) * (1 - doux(1.0, 1.04, M)) + 0.22 * (1 - doux(40, 160, vol.h)) * doux(140, 280, vol.V);
+    const M = vol.mach, k = pause || attente || bilan?.arret ? 0 : Math.min(1, 0.7 * vol.secoue + (vol.sol ? FL * 0.35 * doux(0, 40, vol.V + 20) : 0.6 * doux(4.2, 8.8, Math.abs(vol.n)) + 0.5 * doux(0.93, 0.98, M) * (1 - doux(1.0, 1.04, M)) + 0.22 * (1 - doux(40, 160, vol.h)) * doux(140, 280, vol.V)));
+    force = lerp(force, k, part(dt, k > force ? 0.08 : 0.25));
     const t = performance.now() / 1000;
-    for (let i = 0; i < 3; i++) secousse[i] = lerp(secousse[i], k * (Math.sin(t * 53 + i * 2.1) * 0.5 + Math.sin(t * 83 + i * 4.7) * 0.35 + (Math.random() - 0.5) * 0.5), part(dt, 0.03));
+    for (let i = 0; i < 3; i++) secousse[i] = force * (Math.sin(t * 26 + i * 2.1) * 0.6 + Math.sin(t * 41 + i * 4.7) * 0.4) * (0.75 + 0.25 * Math.sin(t * 3.1 + i));
   }
   // Ce que supporte le corps : au-delà de 6 g environ (4 g sans combinaison), le sang quitte la tête et l'image devient sombre par les bords.
   // Tête en bas, il y monte : voile rouge. Tout revient en deux secondes quand on relâche le manche
@@ -704,7 +706,7 @@ window.SIMULATEUR = (function () {
     if (EXT === 'suite' || O.mode() !== 'dehors' || !vue?.root) { ailleurs = null; doppler = 1; loinVu = 0; return null; }
     if (EXT === 'queue') {
       haut ||= dessus(); const l = haut.nez - haut.b[2], k = O.taille();
-      const p = versScene(0, haut.b[1] + 0.25 + k * 0.012, haut.b[2] - 0.2), vers = versScene(0, -0.16, 1).map((q, i) => q + secousse[i] * 0.006);
+      const p = versScene(0, haut.b[1] + 0.25 + k * 0.012, haut.b[2] - 0.2), vers = versScene(0, -0.16, 1).map((q, i) => q + secousse[i] * 0.003);
       doppler = 1; loinVu = 0; void l;
       return { pos: p, fwd: vers, up: versScene(0, 1, 0), fov: 58 };
     }
@@ -724,9 +726,9 @@ window.SIMULATEUR = (function () {
   function montrePose(pose, dt) {
     if (dt > 0) vol.capAvant = lerp(vol.cap - ecart(vol.capHier ?? vol.cap, vol.cap) / dt, vol.capAvant ?? vol.cap, 0.9), vol.capHier = vol.cap;
     sensations(dt); pieces?.maj(vol, dt);
-    const avant = pose.hdg, tremble = vol.secoue * (O.mode() === 'dehors' ? 0.18 : 0.05);
+    const avant = pose.hdg;
     pose.x = vol.x; pose.y = vol.y; pose.lat = O.latOf(vol.y); pose.lon = O.lonOf(vol.x);
-    pose.z = vol.z + (tremble ? (Math.random() - 0.5) * tremble : 0);
+    pose.z = vol.z;
     pose.floor = vol.sous.h; pose.height = Math.max(0, vol.h);
     pose.alt = vol.z / FT; pose.off = 0;
     pose.hdg += ecart(pose.hdg, vol.cap);

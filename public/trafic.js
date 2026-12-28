@@ -133,7 +133,7 @@ window.TRAFIC = (function () {
         Object.assign(a, { etat: 'pret', g, avion, mats, corps: maille(F.corps), sorti: maille(F.sorti), rentre: maille(F.rentre), k: [kw, kh, kl], pattes: -(base.sol || -3) * kh, demi: ((base.envergure || 34) * kw) / 2, long: (base.longueur || 38) * kl, peint: null, cat, F, p });
         a.ombre = new THREE.Mesh(GO, ombre()); a.ombre.material.uniforms.uT.value = [a.demi, a.long / 2, Math.max(1, a.long * 0.045)]; a.ombre.renderOrder = -4; a.ombre.frustumCulled = false; g.add(a.ombre);
         teinte(a, { derive: CATS[cat].color, ...(cat === 'military' ? {} : { gris: '#f2f4f7' }) });
-        scene.add(g);
+        g.visible = false; scene.add(g); // caché jusqu'à sa mise en place : sinon il apparaît, le temps d'une image, en plein sur notre avion
       } catch { a.etat = 'rate'; }
     }
     function teinte(a, couleurs, images = {}) {
@@ -157,7 +157,7 @@ window.TRAFIC = (function () {
           const g = new THREE.Group(), base = F.base, sorte = ([n, m]) => { if (!o.mats.has(n)) { const w = matiere(n === 'verre' || n === 'cadre'); if (q.couleurs[n]) w.uniforms.uC.value.set(q.couleurs[n]).convertLinearToSRGB(); else w.uniforms.uC.value.copy(m.color).convertLinearToSRGB(); w.visible = n !== 'disque'; o.mats.set(n, w); } return o.mats.get(n); };
           for (const f of [F.corps, F.sorti]) if (f) { const m = new THREE.Mesh(f.G, f.noms.map(sorte)); m.renderOrder = 2; g.add(m); }
           g.matrixAutoUpdate = false; o.pattes = -(base.sol || -1.2);
-          o.ombre = new THREE.Mesh(GO, ombre()); o.ombre.material.uniforms.uT.value = [(base.envergure || 10) / 2, (base.longueur || 8) / 2, 0.6]; o.ombre.renderOrder = -3; o.ombre.frustumCulled = false; o.g = g; scene.add(g, o.ombre);
+          o.ombre = new THREE.Mesh(GO, ombre()); o.ombre.material.uniforms.uT.value = [(base.envergure || 10) / 2, (base.longueur || 8) / 2, 0.6]; o.ombre.renderOrder = -3; o.ombre.frustumCulled = false; o.g = g; g.visible = o.ombre.visible = false; scene.add(g, o.ombre);
         }).catch(() => gares.delete(o));
         return o;
       });

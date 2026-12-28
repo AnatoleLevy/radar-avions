@@ -277,6 +277,7 @@ window.VILLE = (function () {
         }
       }
       if (r.voies.length || r.balises.length) traceVoies(C, r.voies, r.balises);
+      if (ici) cale(C); // tout de suite à sa place : sinon le quartier apparaît une image entière à la hauteur de l'avion
       scene.add(g);
       const fin = niveau < 2 && !mobile;
       if (!C.tex || (fin && !C.fin)) image(((C.x % NB) + NB) % NB, C.y, fin).then((t) => {
@@ -316,11 +317,13 @@ window.VILLE = (function () {
     const pret = (d = 2500) => panne > 2 || (carres.size > 0 && [...carres.values()].every((C) => C.d > d || C.g)); // les alentours sont-ils arrivés ?
 
     // Avant chaque image : replacer les carrés autour de l'avion
+    let ici = null; // dernière position de l'avion
+    function cale(C) { C.g.position.set((C.ax - ici.x) / ici.s, -(C.ay - ici.y) / ici.s, C.zero - ici.z); C.g.scale.set(C.s / ici.s, C.s / ici.s, 1); }
     function place(vol, dt, pixel) {
-      const s = O.perMetre(O.latOf(vol.y));
+      ici = { x: vol.x, y: vol.y, z: vol.z, s: O.perMetre(O.latOf(vol.y)) };
       for (const C of carres.values()) {
         if (!C.g) continue;
-        C.g.position.set((C.ax - vol.x) / s, -(C.ay - vol.y) / s, C.zero - vol.z); C.g.scale.set(C.s / s, C.s / s, 1);
+        cale(C);
         if (C.monte < 1) { C.monte = Math.min(1, C.monte + dt / 1.4); const k = 1 - (1 - C.monte) ** 3; for (const m of C.mats) m.uniforms.uMonte.value = k; }
       }
       communs.mBruit.value ||= meteo.partages().mBruit.value; communs.uDirect.value = meteo.ici.direct * (1 - meteo.ici.nuit); communs.uTemps.value = (communs.uTemps.value + dt) % 3600; communs.px.value = pixel;
