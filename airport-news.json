@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-28T10:22:56+01:00",
+  "updated": "2026-12-28T10:25:45+01:00",
   "airports": {
     "EBBR": [
       {
@@ -131,11 +131,11 @@
     ],
     "KEWR": [
       {
-        "date": "2026-12-27T18:30:47+00:00",
-        "title": "Newark : tempête attendue lundi, vols menacés",
-        "summary": "Fortes pluies et rafales jusqu'à 95 km/h sont possibles le 28 décembre dans le nord-est des États-Unis. Delta, American, United et JetBlue permettent déjà de changer de vol sans frais.",
-        "source": "JBizNews",
-        "url": "https://jbiznews.com/noreaster-airline-waivers-united-jetblue-newark-jfk-laguardia-december-28/",
+        "date": "2026-12-28T09:17:07+02:00",
+        "title": "Newark : état d'urgence dans le New Jersey, tempête lundi",
+        "summary": "Le New Jersey est en état d'urgence depuis minuit à cause de la tempête. De fortes rafales sont attendues et plusieurs compagnies permettent de changer de vol sans frais.",
+        "source": "Time News",
+        "url": "https://time.news/gov-sherrill-declares-state-emergency-ahead-noreaster/",
         "severity": 1,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
@@ -143,24 +143,24 @@
     ],
     "KLGA": [
       {
-        "date": "2026-12-27T20:30:00-05:00",
-        "title": "LaGuardia : tempête lundi, 52 départs déjà annulés",
-        "summary": "Chiffre de dimanche soir, qui peut encore monter. Des rafales jusqu'à 95 km/h sont attendues lundi 28 décembre, et plusieurs compagnies permettent de changer de vol sans frais.",
-        "source": "Travelers Today",
-        "url": "https://www.travelerstoday.com/articles/61686/20261227/jetblue-storm-waiver-leaves-out-newer-bookings-check-your-purchase-date.htm",
-        "severity": 1,
+        "date": "2026-12-28T09:17:07+02:00",
+        "title": "LaGuardia : tempête, au moins 17 % des vols déjà annulés",
+        "summary": "Chiffre publié dans la nuit de dimanche à lundi, qui peut encore monter. De fortes rafales sont attendues lundi, et plusieurs compagnies permettent de changer de vol sans frais.",
+        "source": "Time News",
+        "url": "https://time.news/gov-sherrill-declares-state-emergency-ahead-noreaster/",
+        "severity": 2,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
       }
     ],
     "KBOS": [
       {
-        "date": "2026-12-27T20:30:00-05:00",
-        "title": "Boston : tempête lundi, 52 départs déjà annulés",
-        "summary": "Chiffre de dimanche soir, qui peut encore monter. Des rafales jusqu'à 105 km/h sont attendues lundi 28 décembre, et plusieurs compagnies permettent de changer de vol sans frais.",
-        "source": "Travelers Today",
-        "url": "https://www.travelerstoday.com/articles/61686/20261227/jetblue-storm-waiver-leaves-out-newer-bookings-check-your-purchase-date.htm",
-        "severity": 1,
+        "date": "2026-12-28T09:17:07+02:00",
+        "title": "Boston : tempête, environ 15 % des vols déjà annulés",
+        "summary": "Chiffre publié dans la nuit de dimanche à lundi, qui peut encore monter. Des rafales jusqu'à 105 km/h sont attendues lundi 28 décembre.",
+        "source": "Time News",
+        "url": "https://time.news/gov-sherrill-declares-state-emergency-ahead-noreaster/",
+        "severity": 2,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
       }
