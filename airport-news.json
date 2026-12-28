@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-28T15:05:14+01:00",
+  "updated": "2026-12-28T20:04:35+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,7 +15,7 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-27T17:01:00+00:00",
+        "date": "2026-12-28T17:02:00+00:00",
         "title": "Riyad : trafic très perturbé, la menace de missiles et de drones continue",
         "summary": "Plusieurs compagnies restent absentes : Air France jusqu'au 4 janvier, British Airways jusqu'au 11, IndiGo jusqu'au 15, Etihad jusqu'au 20, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
         "source": "Airspace Times",
@@ -38,6 +38,16 @@
       }
     ],
     "LEMD": [
+      {
+        "date": "2026-12-28T14:00:00+00:00",
+        "title": "Madrid : vols Air Europa vers La Havane annulés les 28 et 29 décembre",
+        "summary": "L'Europe conseille aux compagnies d'éviter l'espace aérien cubain jusqu'au 4 janvier.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/flights-to-cuba-cancelled-after-us-strikes-on-havana-2026-12-28/",
+        "severity": 1,
+        "start": "2026-12-28T00:00:00+01:00",
+        "end": "2026-12-29T23:59:00+01:00"
+      },
       {
         "date": "2026-12-01T12:00:00+01:00",
         "title": "Grève du système de bagages à Madrid jusqu'au 31 janvier",
@@ -63,19 +73,19 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-28T10:30:00+01:00",
+        "date": "2026-12-28T17:02:00+00:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "Les hôtesses et stewards d'easyJet maintiennent leur grève. Jusqu'à 105 vols peuvent être touchés à Lisbonne ; selon les sources, 175 à 280 vols sont déjà annulés dans le pays.",
-        "source": "Flight-Delayed",
-        "url": "https://www.flight-delayed.com/en/news/2026/12/05/strikes-christmas-2026-europe-flights",
+        "summary": "Les hôtesses et stewards d'easyJet maintiennent leur grève. Selon la presse, 175 vols sont déjà annulés au Portugal ; un service minimum protège une partie des vols de Lisbonne et Porto.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/easyjet-cabin-crew-strike-at-lisbon-porto-and-faro-30-dec3-jan-2026-12-30/",
         "severity": 2,
         "start": "2026-12-30T00:00:00+00:00",
         "end": "2027-01-03T23:59:00+00:00"
       },
       {
-        "date": "2026-12-28T05:02:00+00:00",
+        "date": "2026-12-28T17:02:00+00:00",
         "title": "Portugal : grève de l'assistance au sol de Ryanair jusqu'au 28 décembre",
-        "summary": "Au moins 40 vols Ryanair ont été annulés dimanche entre Lisbonne, Porto et Faro. La grève se termine lundi soir.",
+        "summary": "Selon la presse, 65 vols Ryanair ont été annulés à Lisbonne, Porto et Faro. La grève se termine lundi soir.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/groundlink-ground-staff-strike-hits-ryanair-handling-in-portugal-2728--2026-12-27/",
         "severity": 1,
@@ -119,11 +129,11 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-28T12:00:00+00:00",
-        "title": "New York-JFK : tempête, 109 vols annulés lundi matin",
-        "summary": "Chiffre de lundi matin, qui peut encore monter. Des arrêts temporaires du trafic sont probables dans la journée.",
-        "source": "RusTourismNews",
-        "url": "https://www.rustourismnews.com/2026/12/28/laguardia-jfk-and-newark-airports-face-major-holiday-flight-disruption/",
+        "date": "2026-12-28T11:59:00-05:00",
+        "title": "New York-JFK : tempête, plus de 120 vols annulés lundi",
+        "summary": "Chiffre de lundi midi, heure locale, qui peut encore monter à cause de la pluie et du vent.",
+        "source": "Weather.com",
+        "url": "https://weather.com/2026/12/28/news/weather/liveblogs/east-coast-noreaster-updates",
         "severity": 2,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
@@ -143,11 +153,11 @@
     ],
     "KLGA": [
       {
-        "date": "2026-12-28T12:00:00+00:00",
-        "title": "LaGuardia : tempête, 181 vols annulés lundi matin",
-        "summary": "Chiffre de lundi matin, qui peut encore monter. LaGuardia est l'aéroport de New York le plus touché, et des arrêts temporaires du trafic sont probables dans la journée.",
-        "source": "RusTourismNews",
-        "url": "https://www.rustourismnews.com/2026/12/28/laguardia-jfk-and-newark-airports-face-major-holiday-flight-disruption/",
+        "date": "2026-12-28T11:59:00-05:00",
+        "title": "LaGuardia : tempête, plus de 180 vols annulés lundi",
+        "summary": "Chiffre de lundi midi, heure locale, qui peut encore monter. C'est l'aéroport américain le plus touché par la tempête.",
+        "source": "Weather.com",
+        "url": "https://weather.com/2026/12/28/news/weather/liveblogs/east-coast-noreaster-updates",
         "severity": 2,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
@@ -156,8 +166,8 @@
     "KBOS": [
       {
         "date": "2026-12-28T12:00:00+00:00",
-        "title": "Boston : tempête, plus de 175 vols annulés lundi matin",
-        "summary": "Près de 50 autres vols étaient retardés à 7 h 30. Delta et JetBlue permettent de changer de vol sans frais.",
+        "title": "Boston : tempête, plus de 180 vols annulés lundi",
+        "summary": "Près de 90 autres vols étaient retardés en fin de matinée. Delta et JetBlue permettent de changer de vol sans frais.",
         "source": "Boston Globe",
         "url": "https://www.bostonglobe.com/2026/12/28/metro/noreaster-boston-logan-flights-noreaster/",
         "severity": 2,
