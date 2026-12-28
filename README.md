@@ -507,14 +507,18 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   les clients et les avions garés sont inventés. En vrai, il n'y a pas de lumières de piste : on en ajoute la nuit.
 - **Guide d'atterrissage** : une flèche mène à la piste assez longue la plus proche, puis des cadres bleus dessinent la bonne
   pente. Les quatre feux à côté de la piste marchent comme les vrais : deux blancs et deux rouges, c'est la bonne hauteur.
-- **Virages** : l'avion prend de l'élan avant de rouler et tourne autour de sa route, sans déraper. Un gros porteur met quatre
-  secondes à s'incliner de 28°. Un avion de combat penche à 80° en une seconde, puis tire jusqu'à 5,6 g quand on garde `← →`,
-  et jusqu'à 9 g si l'on ajoute `↑` : il tourne alors de 20 à 25° par seconde et perd de la vitesse. Un petit appui corrige la
-  route ; après un appui plus long, l'avion de combat reste penché jusqu'à la flèche opposée. `T` lance un tonneau.
-- **Aide au pilotage** (allumée au départ) : l'avion se remet à plat, garde sa vitesse et adoucit le contact. Au décollage,
+- **Contrôle total** (allumé au départ) : aucune limite d'inclinaison ni d'assiette. Garder `← →` fait un tonneau, garder `↑`
+  un looping, les deux ensemble une barrique. L'avion s'arrête de rouler dès que la flèche est lâchée et garde sa position, même
+  sur le dos. `T` fait un tonneau tout seul, `E` remet l'avion à plat d'où qu'il parte. Près de la piste, train sorti, l'aide
+  au pilotage reprend la main : il suffit de rentrer le train pour retrouver tous les mouvements. Les lois de la physique
+  restent : un avion de ligne perd de l'altitude dans un tonneau et n'a pas la puissance de finir un looping.
+  Pour que les avions de combat répondent au doigt, leurs gouvernes de roulis sont plus fortes que les vraies dans ce mode.
+- **Sans le contrôle total**, l'avion se remet à plat tout seul et ne penche pas trop. Un avion de combat penche à 80° en une
+  seconde, puis tire jusqu'à 5,6 g quand on garde `← →`, et jusqu'à 9 g si l'on ajoute `↑`.
+- **Aide au pilotage** (allumée au départ) : elle garde la vitesse et adoucit le contact avec la piste. Au décollage,
   un seul appui sur `↑` suffit : elle finit de lever le nez, et le lève même toute seule si l'on attend trop. En approche,
-  une fois l'avion presque aligné, elle garde l'axe de la piste et la bonne pente quand on lâche le manche. Train rentré, au ras
-  du sol, elle remet l'avion à plat vers 20 m. La cinquième étoile de l'atterrissage se gagne sans elle.
+  une fois l'avion presque aligné, elle garde l'axe de la piste et la bonne pente quand on lâche le manche. Moteurs coupés, au ras
+  de l'eau, elle remet l'avion à plat vers 20 m. La cinquième étoile de l'atterrissage se gagne sans elle.
 - **Sans l'aide**, chaque avion réagit comme le vrai. Airbus, 777, 787, A220, Embraer E2 et avions de combat récents :
   les commandes électriques gardent la pente et empêchent le décrochage. Boeing 737, 747, ATR, avions légers : il faut régler
   le compensateur, et l'avion peut décrocher. Sur un monomoteur, l'hélice tire à gauche au décollage.
