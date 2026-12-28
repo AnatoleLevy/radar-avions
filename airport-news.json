@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-28T10:25:45+01:00",
+  "updated": "2026-12-28T15:05:14+01:00",
   "airports": {
     "EBBR": [
       {
@@ -63,7 +63,7 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-27T11:15:00+01:00",
+        "date": "2026-12-28T10:30:00+01:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
         "summary": "Les hôtesses et stewards d'easyJet maintiennent leur grève. Jusqu'à 105 vols peuvent être touchés à Lisbonne ; selon les sources, 175 à 280 vols sont déjà annulés dans le pays.",
         "source": "Flight-Delayed",
@@ -119,23 +119,23 @@
     ],
     "KJFK": [
       {
-        "date": "2026-12-27T20:30:00-05:00",
-        "title": "New York-JFK : tempête lundi, 33 départs déjà annulés",
-        "summary": "Chiffre de dimanche soir, qui peut encore monter. Des rafales jusqu'à 95 km/h sont attendues lundi 28 décembre, et plusieurs compagnies permettent de changer de vol sans frais.",
-        "source": "Travelers Today",
-        "url": "https://www.travelerstoday.com/articles/61686/20261227/jetblue-storm-waiver-leaves-out-newer-bookings-check-your-purchase-date.htm",
-        "severity": 1,
+        "date": "2026-12-28T12:00:00+00:00",
+        "title": "New York-JFK : tempête, 109 vols annulés lundi matin",
+        "summary": "Chiffre de lundi matin, qui peut encore monter. Des arrêts temporaires du trafic sont probables dans la journée.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/28/laguardia-jfk-and-newark-airports-face-major-holiday-flight-disruption/",
+        "severity": 2,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
       }
     ],
     "KEWR": [
       {
-        "date": "2026-12-28T09:17:07+02:00",
-        "title": "Newark : état d'urgence dans le New Jersey, tempête lundi",
-        "summary": "Le New Jersey est en état d'urgence depuis minuit à cause de la tempête. De fortes rafales sont attendues et plusieurs compagnies permettent de changer de vol sans frais.",
-        "source": "Time News",
-        "url": "https://time.news/gov-sherrill-declares-state-emergency-ahead-noreaster/",
+        "date": "2026-12-28T12:00:00+00:00",
+        "title": "Newark : tempête, 14 vols annulés et 30 retardés lundi matin",
+        "summary": "Chiffre de lundi matin, qui peut encore monter. Des arrêts temporaires du trafic sont probables dans la journée.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/28/laguardia-jfk-and-newark-airports-face-major-holiday-flight-disruption/",
         "severity": 1,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
@@ -143,11 +143,11 @@
     ],
     "KLGA": [
       {
-        "date": "2026-12-28T09:17:07+02:00",
-        "title": "LaGuardia : tempête, au moins 17 % des vols déjà annulés",
-        "summary": "Chiffre publié dans la nuit de dimanche à lundi, qui peut encore monter. De fortes rafales sont attendues lundi, et plusieurs compagnies permettent de changer de vol sans frais.",
-        "source": "Time News",
-        "url": "https://time.news/gov-sherrill-declares-state-emergency-ahead-noreaster/",
+        "date": "2026-12-28T12:00:00+00:00",
+        "title": "LaGuardia : tempête, 181 vols annulés lundi matin",
+        "summary": "Chiffre de lundi matin, qui peut encore monter. LaGuardia est l'aéroport de New York le plus touché, et des arrêts temporaires du trafic sont probables dans la journée.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/28/laguardia-jfk-and-newark-airports-face-major-holiday-flight-disruption/",
         "severity": 2,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
@@ -155,11 +155,11 @@
     ],
     "KBOS": [
       {
-        "date": "2026-12-28T09:17:07+02:00",
-        "title": "Boston : tempête, environ 15 % des vols déjà annulés",
-        "summary": "Chiffre publié dans la nuit de dimanche à lundi, qui peut encore monter. Des rafales jusqu'à 105 km/h sont attendues lundi 28 décembre.",
-        "source": "Time News",
-        "url": "https://time.news/gov-sherrill-declares-state-emergency-ahead-noreaster/",
+        "date": "2026-12-28T12:00:00+00:00",
+        "title": "Boston : tempête, plus de 175 vols annulés lundi matin",
+        "summary": "Près de 50 autres vols étaient retardés à 7 h 30. Delta et JetBlue permettent de changer de vol sans frais.",
+        "source": "Boston Globe",
+        "url": "https://www.bostonglobe.com/2026/12/28/metro/noreaster-boston-logan-flights-noreaster/",
         "severity": 2,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
@@ -213,6 +213,18 @@
         "severity": 1,
         "title": "San Francisco : 622 vols retardés ce week-end",
         "summary": "Au moins 22 vols ont aussi été annulés pendant le week-end des 26 et 27 décembre."
+      }
+    ],
+    "KMIA": [
+      {
+        "date": "2026-12-28T12:00:00+00:00",
+        "title": "Miami : les six vols directs vers La Havane annulés lundi",
+        "summary": "American Airlines a annulé ces vols après des restrictions américaines dans l'espace aérien cubain.",
+        "source": "RusTourismNews",
+        "url": "https://www.rustourismnews.com/2026/12/28/us-restricts-flights-through-cuban-airspace-as-american-airlines-cancels-havana-services/",
+        "severity": 1,
+        "start": "2026-12-28T00:00:00-05:00",
+        "end": "2026-12-28T23:59:00-05:00"
       }
     ]
   }
