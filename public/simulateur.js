@@ -30,7 +30,12 @@ window.SIMULATEUR = (function () {
   // ---------------------------------------------------------------------
   const choix = { avion: 'narrow', peinture: '', aero: 'LFMN', bout: '', mode: 'sol', vent: 'reel', temps: 'reel', heure: 'reel', aide: true, inverse: false, son: true };
   try { Object.assign(choix, JSON.parse(localStorage.getItem('radar-simu') || '{}')); } catch { /* choix illisibles : valeurs de départ */ }
-  const garde = () => { try { localStorage.setItem('radar-simu', JSON.stringify(choix)); } catch { /* navigation privée */ } };
+  // Un défi impose le ciel, l'heure et le vent : les choix de la personne sont mis de côté, puis rendus
+  let avantDefi = null, defi = null; // defi : le défi en cours (defis.js)
+  function reglesDefi(d) {
+    if (d) { avantDefi ??= { temps: choix.temps, heure: choix.heure, vent: choix.vent }; Object.assign(choix, { temps: d.temps, heure: d.heure, vent: d.vent }); } else if (avantDefi) { Object.assign(choix, avantDefi); avantDefi = null; }
+  }
+  const garde = () => { try { localStorage.setItem('radar-simu', JSON.stringify({ ...choix, ...avantDefi })); } catch { /* navigation privée */ } };
 
   const AVIONS = FLOTTE.FLEET.filter((p) => VOL.fiche(p.id)); // sans les hélicoptères, le planeur et le drone : ils volent autrement
   const VEDETTES = 'narrow a350 b777 jumbo4 b747 turboprop g7500 light tbm delta f22 a400'.split(' ');
@@ -44,7 +49,7 @@ window.SIMULATEUR = (function () {
   let aeros = null, parCode = null;
   async function chargePistes() {
     if (aeros) return;
-    const [r] = await Promise.all([fetch('pistes.json'), window.PORTEAVIONS || AVIONS3D.loadScript('porteavions.js').catch(() => {})]);
+    const [r] = await Promise.all([fetch('pistes.json'), window.PORTEAVIONS || AVIONS3D.loadScript('porteavions.js').catch(() => {}), window.DEFIS || AVIONS3D.loadScript('defis.js').catch(() => {})]);
     if (!r.ok) throw new Error(`pistes.json : ${r.status}`);
     const d = await r.json();
     aeros = d.aeroports.map((a) => ({ code: a[0], iata: a[1], ville: a[2], nom: a[3], pays: a[4], taille: a[5], alt: a[6], pistes: a[7], lat: (a[7][0][2] + a[7][0][4]) / 2, lon: (a[7][0][3] + a[7][0][5]) / 2, t: ` ${plat(a[2])} ${plat(a[3])} ` }));
@@ -153,7 +158,7 @@ window.SIMULATEUR = (function () {
       const fin = h12(x, y), h0 = fin ?? O.groundAt(x, y) ?? dernierSol;
       dernierSol = h0;
       const d = 14 * O.perMetre(O.latOf(y)), g = (a, b) => (h12(a, b) ?? h0);
-      let r = { h: h0, pente: fin == null ? [0, 0] : [(g(x + d, y) - g(x - d, y)) / 28, (g(x, y - d) - g(x, y + d)) / 28], piste: null, eau: h0 === 0, proche: false };
+      let r = { h: h0, pente: fin == null ? [0, 0] : [(g(x + d, y) - g(x - d, y)) / 28, (g(x, y - d) - g(x, y + d)) / 28], piste: null, eau: h0 === 0 || Boolean(ville?.eau(x, y)), proche: false };
       for (const { pistes } of decors.values()) for (const p of pistes) {
         if (!p.k) continue;
         if (p.pont) { const q = solPont(p, x, y); if (q) return q; continue; }
@@ -525,13 +530,14 @@ window.SIMULATEUR = (function () {
       if (!pause && !attente && !bilan?.arret) {
         const n = Math.max(1, Math.ceil(dt * 120));
         for (let i = 0; i < n; i++) VOL.pas(vol, dt / n);
-        evenements();
+        evenements(); if (defi) suisDefi(dt);
       }
       montrePose(pose, dt);
       if (!pause && !attente && !bilan?.arret) viePont(dt);
       brule(dt); corps(dt); placeCrosse(dt);
       effets?.maj(vol, dt, { fige: pause || attente || Boolean(bilan?.arret), nuit: temps?.pret() ? temps.ici.nuit : 0, humide: temps?.pret() ? clamp(temps.ici.pluie + temps.ici.dans + temps.ici.couvre * 0.45, 0, 1) : 0 });
-      placeDecors();
+      placeDecors(); if (defi?.anneaux && !defi.g && vue.scene) vue.scene.add(DEFIS.dessine(vue.THREE, defi));
+      defi?.place?.(vol, temps?.pret() ? temps.ici.nuit : 0);
       const t = performance.now();
       ville?.place(vol, dt, O.pixel()); trafic?.place(vol, dt, O.taille());
       if (t - lent > 700) { ville?.maj({ x: vol.x, y: vol.y, h: vol.h, cap: vol.sol ? vol.cap : vol.route }); lent = majDecors() ? t - 600 : t; if (cible?.montre && !couloir && cible.p.k) { couloir = { p: cible.p, sens: cible.sens, g: dessineCouloir(vue.THREE, cible.p, cible.sens) }; vue.scene.add(couloir.g); } relief(); }
@@ -731,6 +737,8 @@ window.SIMULATEUR = (function () {
     if (doigt.on) { x = doigt.x; y = choix.inverse ? doigt.y : -doigt.y; }
     const analogue = doigt.on || M.on && Boolean(M.x || M.y); if (analogue && !doigt.on) { x = M.x; y = M.y; } // sur une manette, tirer vers soi fait monter, comme sur un avion
     // Sans l'aide, une touche tapée donne un petit coup de manche ; il faut la garder pour aller jusqu'au bout
+    // Un chasseur lancé à pleine vitesse répond très fort : là aussi, un petit appui donne un petit mouvement
+    if (!analogue && choix.aide && vol.a.g > 5) { tenu.y = y ? tenu.y + dt : 0; y *= clamp((y > 0 ? clamp(60 / Math.max(vol.V, 1), 0.2, 1) : 0.75) + tenu.y * 1.1, 0, 1); }
     if (!analogue && !choix.aide) { tenu.x = x ? tenu.x + dt : 0; tenu.y = y ? tenu.y + dt : 0; x *= clamp(0.35 + tenu.x * 0.8, 0, 1); y *= clamp(0.35 + tenu.y * 0.65, 0, 1); }
     const vite = part(dt, analogue ? 0.05 : choix.aide ? 0.12 : 0.15);
     vol.sx += (x - vol.sx) * vite; vol.sy += (y - vol.sy) * vite;
@@ -748,7 +756,9 @@ window.SIMULATEUR = (function () {
     vol.frein = k('Space') || doigt.frein || M.frein;
     vol.aide = choix.aide;
     const q = choix.aide && cible?.montre && !vol.sol ? versPiste() : null; // aligné, ou presque : l'aide garde l'axe de la piste
-    vol.penteV = q?.enFace && q.p.pont && q.d > 12 && vol.trainK > 0.5 ? -clamp(q.angle + 1 + (q.angle - 3) * 1.5, 0.5, 8) : null;
+    // Dans les cadres bleus et sans toucher au manche, l'aide garde la bonne pente jusqu'à l'entrée de la piste (jusqu'au pont pour le porte-avions)
+    const surPente = q?.enFace && vol.trainK > 0.5 && (q.p.pont ? q.d > 12 : q.d > 130 && q.d < 14000 && Math.abs(q.cote) < 40 + q.d * 0.05 && q.angle > 2.3 && q.angle < 3.9);
+    vol.penteV = surPente ? -(q.p.pont ? clamp(q.angle + 1 + (q.angle - 3) * 1.5, 0.5, 8) : pente(q.p) + clamp((q.angle - 3) * 2.5, -1.3, 1.3)) : null;
     vol.axe = q?.enFace && Math.abs(q.cote) < 60 + q.d * 0.008 && Math.abs(ecart(vol.route, q.axe)) < 25 ? { cap: q.axe, cote: q.cote } : null;
   }
   const actions = {
@@ -793,11 +803,20 @@ window.SIMULATEUR = (function () {
   // Ce qui se passe pendant le vol
   function evenements() {
     if (vol.decolle) { vol.decolle = false; vol.vole = true; bilan = null; if (ui) ui.bilan.hidden = true; }
+    if (vol.amerri && vol.sol) { // l'avion glisse sur l'eau : une gerbe au contact, puis un sillage
+      const neuf = !vol.contact.vu, k = clamp(vol.V / 60, 0, 1), bas = [0, 0, vol.sous.h - vol.z], F = vol.ax[0]; if (neuf) { vol.contact.vu = true; bruits.coup(700, 1.3, 1.6); }
+      // L'eau part en deux rideaux, des deux côtés du fuselage et sous les moteurs
+      const R = vol.ax[1], jet = (c, f, d, n, haut, force, suit) => effets?.gerbe([F[0] * f + R[0] * c * d, F[1] * f + R[1] * c * d, bas[2]], n, { v: 2.6, haut, vie: 1.3, r0: 0.35, r1: 2.6, teinte: [0.93, 0.965, 1], force, avance: [...[0, 1].map((q) => vol.vel[q] * suit + R[q] * c * (5 + 9 * Math.random()) * k), 0] });
+      for (const c of [-1, 1]) {
+        if (neuf) for (let q = 0; q < 26; q++) jet(c, -9 + 0.7 * q, 1.6 + 4 * Math.random(), 7, 4 + 9 * Math.random(), 0.34, 0.45 + 0.4 * Math.random());
+        else if (Math.random() < k * 1.2) jet(c, -7 + 9 * Math.random(), 1.6 + 4.5 * Math.random(), 8, 1.5 + 7 * k * Math.random(), 0.26, 0.5);
+      }
+    }
     if (vol.posee && vol.contact && !vol.contact.vu) { vol.contact.vu = true; bruits.pneus(clamp(vol.contact.descente / 3, 0.25, 1)); effets?.pneus(vol, clamp(vol.contact.descente / 3, 0.3, 1)); note(); }
     if (!vol.fini && !bilan?.arret && heurte()) vol.fini = 'immeuble';
     if (vol.brin && vol.bloque && !vol.brin.fini) { vol.brin.fini = true; vol.posee = true; bilan = noteBrin(); }
     if (vol.fini && !bilan?.arret) return termine(vol.fini);
-    if (bilan && !bilan.montre && vol.sol && vol.V < 1.5) { bilan.montre = true; montreBilan(); }
+    if (bilan && !bilan.montre && vol.sol && vol.V < 1.5 && !defi) { bilan.montre = true; montreBilan(); }
   }
   // Note de l'atterrissage : douceur, précision ; cinq étoiles seulement sans l'aide
   function note() {
@@ -827,17 +846,57 @@ window.SIMULATEUR = (function () {
     relief: ['Le relief était là', 'Garde de la hauteur près des montagnes, et surveille la case « Hauteur ».'],
     'hors-piste': ['À côté de la piste', 'Un avion lourd ne peut se poser que sur une piste.'],
     immeuble: ['Tu as touché un bâtiment', 'Les immeubles sont à leur vraie hauteur. Passe au-dessus des villes avec de la marge.'],
-    eau: ['Tu es dans l\'eau', 'Cet avion ne flotte pas longtemps ! Vise bien la piste.'],
+    eau: ['Tu es dans l\'eau', 'Cet avion ne flotte pas longtemps ! Garde un peu de hauteur au-dessus de l\'eau.'],
+    'eau-dure': ['Trop brutal', 'L\'avion s\'est cassé en touchant l\'eau. Arrive plus doucement, ailes à plat et train rentré.'],
   };
   function termine(raison) {
+    if (raison === 'amerri') return defi ? finDefi() : montreAmerri();
     bilan = { arret: true };
     if (raison === 'eau') effets?.gerbe([0, 0, vol.sous.h - vol.z], 220, { v: 22, haut: 34, vie: 2.4, r0: 1, r1: 9, teinte: [0.94, 0.97, 1], force: 0.75, avance: [vol.vel[0] * 0.25, vol.vel[1] * 0.25, 0] });
     bruits.choc();
-    const [t, d] = FINS[raison] || FINS.dur, c = vol.contact;
+    const [t, d] = FINS[raison === 'eau' && defi?.d.sorte === 'eau' ? 'eau-dure' : raison] || FINS.dur, c = vol.contact;
+    if (defi) return finDefi(t, d);
     ui.bilan.innerHTML = `<h2>${t}</h2><p>${d}</p>${c ? `<p class="sm-petit">Descente au contact : ${nf1.format(c.descente)} m/s. Au-delà de 5,5 m/s, le train casse.</p>` : ''}
       <div class="sm-choix"><button type="button" class="sm-oui" data-a="recommence">Recommencer</button><button type="button" data-a="choisir">Changer d'avion ou de lieu</button><button type="button" data-a="quitte">Quitter</button></div>`;
     ui.bilan.hidden = false; ui.bilan.querySelector('button').focus({ preventScroll: true });
   }
+  function montreAmerri() {
+    const c = vol.contact; bilan = { arret: true };
+    ui.bilan.innerHTML = `<h2>Amerrissage réussi</h2><p>L'avion flotte assez longtemps pour que tout le monde sorte sur les ailes.</p><dl><div><dt>Descente au contact</dt><dd>${nf1.format(c.descente)} m/s</dd></div><div><dt>Vitesse</dt><dd>${vSpeed(c.vi)[0]}</dd></div></dl>
+      <div class="sm-choix"><button type="button" class="sm-oui" data-a="recommence">Recommencer</button><button type="button" data-a="choisir">Changer d'avion ou de lieu</button></div>`;
+    ui.bilan.hidden = false; ui.bilan.querySelector('button').focus({ preventScroll: true });
+  }
+
+  // ---------------------------------------------------------------------
+  // Défis (defis.js)
+  // ---------------------------------------------------------------------
+  function suisDefi(dt) {
+    if (defi.fini || bilan?.arret) return;
+    const { sorte } = defi.d;
+    if (sorte === 'pose') { if (bilan && vol.sol && vol.V < 6) finDefi(); return; }
+    if (sorte === 'eau') { if (vol.sol && !vol.amerri && vol.V < 6) finDefi('Pas dans l\'eau', 'Bien joué, l\'avion est entier. Mais ce défi se gagne en se posant sur le fleuve.'); return; }
+    const signe = DEFIS.pas(defi, vol, dt);
+    if (signe === 'passé') bruits.ding(740 + defi.passes * 45); else if (signe === 'raté') { bruits.coup(300, 0.5, 0.4); dis('Anneau raté. Continue vers le suivant !', 2.5); } else if (signe === 'fin') finDefi();
+  }
+  const etoiles3 = (n) => `<div class="sm-etoiles" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''} sur 3">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</div>`;
+  // Carte de fin : les trois buts, atteints ou non. « rate » : pourquoi le défi s'est arrêté
+  function finDefi(rate, pourquoi) {
+    const p = bilan?.p, bonne = p && decors.get(defi.d.aero)?.pistes.includes(p), c = vol.contact;
+    const { n, buts, record } = DEFIS.juge(defi, rate ? { passes: 0, ras: 0, monte: false } : { piste: Boolean(bonne), ...(bonne ? { cote: bilan.cote ?? 99, seuil: bilan.seuil ?? -1, brin: bilan.pont?.i ?? null } : {}), ...(c && (bonne || vol.amerri) ? { descente: Math.max(0, c.descente), roulis: c.roulis } : {}), amerri: Boolean(vol.amerri) });
+    defi.fini = true; bilan = { arret: true };
+    if (n) { bruits.ding(880); setTimeout(() => bruits.ding(1174), 140); if (n === 3) setTimeout(() => bruits.ding(1480), 280); }
+    const b = (a, t, on) => `<button type="button" ${on ? 'class="sm-oui"' : ''} data-a="${a}">${t}</button>`, suite = DEFIS.suivant(defi.d);
+    ui.bilan.innerHTML = `${etoiles3(n)}<h2>${rate ? esc(rate) : ['Pas cette fois', 'Défi réussi', 'Très beau vol', 'Défi parfait'][n]}</h2>${pourquoi ? `<p>${esc(pourquoi)}</p>` : ''}
+      <ul class="sm-buts">${buts.map((q) => `<li class="${q.ok ? 'on' : ''}"><i>★</i><span>${esc(q.t)}</span>${!rate && q.v ? `<b>${esc(q.v)}</b>` : ''}</li>`).join('')}</ul>${n && record ? '<p class="sm-petit">C\'est ton meilleur résultat sur ce défi.</p>' : ''}
+      <div class="sm-choix">${n ? b('suivant', `Défi suivant : ${esc(suite.nom)}`, true) + b('recommence', 'Recommencer') : b('recommence', 'Recommencer', true)}${b('choisir', 'Tous les défis')}</div>`;
+    ui.bilan.hidden = false; ui.bilan.querySelector('button').focus({ preventScroll: true });
+  }
+  function lanceDefi(id) {
+    const D = window.DEFIS?.LISTE.find((q) => q.id === id), a = D && parCode?.get(D.aero); if (!a) return;
+    const p = avionDe(D.avion), peinture = D.peinture || p.paint;
+    lance({ modele: p.id, nom: p.name, type: p.type, shape: SHAPES.shapeOf({ t: p.type }), peinture, habille: habilleur(p, peinture), a, bout: boutDe(a, D.bout), choisi: Boolean(D.bout), mode: D.mode, defi: D });
+  }
+
   function montreBilan() {
     const { n, c, p, seuil, cote, bout, pont } = bilan, mot = ['', 'Aïe, ça a secoué', 'Un peu dur', 'Bon atterrissage', 'Très bel atterrissage', 'Atterrissage parfait'][n];
     ui.bilan.innerHTML = `<div class="sm-etoiles" role="img" aria-label="${n} étoiles sur 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</div><h2>${pont ? ['', 'Appontage limite', 'Appontage brutal', 'Bon appontage', 'Très bel appontage', 'Appontage parfait'][n] : p ? mot : 'Posé en dehors d\'une piste'}</h2>
@@ -858,7 +917,8 @@ window.SIMULATEUR = (function () {
     if (pose && q?.enFace) return;
     const s = O.perMetre(O.latOf(vol.y));
     if (ville && !pose && vol.h < 700) for (let d = 60; d <= vol.V * 9; d += 28) if (ville.touche(vol.x + vol.f[0] * d * s, vol.y - vol.f[1] * d * s, vol.z + vol.f[2] * d - 12)) { danger = 'immeuble'; return; }
-    for (let t = 4; t <= 25; t += 3) { const d = vol.V * t, h = O.groundAt(vol.x + vol.f[0] * d * s, vol.y - vol.f[1] * d * s); if (h != null && (pose ? vol.z - vol.a.pattes < h + 15 && h > vol.sous.h + 15 : vol.z + vol.f[2] * d < h + Math.min(40, vol.h * 0.4))) { danger = true; return; } }
+    const devant = defi && (defi.anneaux || defi.d.sorte === 'ras') ? 7 : 25; // ces défis se jouent tout près du sol
+    for (let t = 4; t <= devant; t += 3) { const d = vol.V * t, h = O.groundAt(vol.x + vol.f[0] * d * s, vol.y - vol.f[1] * d * s); if (h != null && (pose ? vol.z - vol.a.pattes < h + 15 && h > vol.sous.h + 15 : vol.z + vol.f[2] * d < h + Math.min(40, vol.h * 0.4))) { danger = true; return; } }
   }
 
   // Conseils : un seul à la fois, selon le moment du vol
@@ -870,6 +930,17 @@ window.SIMULATEUR = (function () {
     const { a } = vol, direct = !choix.aide && !a.fbw, haut = touche(choix.inverse ? '↓' : '↑', choix.inverse ? 'le manche vers le bas' : 'le manche vers le haut');
     if (vol.cata) return vol.cata.etat === 'pret' ? `Mets les gaz à fond : ${touche('maintiens Z', 'pousse la manette de gauche vers le haut')}. La catapulte part toute seule` : vol.cata.etat === 'compte' ? 'Accroche-toi : la catapulte va partir' : '';
     if (vol.brin) return '';
+    if (vol.amerri) return '';
+    if (vol.panne && !vol.sol) {
+      if (vol.train) return `Rentre le train${touche(' : G', '')} : sur l'eau, il ferait basculer l'avion`;
+      if (vol.h < 60) return choix.aide ? 'Ailes bien à plat, et laisse l\'avion se poser' : 'Lève doucement le nez, ailes bien à plat';
+      if (vol.vi < a.vref * 1.12) return `Baisse un peu le nez : garde plus de ${vKt(a.vref * 1.15)}`;
+      if (vol.h < 420 && vol.volets < 1) return `Sors un cran de volets${touche(' : F', '')}`;
+      if (vol.h < 420) return 'Vise le milieu de l\'eau, ailes bien à plat';
+      return `Plus de moteurs : l'avion plane. Suis le fleuve, autour de ${vKt((Math.round((a.vref * 1.35 * KT * 3.6) / 10) * 10) / KT / 3.6)}`;
+    }
+    if (defi && !defi.d.parcours && defi.d.sorte === 'monte' && vol.vole && !vol.train && !vol.volets) return vol.gaz < 0.95 ? `Gaz à fond${touche(' : maintiens Z', '')}` : '';
+    if (defi && (defi.anneaux || defi.d.sorte === 'ras')) return '';
     if (vol.sol && vol.posee) return vol.V > 12 ? `Posé ! Freine : ${touche('maintiens Espace', 'garde le doigt sur Freins')}` : '';
     if (vol.sol) {
       if (vol.V < 2 && vol.gaz < 0.5) return `Mets les gaz à fond : ${touche('maintiens Z', 'pousse la manette de gauche vers le haut')}`;
@@ -894,7 +965,7 @@ window.SIMULATEUR = (function () {
     }
     if (vol.vole && vol.train && !fixe && vol.h > 15 && vol.vz > 0.5) return `Ça monte ! Rentre le train${touche(' : G', '')}`;
     if (vol.volets && vol.vole && vol.vi > a.vref * 1.25) return `Rentre les volets${touche(' : D', '')}`;
-    if (vol.vole && vol.h > 60 && !vol.dit) { vol.dit = true; dis(`Tu voles ! Pour te poser, ${touche('appuie sur L', 'touche « Atterrir »')} : un guide te montre la piste.`, 9); }
+    if (vol.vole && vol.h > 60 && !vol.dit && !defi) { vol.dit = true; dis(`Tu voles ! Pour te poser, ${touche('appuie sur L', 'touche « Atterrir »')} : un guide te montre la piste.`, 9); }
     if (direct && vol.vole && !compense && vol.h > 100 && Math.abs(vol.sy) > 0.15 && touche(true, false)) return `Tu dois ${vol.sy > 0 ? 'tirer' : 'pousser'} sans arrêt ? Règle le compensateur : ${vol.sy > 0 ? 'I' : 'K'}`;
     return '';
   }
@@ -902,7 +973,7 @@ window.SIMULATEUR = (function () {
     if (attente) return '';
     if (vol.queue > 0) { if (!vol.queueVue) { vol.queueVue = performance.now(); bruits.coup(700, 0.6, 0.7); } if (performance.now() - vol.queueVue < 4000) return 'La queue a frotté la piste : lève le nez moins haut'; }
     if (vol.sol) return '';
-    if (danger) return danger === 'immeuble' ? 'Immeuble ! Monte' : 'Relief ! Monte';
+    if (danger && !vol.panne) return danger === 'immeuble' ? 'Immeuble ! Monte' : 'Relief ! Monte';
     if (vol.plein) return 'Trop lent : gaz à fond automatiques';
     if (vol.tropLent) return 'Décrochage ! Baisse le nez, mets les gaz';
     if (vol.vi > vol.a.vfe[vol.volets]) return 'Trop vite pour les volets';
@@ -955,7 +1026,7 @@ window.SIMULATEUR = (function () {
     const q = (s) => r.querySelector(s);
     ui = { r, val: (k) => q(`[data-v="${k}"]`), sub: (k) => q(`[data-s="${k}"]`), voile: q('.sm-voile'), piste: q('.sm-piste'), alerte: q('.sm-alerte'), conseil: q('.sm-conseil'), gaz: q('.sm-gaz'), horizon: q('.sm-horizon'), manche: q('.sm-manche'), pret: q('.sm-pret'),
       bilan: q('.sm-bilan'), pause: q('.sm-pause'), b: (a) => q(`[data-a="${a}"]`), vols: q('.sm-volets small'), vz: q('[data-l="vz"]') };
-    const faire = { vue: changeVue, regard: regarde, son: coupeSon, pause: () => mettrePause(true), auto: vitesseAuto, vmoins: () => volets(-1), vplus: () => volets(1), train, guide, recommence: () => lance(depart), choisir: () => { quitte(true); ouvre(); }, quitte: () => quitte(), reprends: () => mettrePause(false), repars: () => { bilan = null; ui.bilan.hidden = true; vol.volets = 1; demiTour(); } };
+    const faire = { vue: changeVue, regard: regarde, son: coupeSon, pause: () => mettrePause(true), auto: vitesseAuto, vmoins: () => volets(-1), vplus: () => volets(1), train, guide, recommence: () => lance(depart), choisir: () => { quitte(true); ouvre(); }, quitte: () => quitte(), suivant: () => lanceDefi(DEFIS.suivant(defi.d).id), reprends: () => mettrePause(false), repars: () => { bilan = null; ui.bilan.hidden = true; vol.volets = 1; demiTour(); } };
     r.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && faire[b.dataset.a]) { faire[b.dataset.a](); if (e.detail) b.blur(); } });
     r.addEventListener('input', (e) => { const c = e.target.dataset.o; if (c) { choix[c] = e.target.checked; garde(); } });
     ui.pause.addEventListener('click', (e) => { const b = e.target.closest('[data-t], [data-h]'); if (b && prendsTemps(b)) { marqueTemps(ui.pause); changeTemps(); } });
@@ -1020,8 +1091,9 @@ window.SIMULATEUR = (function () {
     ui.conseil.hidden = !c || Boolean(al); texte(ui.conseil, c);
     ui.alerte.hidden = !al; texte(ui.alerte, al);
     bruits.alarme(Boolean(al) && !attente && (danger || vol.tropLent || vol.plein));
-    const q = cible?.montre && !vol.sol ? versPiste() : null;
-    ui.piste.hidden = !q; tropBas = false;
+    const q = cible?.montre && !vol.sol ? versPiste() : null, bd = defi && !q && !bilan?.arret && !attente ? DEFIS.bandeau(defi, vol) : null;
+    ui.piste.hidden = !q && !bd; tropBas = false; ui.piste.firstElementChild.hidden = Boolean(bd && bd.cap == null); ui.piste.classList.toggle('actif', Boolean(bd?.actif));
+    if (bd) { if (bd.cap != null) ui.piste.firstElementChild.style.transform = `rotate(${Math.round(ecart(vol.cap, bd.cap))}deg)`; texte(ui.piste.children[1], bd.titre); texte(ui.piste.children[2], bd.texte); }
     if (q) {
       ui.piste.firstElementChild.style.transform = `rotate(${Math.round(q.tourne)}deg)`;
       texte(ui.piste.children[1], cible.p.pont ? 'Porte-avions' : `Piste ${cible.p.noms[cible.sens]} · ${cible.a.ville}`);
@@ -1062,7 +1134,7 @@ window.SIMULATEUR = (function () {
     pause = on; touches.clear();
     ui.pause.hidden = !on;
     if (!on) return;
-    ui.pause.innerHTML = `<h2>Pause</h2><div class="sm-choix"><button type="button" class="sm-oui" data-a="reprends">Reprendre</button><button type="button" data-a="recommence">Recommencer</button><button type="button" data-a="choisir">Changer d'avion ou de lieu</button><button type="button" data-a="quitte">Quitter</button></div>${choixTemps()}${reglages()}${tactile() ? '' : listeTouches()}`;
+    ui.pause.innerHTML = `<h2>Pause</h2><div class="sm-choix"><button type="button" class="sm-oui" data-a="reprends">Reprendre</button><button type="button" data-a="recommence">Recommencer</button><button type="button" data-a="choisir">${defi ? 'Tous les défis' : 'Changer d\'avion ou de lieu'}</button><button type="button" data-a="quitte">Quitter</button></div>${defi ? '' : choixTemps()}${reglages()}${tactile() ? '' : listeTouches()}`;
     marqueTemps(ui.pause);
     ui.pause.querySelector('button').focus({ preventScroll: true });
   }
@@ -1115,6 +1187,10 @@ window.SIMULATEUR = (function () {
       alarme(on) { if (!N || on === sonne) { if (N && on) N.alG.gain.setTargetAtTime(Math.floor(performance.now() / 260) % 2 ? 0.05 : 0, c.currentTime, 0.01); return; } sonne = on; if (!on) vers(N.alG.gain, 0, 0.02); },
       coup(f, v, t) { if (!N || !choix.son) return; N.chocF.frequency.setValueAtTime(f, c.currentTime); N.chocG.gain.cancelScheduledValues(c.currentTime); N.chocG.gain.setValueAtTime(v, c.currentTime); N.chocG.gain.exponentialRampToValueAtTime(0.001, c.currentTime + t); },
       bang() { this.coup(160, 2.2, 1.5); setTimeout(() => this.coup(120, 1.6, 1.8), 130); },
+      ding(f) { // anneau passé, étoile gagnée
+        if (!N || !choix.son) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+        o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.65);
+      },
       pneus(k) { this.coup(2600, 0.5 * k, 0.35); }, choc() { this.coup(500, 1.2, 0.9); }, clic() { this.coup(1800, 0.09, 0.06); },
       ferme() { c?.close().catch(() => {}); c = N = null; sonne = false; },
     };
@@ -1140,8 +1216,9 @@ window.SIMULATEUR = (function () {
   function place(p, sens, mode, D = 6000) {
     const s = sens ? -1 : 1, bout = sens ? p.L : 0, axe = sens ? (p.axe + 180) % 360 : p.axe, F = VOL.fiche(depart.modele), air = depart.meteo;
     const au = (u, c) => point(p, u, c);
-    let o;
-    if (mode === 'sol' && p.pont) { const N = PORTEAVIONS, k = CROSSE.has(depart.modele), [x, y] = au(...(k ? N.oblique(N.CATA.x, N.CATA.y) : [14, 0])); o = { x, y, z: N.H + 3, cap: k ? N.CAP : p.axe, sol: true, volets: 1, catapulte: k }; }
+    let o; const { debut } = depart.defi || {};
+    if (debut) o = { x: O.mercX(debut.lon), y: O.mercY(debut.lat), z: debut.z, cap: debut.cap, vitesse: debut.vi, volets: 0, train: false, gaz: 0.4 };
+    else if (mode === 'sol' && p.pont) { const N = PORTEAVIONS, k = CROSSE.has(depart.modele), [x, y] = au(...(k ? N.oblique(N.CATA.x, N.CATA.y) : [14, 0])); o = { x, y, z: N.H + 3, cap: k ? N.CAP : p.axe, sol: true, volets: 1, catapulte: k }; }
     else if (mode === 'sol') { const [x, y] = au(bout + s * Math.min(p.L * 0.1, 12 + (O.taille() || 38) * 0.75), 0); o = { x, y, z: hauteur(p, bout) + 3, cap: axe, sol: true, volets: 1 }; }
     else if (mode === 'approche') {
       const u0 = bout + s * (p.seuils[sens] + vise(p)), c = (Math.random() > 0.5 ? 1 : -1) * (p.pont ? 40 : Math.min(170, D * 0.03)), [x, y] = au(u0 - s * D, s * c);
@@ -1154,12 +1231,15 @@ window.SIMULATEUR = (function () {
     if (mode !== 'sol') v.auto = Math.round(o.vitesse * Math.sqrt(VOL.densite(o.z)) / KT);
     if (v.sol) v.z = hauteur(p, bout) + v.a.pattes;
     if (o.catapulte) { const { L } = PORTEAVIONS.CATA, V = Math.max(v.a.vr * 1.14, v.a.vref * 1.16) * KT - air.vit * KT * 0.95; v.cata = { etat: 'pret', t: 0, d: 0, V, A: (V * V) / (2 * L) }; v.bloque = true; } // vitesse au bout du rail : de quoi voler, vent de face compris
+    if (depart.defi?.sorte === 'eau') { v.panne = true; v.auto = null; v.N = v.gaz = 0; }
     vol = v;
   }
 
+  function finiDefi() { if (defi?.g) defi.jette(); defi = null; }
   // Prépare et ouvre la vue. d : { modele, nom, type, shape, peinture, a, bout, mode } ou { ..., direct } pour un avion suivi
   async function lance(d) {
     if (!d) return;
+    finiDefi(); reglesDefi(d.defi);
     const my = ++tour, relance = ouvert && depart && d.modele === depart.modele && d.peinture === depart.peinture;
     // Après un accident, l'ancien vol reste arrêté jusqu'au nouveau : sinon, il rouvre la fenêtre de fin pendant le chargement
     depart = d; pause = enVol = false; bilan = vol?.fini ? { arret: true } : null; touches.clear(); danger = false; dit = { t: '', fin: 0 };
@@ -1212,8 +1292,8 @@ window.SIMULATEUR = (function () {
         ui.b('son').classList.toggle('muet', !choix.son);
         marqueVue();
       } else { for (const { pistes } of decors.values()) for (const p of pistes) p.cache = false; O.recentre(); regleTemps(true); }
-      lent = 0;
-      attente = !vol.sol;
+      lent = 0; if (d.defi) defi = DEFIS.commence(d.defi, O);
+      attente = !vol.sol || Boolean(defi);
       ferme();
       // Laisse les photos du sol et le relief arriver, puis attend le pilote si l'avion est déjà en l'air.
       // On interroge les deux sources : juste après l'ouverture, « areTilesLoaded » répond oui alors que rien n'est encore demandé
@@ -1225,7 +1305,7 @@ window.SIMULATEUR = (function () {
       voile(null); enVol = true; vif = 0; reveille(9000); ditTrafic = false;
       const vu = d.meteo?.nom && d.meteo.ciel ? motsDuCiel(d.meteo.ciel) : '', phrase = vu ? `${vu[0].toUpperCase()}${vu.slice(1)}. ` : '';
       if (d.meteo?.nom && (d.meteo.vit >= 3 || (choix.vent === 'reel' && !d.meteo.vit))) dis(phrase + (d.meteo.vit >= 3 ? `${d.meteo.nom} : ${vSpeed(d.meteo.vit)[0]}, vient ${duQuoi(d.meteo.dir)}${d.meteo.raf > d.meteo.vit + 4 ? `, rafales à ${vSpeed(d.meteo.raf)[0]}` : ''}` : `${d.meteo.nom}`), 8); else if (phrase) dis(phrase, 6);
-      if (attente) { ui.pret.hidden = false; ui.pret.innerHTML = `<b>${d.direct ? `${esc(d.nom)} : à toi les commandes` : d.mode === 'approche' ? 'Tu es en approche' : 'Tu es en vol'}</b><span>${touche('Appuie sur une touche', 'Touche l\'écran')} pour commencer</span>`; }
+      if (defi) { ui.pret.hidden = false; ui.pret.innerHTML = `<b>${esc(defi.d.nom)}</b><ul class="sm-buts">${defi.d.buts.map((q) => `<li class="on"><i>★</i><span>${esc(q.t)}</span></li>`).join('')}</ul><span>${touche('Appuie sur une touche', 'Touche l\'écran')} pour commencer</span>`; } else if (attente) { ui.pret.hidden = false; ui.pret.innerHTML = `<b>${d.direct ? `${esc(d.nom)} : à toi les commandes` : d.mode === 'approche' ? 'Tu es en approche' : 'Tu es en vol'}</b><span>${touche('Appuie sur une touche', 'Touche l\'écran')} pour commencer</span>`; }
     } catch (e) {
       console.warn('Simulateur impossible :', e);
       if (my !== tour) return;
@@ -1240,6 +1320,7 @@ window.SIMULATEUR = (function () {
   }
 
   function ferme3D() {
+    if (defi?.g) defi.jette();
     for (const { pistes } of decors.values()) for (const p of pistes) if (p.groupe) { jetteGroupe(p.groupe); for (const j of p.jette) j.dispose(); p.groupe = null; if (p.pont) porte = null; }
     if (couloir) { jetteGroupe(couloir.g); couloir = null; }
     if (flamme) for (const j of flamme.jette) j.dispose();
@@ -1249,7 +1330,7 @@ window.SIMULATEUR = (function () {
   }
   function quitte(silence) {
     tour++;
-    if (ouvert) ferme3D();
+    if (ouvert) ferme3D(); finiDefi(); reglesDefi(null);
     decors.clear(); viser(null); vol = null; pause = attente = false; bilan = null; touches.clear();
     if (ui) { ui.bilan.hidden = ui.pause.hidden = ui.pret.hidden = true; }
     bruits.ferme(); voile(null);
@@ -1266,8 +1347,9 @@ window.SIMULATEUR = (function () {
     if (carte && (k === 'enter' || k === ' ' || k === 'tab')) { if (k === ' ' && !e.target.closest?.('button')) e.preventDefault(); return; } // boutons de la carte affichée
     e.stopImmediatePropagation();
     if (k === 'escape') { e.preventDefault(); if (bilan?.arret) quitte(); else mettrePause(!pause); return; }
-    if (attente) { e.preventDefault(); if (k === 'p') mettrePause(true); else partez(); return; }
-    if (/^(Arrow|Page|Space|Key[WSZXIK]$|Numpad(Add|Subtract|0|Decimal|Enter)$)/.test(e.code)) { e.preventDefault(); touches.add(e.code); return; }
+    const tenue = /^(Arrow|Page|Space|Key[WSZXIK]$|Numpad(Add|Subtract|0|Decimal|Enter)$)/.test(e.code); // touches que l'on maintient
+    if (attente) { e.preventDefault(); if (k === 'p') mettrePause(true); else { partez(); if (tenue) touches.add(e.code); } return; } // la touche qui lance le vol agit tout de suite si on la garde enfoncée
+    if (tenue) { e.preventDefault(); touches.add(e.code); return; }
     if (/^Digit[1-6]$/.test(e.code)) { e.preventDefault(); if (!pause) choisitVue(Object.keys(VUES)[e.code[5] - 1]); return; }
     if (actions[k] && !e.repeat) { e.preventDefault(); if (/^[afdgl]$/.test(k)) reveille(2600); if (!pause || k === 'p' || k === 'r') actions[k](); }
   }, true);
@@ -1285,6 +1367,8 @@ window.SIMULATEUR = (function () {
     page.id = 'simu'; page.hidden = true; page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-labelledby', 'simu-titre');
     page.innerHTML = `<div class="su">
       <header><div><h1 id="simu-titre">Simulateur de vol</h1><p>Décolle, survole le vrai relief et pose-toi. Ton vol reste sur ton appareil : il n'apparaît pas sur la carte.</p></div><button type="button" class="su-x" aria-label="Fermer">${ICON_CLOSE}</button></header>
+      <div class="v3d-seg su-mode su-onglets" role="group" aria-label="Que veux-tu faire ?"><button type="button" data-g="libre">Vol libre</button><button type="button" data-g="defis">Défis</button></div>
+      <section class="su-defis" hidden></section>
       <div class="su-corps">
         <section><h2>Ton avion</h2><div class="su-avions" role="group" aria-label="Avions proposés"></div>
           <label class="su-champ"><span>Tous les avions</span><select id="su-avion"></select></label></section>
@@ -1309,7 +1393,9 @@ window.SIMULATEUR = (function () {
       if (!b) return;
       if (b.classList.contains('su-x')) return quitte();
       if (b.classList.contains('su-go')) return aller();
-      if (b.dataset.id) { choix.avion = b.dataset.id; choix.peinture = ''; }
+      if (b.dataset.defi) return lanceDefi(b.dataset.defi);
+      if (b.dataset.g) choix.onglet = b.dataset.g;
+      else if (b.dataset.id) { choix.avion = b.dataset.id; choix.peinture = ''; }
       else if (b.dataset.c) { choix.aero = b.dataset.c; choix.bout = ''; choisi = false; q('#su-q').value = ''; q('.su-liste').hidden = true; }
       else if (b.dataset.m) { choix.mode = b.dataset.m; if (!choisi) choix.bout = ''; }
       else if (b.dataset.w) choix.vent = b.dataset.w; else prendsTemps(b);
@@ -1336,8 +1422,8 @@ window.SIMULATEUR = (function () {
     const q = (s) => page.querySelector(s), p = avionDe(choix.avion), a = parCode?.get(choix.aero) || parCode?.get('LFMN');
     for (const b of page.querySelectorAll('.su-avions button')) { b.classList.toggle('on', b.dataset.id === p.id); b.setAttribute('aria-pressed', b.dataset.id === p.id); }
     q('#su-avion').value = p.id;
-    q('.su-opts').innerHTML = reglages();
-    marqueTemps(page);
+    q('.su-regl .su-opts').innerHTML = reglages();
+    marqueTemps(page); onglets();
     for (const b of page.querySelectorAll('.su-mode [data-w], .su-mode [data-m]')) { const on = b.dataset.w ? b.dataset.w === choix.vent : b.dataset.m === choix.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     if (!a) return;
     q('.su-lieux').innerHTML = [...(LIEUX.includes(a.code) ? [] : [a.code]), ...LIEUX].map((c) => parCode.get(c)).filter(Boolean).map((l) => `<button type="button" data-c="${l.code}" class="${l === a ? 'on' : ''}" aria-pressed="${l === a}">${esc(l.ville)}</button>`).join('');
@@ -1348,6 +1434,15 @@ window.SIMULATEUR = (function () {
     clearTimeout(avance);
     avance = setTimeout(() => { if (!page.hidden) { Suivi3D.preload(p.id); const r = creePiste(a.pistes[b.i]); for (const u of [0, r.L / 2, r.L]) h12(...point(r, u)); } }, 350); // pendant que la personne choisit, on prend de l'avance
     q('.su-note').textContent = a.pont ? (CROSSE.has(p.id) ? 'Navire inventé, posé au large de Nice. Catapulte au départ, brins d\'arrêt à l\'arrivée.' : 'Cet avion n\'a pas de crosse pour s\'arrêter sur 200 m. Prends le Rafale ou le F/A-18 pour la catapulte et les brins.') : court ? `Piste courte pour cet avion : il lui faut environ ${nf0.format(besoin)} m. Tu peux essayer quand même.` : '';
+  }
+  // Onglet des défis : les cartes, avec les étoiles déjà gagnées
+  function onglets() {
+    const q = (s) => page.querySelector(s), on = choix.onglet === 'defis' && Boolean(window.DEFIS);
+    for (const b of page.querySelectorAll('[data-g]')) { const o = (b.dataset.g === 'defis') === on; b.classList.toggle('on', o); b.setAttribute('aria-pressed', o); }
+    q('.su-onglets').hidden = !window.DEFIS; q('.su-defis').hidden = !on; q('.su-corps').hidden = q('.su footer').hidden = on;
+    if (!on) return;
+    const r = DEFIS.lis(), carte = (d) => { const p = avionDe(d.avion), { e = 0, t } = r[d.id] || {}; return `<button type="button" data-defi="${d.id}"><span class="ic">${SHAPES.svgOf(SHAPES.shapeOf({ t: p.type }))}</span><b>${esc(d.nom)}</b><i aria-label="${e} étoile${e > 1 ? 's' : ''} sur 3">${[1, 2, 3].map((i) => `<u class="${i <= e ? 'on' : ''}">★</u>`).join('')}</i><small>${esc(d.lieu)} · ${esc(p.name.replace(/^(Airbus|Boeing|Daher) /, ''))}</small><span class="su-dt">${esc(d.texte)}</span>${t ? `<small class="su-rec">Meilleur temps : ${DEFIS.temps(t)}</small>` : ''}</button>`; };
+    q('.su-defis').innerHTML = `<p class="su-total"><b>${DEFIS.total()}</b> étoile${DEFIS.total() > 1 ? 's' : ''} sur ${DEFIS.LISTE.length * 3}. Chaque défi a trois buts, un par étoile.</p><div class="su-cartes">${DEFIS.LISTE.map(carte).join('')}</div><div class="su-opts">${reglages()}</div>`;
   }
   const duQuoi = (c) => ['du nord', 'du nord-est', 'de l\'est', 'du sud-est', 'du sud', 'du sud-ouest', 'de l\'ouest', 'du nord-ouest'][Math.round(c / 45) % 8];
   const versQuoi = (c) => ['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'][Math.round(c / 45) % 8];
@@ -1386,5 +1481,5 @@ window.SIMULATEUR = (function () {
     lance({ modele, nom, type: SHAPES.typeTrusted(p.ac) ? p.ac.t : '', shape: p.shape, peinture: `direct-${p.hex}`, habille: null, hex: p.hex, ac: p.ac, direct: etat, mode: 'direct' });
   }
 
-  return { ouvre, reprends, pilotable, quitte, actif: () => ouvert || Boolean(page && !page.hidden), vol: () => vol, etat: () => ({ cible: cible && versPiste(), decors, bilan, attente, pause, ville, trafic, carte: vue?.m }) };
+  return { ouvre, reprends, pilotable, quitte, actif: () => ouvert || Boolean(page && !page.hidden), vol: () => vol, etat: () => ({ cible: cible && versPiste(), decors, bilan, attente, pause, ville, trafic, carte: vue?.m, defi }) };
 })();

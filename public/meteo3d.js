@@ -140,7 +140,7 @@ window.METEO3D = (function () {
       return mix(c, ciel / lum, F * .8) + mLueurC / lum * pow(max(dot(R, mSoleil), 0.), mix(420., 70., k)) * mix(1.1, .9, k) * clamp(mSolP.x * 1.8, 0., 1.);
     }
     vec3 mGrainSol(vec3 c, vec3 o) {
-      float L = length(o), f = L * mPixel * min(L / max(abs(o.z), .5), 14.), mer = step(abs(mOeil.z + o.z), 1.5) * smoothstep(1., 1.25, c.b / max(c.r, .02));
+      float L = length(o), f = L * mPixel * min(L / max(abs(o.z), .5), 14.), mer = step(abs(mOeil.z + o.z), 1.5) * smoothstep(1., 1.25, mBleu < 0. ? c.b / max(c.r, .02) : mBleu);
       mEau = mer; if (mer > 0.) c = mix(c, mMer(c, o, L, f), mer);
       if (L > 1600. || mer > .9) return c;
       vec2 P = mOeil.xy + o.xy;
@@ -151,6 +151,7 @@ window.METEO3D = (function () {
   // Le sol : lumière du moment, ombre des nuages, neige, lumières de villes, phares, puis la brume. c : couleur de la photo, o : du regard au sol (m)
   const SOL = `
     float mEau = 0.; // 1 : ce point est la mer (réglé par mGrainSol)
+    float mBleu = -1.; // bleu de la photo autour du point, comparé au rouge : la photo est faite de petits carreaux de couleur, qui se verraient sur l'eau d'un fleuve. Un point très sombre à l'altitude zéro compte aussi comme de l'eau
     float mAlea(vec2 p) { uvec2 q = uvec2(ivec2(p) + 1048576) * uvec2(1597334673u, 3812015801u); return float((q.x ^ q.y) * 1597334673u) / 4294967295.; }
     vec3 mVilles(vec3 c, vec3 o, float L) {
       vec3 b = texture(mVille, mVilleP.xy + vec2(o.x, -o.y) * mVilleP.zw).rgb; float I = smoothstep(.12, .8, dot(b, vec3(.34, .4, .26)));
@@ -164,7 +165,7 @@ window.METEO3D = (function () {
     }
     float mOmbreDe(vec3 P, vec4 L, vec4 M) { float z = mix(L.x, L.y, .3); vec3 Q = vec3(P.xy + mSoleil.xy / max(mSoleil.z, .16) * (z - P.z), z); return z > P.z ? mDense(Q, L, M, false) * M.w : 0.; }
     vec3 mSolAir(vec3 c, vec3 o) {
-      float L = max(length(o), .01); vec3 P = mOeil + o; float l = dot(c, vec3(.3, .59, .11)), terre = 1. - max(mEau, step(abs(P.z), 1.5) * smoothstep(1., 1.25, c.b / max(c.r, .02))); // la mer : altitude zéro et photo bleue
+      float L = max(length(o), .01); vec3 P = mOeil + o; float l = dot(c, vec3(.3, .59, .11)), terre = 1. - max(mEau, step(abs(P.z), 1.5) * smoothstep(1., 1.25, mBleu < 0. ? c.b / max(c.r, .02) : mBleu)); // la mer : altitude zéro et photo bleue
       if (mSolP.y > 0.) c = mix(c, vec3(.9, .93, .97) * (.7 + .5 * l), mSolP.y * smoothstep(.05, .28, l) * terre);
       c *= 1. - .17 * mSolP.z * (1. - mSolP.y);
       vec3 q = c * mLum;
@@ -330,7 +331,7 @@ window.METEO3D = (function () {
       // Le programme du sol de MapLibre : on y glisse notre calcul de lumière et de brume
       const src = gl.shaderSource.bind(gl), att = gl.attachShader.bind(gl), lie = gl.linkProgram.bind(gl), eus = new WeakSet(), aMoi = new WeakSet(), avantMain = 'in vec2 v_texture_pos;void main() {', lecture = 'fragColor=texture(u_texture,vec2(v_texture_pos.x,1.0-v_texture_pos.y));';
       gl.shaderSource = (h, s) => {
-        if (s.includes(avantMain) && s.includes(lecture)) { eus.add(h); s = s.replace(avantMain, `in vec2 v_texture_pos;${REGLAGES} ${AIR} ${NUAGE} ${SOL} ${GRAIN} ${RAYON}\nvoid main() {`).replace(lecture, `${lecture} vec3 mO = mRayon(gl_FragCoord.xy / mTaille) * (mPx / gl_FragCoord.w); fragColor.rgb = mSolAir(mGrainSol(fragColor.rgb, mO), mO);`); }
+        if (s.includes(avantMain) && s.includes(lecture)) { eus.add(h); s = s.replace(avantMain, `in vec2 v_texture_pos;${REGLAGES} ${AIR} ${NUAGE} ${SOL} ${GRAIN} ${RAYON}\nvoid main() {`).replace(lecture, `${lecture} vec3 mO = mRayon(gl_FragCoord.xy / mTaille) * (mPx / gl_FragCoord.w); if (abs(mOeil.z + mO.z) < 1.5) { vec3 mT = fragColor.rgb; vec2 mU = vec2(v_texture_pos.x, 1. - v_texture_pos.y); for (int i = 0; i < 8; i++) { float a = float(i) * 2.4, q = .007 + .0042 * float(i); mT += textureLod(u_texture, clamp(mU + vec2(cos(a), sin(a)) * q, .002, .998), 0.).rgb; } mBleu = mT.b / max(mT.r, .02) + .5 * smoothstep(.17, .11, dot(mT, vec3(.3, .59, .11)) / 9.); } fragColor.rgb = mSolAir(mGrainSol(fragColor.rgb, mO), mO);`); }
         src(h, s);
       };
       gl.attachShader = (p, h) => { if (eus.has(h)) aMoi.add(p); att(p, h); };

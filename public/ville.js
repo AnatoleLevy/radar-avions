@@ -205,7 +205,7 @@ window.VILLE = (function () {
       const premier = !C.g, monter = premier && C.d > 1500 && ouvert ? 0 : 1;
       vide(C);
       const g = new THREE.Group(), centre = new THREE.Vector3(C.L * 5, -C.L * 5, 400), rayon = C.L * 7.3 + 1500, lat = O.latOf(C.y / NB), lon = O.lonOf(C.x / NB);
-      Object.assign(C, { g, niveau, zero: r.zero, hauts: r.hauts, cases: r.cases, v: r.P.length / 4, monte: monter, mats: [] });
+      Object.assign(C, { g, niveau, zero: r.zero, hauts: r.hauts, eau: r.eau, cases: r.cases, v: r.P.length / 4, monte: monter, mats: [] });
       const habille = (mat) => { mat.uniforms.uL.value = C.L; mat.uniforms.uPhoto.value = C.tex; mat.uniforms.uPret.value = C.tex ? 1 : 0; mat.uniforms.uMonte.value = monter; C.mats.push(mat); C.jette.push(mat); return mat; };
       if (r.I.length) {
         const G = new THREE.BufferGeometry();
@@ -282,13 +282,18 @@ window.VILLE = (function () {
     }
 
     // L'avion (ou le bout de son aile) est-il dans un immeuble ?
+    // Est-on au-dessus de l'eau ? (mer, lac ou fleuve, d'après la carte ; faux si le carré n'est pas encore là)
+    function eau(x, y) {
+      const X = x * NB, Y = y * NB, C = carres.get(`${Math.floor(X)}/${Math.floor(Y)}`); if (!C?.eau) return false;
+      const n = C.cases; return C.eau[Math.min(n - 1, Math.floor((Y - Math.floor(Y)) * n)) * n + Math.min(n - 1, Math.floor((X - Math.floor(X)) * n))] === 1;
+    }
     function touche(x, y, z) {
       const X = x * NB, Y = y * NB, C = carres.get(`${Math.floor(X)}/${Math.floor(Y)}`); if (!C?.hauts) return false;
       const n = C.cases, t = C.hauts[Math.min(n - 1, Math.floor((Y - Math.floor(Y)) * n)) * n + Math.min(n - 1, Math.floor((X - Math.floor(X)) * n))];
       return t > 0 && z < C.zero + t / 10;
     }
     function jette() { fini = true; atelier?.terminate(); atelier = null; attente.clear(); for (const C of carres.values()) jetteCarre(C); carres.clear(); lignes.dispose(); points.dispose(); }
-    return { atelier: { scene, communs, LUMIERE, AIRV: `${sansPrecision(REGLAGES)} ${AIR}` }, maj, place, dessine, sous, touche, jette, pret, commence: () => { ouvert = true; }, finesse: (q) => { qualite = clamp(q, 0.3, 1); }, etat: () => ({ carres: [...carres.values()].map((C) => [C.x, C.y, C.niveau, C.v, Math.round(C.d), Boolean(C.tex)]), qualite, panne }) };
+    return { atelier: { scene, communs, LUMIERE, AIRV: `${sansPrecision(REGLAGES)} ${AIR}` }, maj, place, dessine, sous, touche, eau, jette, pret, commence: () => { ouvert = true; }, finesse: (q) => { qualite = clamp(q, 0.3, 1); }, etat: () => ({ carres: [...carres.values()].map((C) => [C.x, C.y, C.niveau, C.v, Math.round(C.d), Boolean(C.tex)]), qualite, panne }) };
   }
   return { cree, COPIE };
 })();

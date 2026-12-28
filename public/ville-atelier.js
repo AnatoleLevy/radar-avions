@@ -210,7 +210,7 @@ async function carre(url) {
   if (deja) { lus.delete(url); lus.set(url, deja); return deja; }
   const r = await fetch(url);
   if (r.status !== 404 && r.status !== 204 && !r.ok) throw new Error(`HTTP ${r.status}`);
-  const c = r.status === 200 ? lisCarre(new Uint8Array(await r.arrayBuffer()), ['building', 'aeroway', 'landcover', 'landuse', 'park']) : {};
+  const c = r.status === 200 ? lisCarre(new Uint8Array(await r.arrayBuffer()), ['building', 'aeroway', 'landcover', 'landuse', 'park', 'water']) : {};
   lus.set(url, c);
   if (lus.size > 48) lus.delete(lus.keys().next().value);
   return c;
@@ -226,6 +226,9 @@ async function fabrique({ url, L, H, n, niveau, arbres }) {
   };
   const metres = (couche, t) => t.map(([x, y]) => [(x / couche.etendue) * L, (-y / couche.etendue) * L]);
   const N = 160, hauts = new Uint16Array(N * N); // hauteur des immeubles, en décimètres au-dessus de « zero »
+  // Mer, lacs, fleuves et rivières (sans les piscines ni les ruisseaux à sec)
+  const eau = new Uint8Array(N * N), eaux = (c.water?.objets || []).filter((o) => o.type === 3 && !/pool/.test(o.p.class || '') && !+o.p.intermittent).map((o) => o.traits.map((t) => metres(c.water, t)));
+  for (const A of eaux) remplis(eau, N, L, A, 1, true);
   // Terrain de l'aéroport : les grands bâtiments sans hauteur connue y sont des aérogares et des hangars
   const aero = c.aeroway, terrains = (aero?.objets || []).filter((o) => o.type === 3 && o.p.class === 'aerodrome').flatMap((o) => o.traits.map((t) => metres(aero, t)));
   const [mini, tol] = [[7, 0.35], [55, 1.2], [300, 3.5]][niveau], balises = [], perches = [], appuis = [];
@@ -333,6 +336,7 @@ async function fabrique({ url, L, H, n, niveau, arbres }) {
       if (k) remplis(G, M, L, o.traits.map((t) => metres(bois, t)), k, true);
     }
     if (terrains.length) remplis(G, M, L, terrains, 0, false);
+    for (const A of eaux) remplis(G, M, L, A, 0, false); // un parc au bord de l'eau va parfois jusque dans l'eau
     const L2 = [];
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       const g = G[j * M + i]; if (!g || alea(i, j, 5) * 255 >= g) continue;
@@ -344,14 +348,14 @@ async function fabrique({ url, L, H, n, niveau, arbres }) {
     for (const [x, y, a, b] of L2) if (b < garde) plantes.push(x * DM, y * DM, sol(x, y) * DM, Math.min(255, (0.62 + 0.75 * a) * gros * 100));
   }
   const voies = niveau < 2 ? (aero?.objets || []).filter((o) => o.type === 2 && /^taxi/.test(o.p.class)).flatMap((o) => o.traits.map((t) => metres(aero, t).flat())) : [];
-  return { ...sac.fin(), zero, cases: N, hauts, arbres: Int16Array.from(plantes), voies, balises };
+  return { ...sac.fin(), zero, cases: N, hauts, eau, arbres: Int16Array.from(plantes), voies, balises };
 }
 
 if (typeof self !== 'undefined' && typeof window === 'undefined' && self.postMessage) {
   self.onmessage = async ({ data }) => {
     try {
       const r = await fabrique(data);
-      self.postMessage({ id: data.id, ...r }, [r.P.buffer, r.N.buffer, r.U.buffer, r.S.buffer, r.I.buffer, r.hauts.buffer, r.arbres.buffer]);
+      self.postMessage({ id: data.id, ...r }, [r.P.buffer, r.N.buffer, r.U.buffer, r.S.buffer, r.I.buffer, r.hauts.buffer, r.eau.buffer, r.arbres.buffer]);
     } catch (e) { self.postMessage({ id: data.id, erreur: String(e) }); }
   };
 }

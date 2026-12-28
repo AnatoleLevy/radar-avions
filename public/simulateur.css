@@ -66,6 +66,22 @@ body.simu-page { overflow: hidden; }
 }
 @media (pointer: coarse) { .su .sm-touches { display: none; } }
 
+/* Défis */
+.su [hidden] { display: none !important; }
+.su-onglets { width: min(320px, 100%); margin: 0 0 20px; }
+.su-total { margin: 0 0 14px; font-size: 14px; color: var(--text-2); } .su-total b { color: var(--accent-text, var(--accent)); font: 600 17px var(--mono); }
+.su-cartes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.su-cartes button { display: grid; grid-template-columns: 40px 1fr auto; gap: 1px 12px; align-content: start; padding: 13px 14px; border: 1px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
+.su-cartes button:hover { background: var(--surface-3); border-color: var(--line); }
+.su-cartes .ic { grid-row: 1 / 3; align-self: center; color: var(--text-2); } .su-cartes .ic svg { display: block; width: 38px; height: 38px; fill: currentColor; }
+.su-cartes b { font-size: 15px; font-weight: 600; line-height: 1.25; } .su-cartes i { font-style: normal; font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
+.su-cartes u { text-decoration: none; color: var(--surface-3); -webkit-text-stroke: .6px var(--muted); } .su-cartes u.on { color: var(--accent); -webkit-text-stroke: 0; } .su-cartes button:hover u:not(.on) { color: transparent; }
+.su-cartes small { grid-column: 2 / -1; font-size: 12.5px; color: var(--text-2); }
+.su-dt { grid-column: 1 / -1; margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--text-2); } .su-cartes .su-rec { grid-column: 1 / -1; margin-top: 5px; color: var(--muted); }
+.su-defis .su-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 32px; margin: 18px 0 28px; }
+@media (max-width: 980px) { .su-cartes { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 680px) { .su-cartes, .su-defis .su-opts { grid-template-columns: 1fr; } }
+
 /* ---------------- Attente ---------------- */
 #sm-voile { position: fixed; inset: 0; z-index: 3100; display: grid; place-content: center; justify-items: center; gap: 14px; background: #0b0f15; color: #dfe6ee; font: 500 15px var(--sans); }
 #sm-voile[hidden] { display: none; }
@@ -93,6 +109,7 @@ body.simu-page { overflow: hidden; }
 .sm-piste { display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 8px; border-radius: 10px; background: var(--fond); font-size: 13px; }
 .sm-piste i { display: grid; width: 26px; height: 26px; }
 .sm-piste svg { width: 26px; height: 26px; fill: #37d6ff; }
+.sm-piste i[hidden] + b { padding-left: 6px; } .sm-piste.actif { box-shadow: inset 0 -3px 0 #4cd07a; }
 .sm-piste b { font-weight: 600; } .sm-piste span { color: #c3ccd6; }
 .sm-conseil, .sm-alerte { margin: 0; padding: 9px 16px; border-radius: 10px; font-size: 15px; font-weight: 500; text-align: center; max-width: 560px; }
 .sm-conseil { background: rgba(244,196,48,.94); color: #15181c; }
@@ -136,6 +153,10 @@ body.simu-page { overflow: hidden; }
 .sm-carte dl:not(.sm-touches) div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 13.5px; }
 .sm-carte dl:not(.sm-touches) dt { color: var(--text-2); } .sm-carte dl:not(.sm-touches) dd { margin: 0; font-family: var(--mono); white-space: nowrap; }
 .sm-etoiles { margin-bottom: 6px; font-size: 26px; letter-spacing: 3px; } .sm-etoiles i { font-style: normal; color: var(--surface-3); } .sm-etoiles .on { color: var(--accent); }
+.sm-buts { list-style: none; margin: 0 0 14px; padding: 0; } .sm-buts li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: baseline; padding: 7px 0; font-size: 14px; }
+.sm-carte .sm-buts li { border-top: 1px solid var(--line-soft); color: var(--muted); } .sm-carte .sm-buts li.on { color: var(--text); }
+.sm-buts i { font-style: normal; font-size: 16px; color: var(--surface-3); } .sm-buts .on i { color: var(--accent); } .sm-buts b { font: 500 13px var(--mono); white-space: nowrap; }
+.sm-pret .sm-buts { margin: 6px 0 10px; text-align: left; } .sm-pret .sm-buts li { padding: 4px 0; } .sm-pret .sm-buts i { color: #f4c430; }
 .sm-choix { display: grid; gap: 8px; margin-bottom: 8px; }
 .sm-choix button { height: 42px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text) !important; font-size: 14.5px; font-weight: 500; cursor: pointer; }
 .sm-choix button:hover { background: var(--surface-3); }

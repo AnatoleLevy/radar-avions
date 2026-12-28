@@ -1321,7 +1321,8 @@ window.Suivi3D = (function () {
     id: `fond-${i}`,
     source: {
       type: 'raster', tileSize: 256, maxzoom: l.maxNativeZoom || 19,
-      tiles: (l.url.includes('{s}') ? [...(l.subdomains || 'abc')] : ['']).map((c) => l.url.replace('{s}', c)),
+      // Photo qui n'existe pas à cette finesse : une erreur (la carte garde alors la photo moins fine) plutôt qu'une image grise « Map data not yet available »
+      tiles: (l.url.includes('{s}') ? [...(l.subdomains || 'abc')] : ['']).map((c) => l.url.replace('{s}', c) + (l.url.includes('/World_Imagery/') ? '?blankTile=false' : '')),
     },
     paint: dark ? { 'raster-brightness-min': 1, 'raster-brightness-max': 0, 'raster-hue-rotate': 180, 'raster-saturation': -0.7, 'raster-contrast': -0.14, 'raster-fade-duration': 200 }
       : { 'raster-fade-duration': 200 },

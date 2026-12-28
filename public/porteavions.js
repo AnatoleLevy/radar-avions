@@ -13,7 +13,7 @@
 window.PORTEAVIONS = (function () {
   const RAD = Math.PI / 180, H = 18, L = 262;
   const CODE = 'PONT', LAT = 43.588, LON = 7.322, CAP = 348.5, BIAIS = 8.5; // le navire marche vers la côte : Nice et les Alpes sont droit devant
-  const PISTE = { x: 4, y: 3, L: 198, larg: 21 }, BRINS = [46, 58, 70], VISE = 59, PENTE = 4, CATA = { x: 3.5, y: 172, L: 75 };
+  const PISTE = { x: 4, y: 3, L: 198, larg: 21 }, BRINS = [46, 58, 70], VISE = 65, PENTE = 4, CATA = { x: 3.5, y: 172, L: 75 };
   const CONTOUR = [[14, 0], [17, 12], [22, 60], [31, 74], [31, 214], [24, 224], [13, 262], [-9, 262], [-17, 222], [-20, 215], [-37.5, 209], [-37.5, 84], [-30, 66], [-17, 30], [-14, 0]];
   const ILOT = { x0: 20, x1: 30.5, y0: 138, y1: 178, h: 17 };
   const sb = Math.sin(BIAIS * RAD), cb = Math.cos(BIAIS * RAD), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, u) => a + (b - a) * u;

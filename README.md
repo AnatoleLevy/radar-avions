@@ -484,15 +484,26 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
 - **Prendre les commandes d'un vrai avion** : pendant la vue « Suivre cet avion », le bouton « Piloter » reprend l'avion là où
   il est, avec sa vitesse et sa peinture. Le vrai vol continue sans toi.
 - **Clavier** : `↑ ↓` monter et descendre, `← →` tourner, `Z S` gaz, `W X` palonnier (la direction), `I K` compensateur,
-  `F D` volets, `G` train, `Espace` freins (aérofreins en vol), `A` vitesse automatique, `L` guide d'atterrissage, `C` vue,
-  `V` regarder les commandes (dans le cockpit), `M` son, `R` recommencer, `P` pause.
+  `F D` volets, `G` train, `Espace` freins (aérofreins en vol), `A` vitesse automatique, `L` guide d'atterrissage, `C` vue
+  suivante (ou `1` à `6`), `V` regarder les commandes (dans le cockpit), `M` son, `R` recommencer, `P` pause.
 - **Téléphone et tablette** : manche à droite, gaz à gauche, et un bouton pour chaque commande.
+- **Manette de jeu ou joystick** : branche-le, puis appuie sur un bouton. Manche à gauche, gâchettes pour les gaz, `A` freins,
+  `B` train, `X` et `LB` volets, `Y` vue, `RB` vitesse automatique, `Start` pause.
+- **Six vues** : extérieur, cockpit, hublot, dérive (une caméra en haut de la queue), passage (l'avion passe devant toi) et tour
+  de contrôle.
+- **Défis** (`defis.js`) : douze missions à trois étoiles, dans l'onglet « Défis ». Anneaux entre Nice et Monaco, vol au ras des
+  vagues, décollage sur alerte, amerrissage sur l'Hudson moteurs coupés, appontage, pistes difficiles (Lukla, Megève, Madère,
+  London City, Saint-Martin, Innsbruck). Le ciel, l'heure et le vent sont les mêmes à chaque essai. Les étoiles restent dans le
+  navigateur.
+- **Porte-avions** (`porteavions.js`) : au large de Nice, avec le Rafale ou le F/A-18. Une catapulte lance l'avion, et une
+  crosse accroche l'un des trois câbles à l'arrivée. Câble manqué : remets les gaz et recommence. Le navire est inventé, et sa
+  position aussi : les vrais porte-avions ne la donnent pas.
 - **Guide d'atterrissage** : une flèche mène à la piste assez longue la plus proche, puis des cadres bleus dessinent la bonne
   pente. Les quatre feux à côté de la piste marchent comme les vrais : deux blancs et deux rouges, c'est la bonne hauteur.
 - **Aide au pilotage** (allumée au départ) : l'avion se remet à plat, garde sa vitesse et adoucit le contact. Au décollage,
   un seul appui sur `↑` suffit : elle finit de lever le nez, et le lève même toute seule si l'on attend trop. En approche,
-  une fois l'avion presque aligné, elle garde l'axe de la piste quand on lâche le manche. La cinquième étoile de
-  l'atterrissage se gagne sans elle.
+  une fois l'avion presque aligné, elle garde l'axe de la piste et la bonne pente quand on lâche le manche. Train rentré, au ras
+  du sol, elle remet l'avion à plat vers 20 m. La cinquième étoile de l'atterrissage se gagne sans elle.
 - **Sans l'aide**, chaque avion réagit comme le vrai. Airbus, 777, 787, A220, Embraer E2 et avions de combat récents :
   les commandes électriques gardent la pente et empêchent le décrochage. Boeing 737, 747, ATR, avions légers : il faut régler
   le compensateur, et l'avion peut décrocher. Sur un monomoteur, l'hélice tire à gauche au décollage.
@@ -500,6 +511,9 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   les moteurs et chaque jambe du train. Les 98 avions ont leur masse, leur surface d'aile, leur poussée et leur vitesse
   d'approche. On sent l'inertie, le roulis qui s'amortit, le décrochage d'une aile, l'effet de sol, le temps de réponse des
   réacteurs, les rebonds, la queue qui frotte. Dans le cockpit, la tête bouge avec les accélérations.
+- **Sensations** (`sensations.js`) : vapeur sur les ailes et filets blancs quand on tire fort, nuage en cône près du mur du son,
+  voile gris au-delà de ce qu'un pilote supporte, embruns près de l'eau, fumée des pneus. Un avion qui touche l'eau tout
+  doucement, à plat et train rentré, glisse et flotte ; sinon, il casse.
 - **Vent** : « Réel » prend le dernier bulletin de l'aéroport (METAR) et choisit le bout de piste face au vent ; « Calme »
   l'éteint ; « Fort » souffle de travers à 24 nœuds, avec des rafales à 36. Le vent forcit en montant et secoue l'avion.
 - **Météo visible** (`meteo3d.js`) : « Réelle » montre le ciel du dernier bulletin de l'aéroport (nuages, pluie, neige, brume,
@@ -536,12 +550,12 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   altitude est estimé ; les façades, la place de chaque arbre et les hauteurs inconnues sont inventées ; les autres
   monuments restent des blocs simples ; il y a cinq cockpits types, un par famille d'avions, et leurs boutons ne se cliquent
   pas ; les petits cadrans d'huile et de carburant montrent une valeur normale ; le carburant ne baisse pas et rien ne tombe
-  en panne. C'est fait pour s'amuser, pas pour apprendre à piloter.
+  en panne, sauf les moteurs dans le défi de l'Hudson. C'est fait pour s'amuser, pas pour apprendre à piloter.
 - La peinture au sol des pistes et leurs lumières sont dessinées sur un modèle commun : le détail peut différer du vrai.
   Courchevel manque : OurAirports ne donne pas les deux bouts de sa piste.
 - Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».
 - Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/meteo3d.js`, `public/ville.js`,
-  `public/ville-atelier.js`, `public/trafic.js`, `public/flotte.js` et `public/pistes.json`,
+  `public/ville-atelier.js`, `public/trafic.js`, `public/sensations.js`, `public/porteavions.js`, `public/defis.js`, `public/flotte.js` et `public/pistes.json`,
   chargés seulement à l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
 
 ### Écouter le contrôle aérien (ATC)
@@ -753,6 +767,9 @@ public/meteo3d.js    la météo visible du simulateur : nuages, brume, pluie, ne
 public/ville.js       les immeubles, aérogares, arbres et voies d'aéroport du simulateur (OpenFreeMap)
 public/ville-atelier.js  leur fabrication, à part, pour ne pas ralentir l'image
 public/trafic.js      les vrais avions autour de toi au simulateur
+public/sensations.js  la vapeur, les filets, le mur du son, les embruns et la fumée des pneus
+public/porteavions.js  le porte-avions du simulateur : navire, catapulte et câbles d'arrêt
+public/defis.js      les douze défis du simulateur et leurs étoiles
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
 public/flotte.js     la liste des avions du hangar et du simulateur
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
