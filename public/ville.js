@@ -17,8 +17,8 @@ window.VILLE = (function () {
   let adresse = null; // l'adresse change à chaque mise à jour des données : on la demande une fois par visite
   const trouve = () => (adresse ||= fetch(SOURCE).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then((j) => j.tiles[0]).catch((e) => { adresse = null; throw e; }));
 
-  // O : outils de suivi3d.js ; meteo : objet de meteo3d.js ; photo : adresse de la photo aérienne ; sol(x, y) : hauteur du sol lissée près des pistes ; piste(x, y) : direction de la piste à cet endroit, ou rien
-  function cree(THREE, { O, meteo, mobile = false, photo, sol, piste }) {
+  // O : outils de suivi3d.js ; meteo : objet de meteo3d.js ; photo : adresse de la photo aérienne ; sol(x, y) : hauteur du sol lissée près des pistes ; piste(x, y) : direction de la piste à cet endroit, ou rien ; sauf : contours (points de la carte) où les bâtiments sont dessinés ailleurs
+  function cree(THREE, { O, meteo, mobile = false, photo, sol, piste, sauf = [] }) {
     const { REGLAGES, AIR, NUAGE, SOL, RAYON, FOND } = METEO3D.GLSL, sansPrecision = (s) => s.replace(/precision[^;]*;/g, '');
     const scene = new THREE.Scene(), cam = new THREE.Camera(); cam.matrixAutoUpdate = false;
     const communs = { ...meteo.partages(), mProf: { value: new THREE.ExternalTexture(null) }, mProj: { value: [0, 0, 0] }, uDirect: { value: 1 }, uTemps: { value: 0 }, px: { value: 0.001 } };
@@ -49,7 +49,13 @@ window.VILLE = (function () {
         void main() {
           float L = max(length(vO), .01); mCache(L);
           vec3 d = vO / L, N = normalize(vN), c, feu = vec3(0.); float g = vS.x, k = vS.w, h = HAUT(vS.z * 255.), genre = floor(vS.y * 255. + .5), soleil = max(dot(N, mSoleil), 0.) * uDirect;
-          if (vG > .5) {
+          if (vG > 3.5) { // chalet : balcon, rives et dessous du toit, en bois foncé
+            mPlat = 0.; float w = fwidth(vU.x) * 5.; c = mix(vec3(.33, .22, .14), vec3(.24, .16, .11), k) * (.85 + .3 * g); if (vU.y < 1.2) c *= 1. - .55 * clamp(1.3 - w, 0., 1.) * step(.62, fract(vU.x * 5.)) * step(.16, vU.y) * step(vU.y, .86);
+            c *= .62 + .46 * soleil + .1 * (N.z * .5 + .5) + .14 * (1. - uDirect);
+          } else if (vG > 2.5) { // chalet : toit de bardeaux, d'ardoise ou de tôle brune
+            float w = fwidth(vU.y) * 2.5; c = mix(vec3(.37, .31, .26), vec3(.34, .345, .36), step(.42, k)); c = mix(c, vec3(.44, .29, .21), step(.84, k)); c *= (.86 + .3 * g) * (1. - .16 * clamp(1.4 - w, 0., 1.) * smoothstep(.3, 0., fract(vU.y * 2.2))) * (.9 + .2 * textureLod(mBruit, vec3(vU / 7., g), 0.).g);
+            c *= .84 + .34 * soleil - .1 * (1. - N.z) * uDirect;
+          } else if (vG > .5) {
             c = mix(vec3(.55, .54, .52) * (.8 + .4 * k), texture(uPhoto, vT).rgb, uPret * (vG > 1.5 ? 1. : mix(1., .3, smoothstep(35., 70., h)))); // en haut d'une tour, la photo prise de biais tombe à côté
             if (vG > 1.5) c *= .84 + .34 * soleil - .1 * (1. - N.z) * uDirect;
           } else {
@@ -71,6 +77,17 @@ window.VILLE = (function () {
               c = mix(teinte, ciel, .26 + .22 * fract(g * 17.) + .45 * pow(1. - abs(dot(d, N)), 3.)); float joint = max(1. - bande(.05, .95, f.x, w.x), 1. - bande(.0, .72, f.y, w.y)); c = mix(c, vec3(.42, .44, .46) * (.7 + .5 * k), mix(.3, joint, net) * .8);
               float r = mAlea(vec2(floor(id.x / 4.), id.y) + floor(vS.xw * 255.) * 3.), on = mix(.26, step(.68, r), net); feu = mix(vec3(1., .86, .62), vec3(.92, .96, 1.), step(.7, fract(r * 13.))) * on * allume * (.3 + .55 * fract(r * 29.)) * mix(.7, 1. - joint, net);
               c += mLueurC * pow(max(dot(R, mSoleil), 0.), 260.) * uDirect * 1.4;
+            } else if (genre > 5.5) { // chalet : bas crépi ou en pierre, haut en bois, volets, fenêtres sous le toit
+              float haut = genre > 6.5 ? h - abs(u - 100.) * .42 : h, x = genre > 6.5 ? u - 100. + 1.35 : u, lw = 2.7, eh = 2.8, wu = fwidth(u), wv = fwidth(v), pres = clamp(1.5 - max(wu, wv) * 3.2, 0., 1.);
+              vec3 crepi = mix(vec3(.86, .83, .76), vec3(.80, .76, .68), g), pierre = vec3(.56, .53, .49) * (.8 + .4 * mAlea(floor(vec2(u / .6 + .5 * mod(floor(v / .35), 2.), v / .35)))), bois = mix(vec3(.52, .35, .21), vec3(.30, .20, .13), smoothstep(.1, .9, k)) * (.85 + .3 * fract(g * 7.));
+              bois *= (.94 + .12 * mAlea(vec2(floor(v / .22), floor(u / 4.)))) * (1. - .22 * pres * smoothstep(.3, .0, fract(v / .22)));
+              c = mix(mix(crepi, mix(vec3(.55, .52, .48), pierre, pres), step(.68, g)), bois, smoothstep(2.6 - wv, 2.6 + wv, v) * step(3.4, h));
+              vec2 q = vec2(x / lw, (v - .1) / eh), id = floor(q), f = fract(q), w = fwidth(q) * .7; float la = .17 + .06 * step(.6, mAlea(id + g * 9.)), dans = step(.3, v) * step(v + eh * (1. - f.y) - .25, haut) * step(.12, mAlea(id * 3. + g * 5.)), fx = abs(f.x - .5);
+              float fy = bande(.32, .76, f.y, w.y), vitres = smoothstep(la + w.x, la - w.x, fx) * fy, cadre = smoothstep(la + .035 + w.x, la + .035 - w.x, fx) * bande(.29, .79, f.y, w.y), volet = bande(la + .04, la + .15, fx, w.x) * fy;
+              vec3 cv = g < .34 ? vec3(.46, .13, .10) : g < .6 ? vec3(.18, .30, .20) : bois * .72; float net = clamp(1.7 - max(w.x, w.y) * 3., 0., 1.);
+              c = mix(c, cv, volet * dans * net * .9); c = mix(c, vec3(.87, .85, .80), cadre * dans * net); vec3 vitre = mix(vec3(.12, .14, .17), ciel, .26 + .3 * pow(1. - abs(dot(d, N)), 3.)); float a = mix(.13, vitres, net) * dans; c = mix(c, vitre, a);
+              float r = mAlea(id + floor(vS.xw * 255.) * 3.), on = mix(.4, step(.5, r), net); feu = mix(vec3(1., .70, .36), vec3(1., .84, .58), fract(r * 17.)) * a * on * allume * (.8 + .5 * fract(r * 29.));
+              c *= 1. - .3 * smoothstep(1.3, 0., haut - v); // ombre du toit
             } else if (genre > 4.5) { // fer de la tour Eiffel, doré la nuit
               c = vec3(.40, .31, .235); feu = vec3(1., .60, .20) * allume * (.55 + .3 * smoothstep(300., 40., v));
             } else if (genre > 3.5) { // colonne, cheminée, édicule : un mur nu
@@ -91,32 +108,66 @@ window.VILLE = (function () {
     });
 
     // -------------------------------------------------------------------
-    // Arbres : une boule de feuillage un peu bosselée, répétée
+    // Arbres : une boule de feuillage un peu bosselée pour les feuillus, des étages de branches pour les sapins
     // -------------------------------------------------------------------
     const boule = (detail) => {
       const ico = new THREE.IcosahedronGeometry(1, detail), p = ico.attributes.position, vus = new Map(), P = [], I = [];
       for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(4)).join(); if (!vus.has(k)) { vus.set(k, P.length / 3); P.push(p.getX(i), p.getY(i), p.getZ(i)); } I.push(vus.get(k)); }
       ico.dispose(); return { P: new Float32Array(P), I };
     };
-    const boules = [boule(mobile ? 0 : 1), boule(0)];
+    // Une couronne en plusieurs touffes plutôt qu'une seule boule. V : direction de la face, touffe par touffe
+    const couronne = (T) => { const P = [], I = [], V = []; for (const [x, y, z, r, d] of T) { const b = boule(d), k = P.length / 3; for (let i = 0; i < b.P.length; i += 3) { P.push(b.P[i] * r + x, b.P[i + 1] * r + y, b.P[i + 2] * r + z); V.push(b.P[i] + x * 0.8, b.P[i + 1] + y * 0.8, b.P[i + 2] + z * 0.5); } for (const i of b.I) I.push(i + k); } return { P: new Float32Array(P), V: new Float32Array(V), I }; };
+    const boules = [mobile ? couronne([[0, 0, 0, 1, 0]]) : couronne([[0.08, 0.05, 0.28, 0.8, 0], [0.42, -0.3, -0.25, 0.66, 0], [-0.46, 0.1, -0.2, 0.68, 0]]), couronne([[0, 0, 0, 1, 0]])];
+    // Sapin : des jupes de branches, de plus en plus étroites. x, y : écart au tronc (1 : le plus large), z : hauteur (0 à 1)
+    const sapin = (etages, n) => {
+      const P = [], I = [];
+      for (let e = 0; e < etages; e++) {
+        const u = e / etages, z0 = 0.07 + 0.8 * u, z1 = Math.min(1, z0 + 0.34 - 0.14 * u), r = (1 - u) ** 0.85 + 0.05, k = P.length / 3; P.push(0, 0, z1);
+        for (let i = 0; i < 2 * n; i++) { const a = ((i + e * 0.7) / n) * Math.PI, q = r * (i % 2 ? 0.66 : 1); P.push(Math.cos(a) * q, Math.sin(a) * q, z0 + (i % 2 ? 0.035 : -0.02)); I.push(k, k + 1 + i, k + 1 + ((i + 1) % (2 * n))); }
+      }
+      return { P: new Float32Array(P), I };
+    };
+    const sapins = [mobile ? sapin(4, 4) : sapin(7, 6), sapin(4, 4)];
     const feuilles = () => new THREE.ShaderMaterial({
-      uniforms: { ...communs, uL: { value: 1600 }, uPhoto: { value: null }, uPret: { value: 0 }, uMonte: { value: 1 }, uFroid: { value: 0 } },
-      vertexShader: `attribute vec4 aA; uniform vec3 mPhareP; uniform float uL, uMonte, uFroid; varying vec3 vO, vN, vF; varying float vZ, vR; flat varying vec2 vT; flat varying float vK;
+      uniforms: { ...communs, uL: { value: 1600 }, uPhoto: { value: null }, uPret: { value: 0 }, uMonte: { value: 1 } },
+      vertexShader: `attribute vec4 aA; attribute vec3 aV; uniform vec3 mPhareP; uniform float uL, uMonte; varying vec3 vO, vN, vF; varying float vZ, vR; flat varying vec2 vT; flat varying float vK;
         float al(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
         void main() {
-          vec3 b = aA.xyz * .1; float e = aA.w * .01, r = al(b), sapin = step(r, uFroid), H = mix(10.5, 14., sapin) * e, l = mix(.40, .27, sapin) * H * (.85 + .3 * al(b + 3.));
-          vec3 q = position * (1. + .3 * (al(position + b) - .5)); if (sapin > .5) q.xy *= mix(1.25, .12, smoothstep(-.9, 1., position.z));
-          vec4 w = modelMatrix * vec4(b + vec3(q.xy * l, (q.z * .5 + .45) * H * uMonte), 1.); vO = w.xyz + mPhareP; vN = normalize(position + vec3(0., 0., .15)); vF = b + position * H * .45; vZ = position.z; vR = al(position * 3. + b); vK = r; vT = vec2(b.x, -b.y) / uL;
+          vec3 b = aA.xyz * .1; float e = aA.w * .01, r = al(b), H = 10.5 * e, l = .40 * H * (.85 + .3 * al(b + 3.));
+          vec3 q = position * (1. + .3 * (al(position + b) - .5));
+          vec4 w = modelMatrix * vec4(b + vec3(q.xy * l, (q.z * .5 + .45) * H * uMonte), 1.); vO = w.xyz + mPhareP; vN = normalize(aV + vec3(0., 0., .15)); vF = b + position * H * .45; vZ = position.z; vR = al(position * 3. + b); vK = r; vT = vec2(b.x, -b.y) / uL;
           gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `${LUMIERE}
-        uniform sampler2D uPhoto; uniform float uPret; varying vec3 vO, vN, vF; varying float vZ, vR; flat varying vec2 vT; flat varying float vK;
+        uniform sampler2D uPhoto; uniform float uPret, uL; varying vec3 vO, vN, vF; varying float vZ, vR; flat varying vec2 vT; flat varying float vK;
         void main() {
           float L = max(length(vO), .01); mCache(L); vec3 N = normalize(vN);
           float net = smoothstep(.09, .02, L * mPixel), f1 = textureLod(mBruit, vF / 9., 0.).g, f2 = textureLod(mBruit, vF.zxy / 3.1, 0.).g; // touffes, puis feuilles
           if (dot(N, -vO / L) < (.62 * f1 + .3 * f2 * net) - .06) discard; // contour découpé
+          if (mSolP.y > .3) { vec3 b = vF - vec3(vT * uL * vec2(1., -1.), 0.); float r = length(b.xy) + .4, br = abs(fract(atan(b.y, b.x) * 2.9 + vF.z * .5 + f1 * 1.6) - .5) * r; if (br > .24 + .2 * f2 || mAlea(gl_FragCoord.xy) > mix(.42, .8, net)) discard; } // l'hiver, il ne reste que les branches
           vec3 p = mix(vec3(.2, .25, .13), textureLod(uPhoto, vT, 2.).rgb, uPret); float l = dot(p, vec3(.3, .59, .11));
-          vec3 c = mix(p, vec3(.19, .25, .12) * (.6 + 1.6 * l), .45); c = min(c, vec3(.34, .39, .24)) * (.88 + .24 * vK);
+          vec3 c = mix(p, vec3(.19, .25, .12) * (.6 + 1.6 * l), .45); c = min(c, vec3(.34, .39, .24)) * (.88 + .24 * vK); c = mix(c, mix(vec3(.60, .54, .51), vec3(1., 1., 1.), .5 * smoothstep(.1, .9, N.z)), .95 * mSolP.y); mPlat = 0.;
           c *= .62 + .26 * smoothstep(-.8, .9, vZ) + .5 * max(dot(N, mSoleil), 0.) * uDirect + .14 * (1. - uDirect); c *= (.86 + .28 * vR) * (.5 + .8 * f1 + .45 * f2 * net);
+          gl_FragColor = vec4(mSolAir(c, vO), 1.); }`,
+    });
+    const aiguilles = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide,
+      uniforms: { ...communs, uL: { value: 1600 }, uPhoto: { value: null }, uPret: { value: 0 }, uMonte: { value: 1 } },
+      vertexShader: `attribute vec4 aA; uniform vec3 mPhareP; uniform float uL, uMonte; varying vec3 vO, vN, vF; varying float vZ, vB; flat varying vec2 vT; flat varying float vK;
+        float al(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
+        void main() {
+          vec3 b = aA.xyz * .1; float r = al(b), H = 18. * aA.w * .01, l = H * (.15 + .06 * al(b + 3.)), a = r * 6.283, m = length(position.xy); vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy;
+          vec4 w = modelMatrix * vec4(b + vec3(q * l * (.88 + .24 * al(position + b)), position.z * H * uMonte - .4), 1.); vO = w.xyz + mPhareP; vN = m < .01 ? vec3(0., 0., 1.) : normalize(vec3(q / m * .85, .55)); vF = b + vec3(q * l, position.z * H); vZ = position.z; vB = step(.01, m); vK = r; vT = vec2(b.x, -b.y) / uL;
+          gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `${LUMIERE}
+        uniform sampler2D uPhoto; uniform float uPret; varying vec3 vO, vN, vF; varying float vZ, vB; flat varying vec2 vT; flat varying float vK;
+        void main() {
+          float L = max(length(vO), .01); mCache(L); vec3 N = normalize(vN);
+          float net = smoothstep(.09, .02, L * mPixel), f1 = textureLod(mBruit, vF / 5.3, 0.).g, f2 = textureLod(mBruit, vF.zxy / 1.9, 0.).g;
+          if (vB > .72 + .5 * f1 - .34 * (1. - f2) * net) discard; // bout des branches, irrégulier
+          vec3 p = mix(vec3(.17, .22, .13), textureLod(uPhoto, vT, 2.).rgb, uPret); float l = dot(p, vec3(.3, .59, .11));
+          vec3 c = mix(p, vec3(.205, .29, .165) * (.75 + 1.4 * l), .72); c = min(c, vec3(.31, .39, .23)) * (.82 + .36 * vK);
+          c *= .42 + .42 * vB + .2 * vZ; c *= (.72 + .28 * smoothstep(.0, .5, vZ)) * (.55 + .75 * f1 + .4 * f2 * net);
+          float n = mSolP.y * smoothstep(.5, .96, vB * .62 + .5 * f1 + .3 * (f2 - .5) * net + .12 * vZ) * smoothstep(.0, .14, vZ), so = max(dot(N, mSoleil), 0.) * uDirect; c = mix(c, mix(vec3(.70, .78, .90), vec3(1.12, 1.09, 1.04), so), n * .9); mPlat = 0.; // la neige charge le dessus des branches
+          c *= .66 + .52 * max(dot(N, mSoleil), 0.) * uDirect + .1 * N.z + .14 * (1. - uDirect);
           gl_FragColor = vec4(mSolAir(c, vO), 1.); }`,
     });
 
@@ -195,7 +246,7 @@ window.VILLE = (function () {
       C.charge = true;
       try {
         const url = (await trouve()).replace('{z}', Z).replace('{x}', ((C.x % NB) + NB) % NB).replace('{y}', C.y);
-        const r = await demande({ url, L: C.L, H, n: N, niveau, arbres: Math.round((mobile ? [1200, 500, 0] : [9000, 4000, 1500])[niveau] * qualite) });
+        const r = await demande({ url, L: C.L, H, n: N, niveau, sauf: sauf.map((t) => t.map(([x, y]) => [(x * NB - C.x) * C.L, -(y * NB - C.y) * C.L])), arbres: Math.round((mobile ? [1200, 500, 0] : [9000, 4000, 1500])[niveau] * qualite) });
         if (C.mort || fini) return;
         if (r.erreur) throw new Error(r.erreur);
         monte(C, r, niveau); panne = 0;
@@ -216,10 +267,14 @@ window.VILLE = (function () {
         const m = new THREE.Mesh(G, mat); m.renderOrder = 0; g.add(m); C.jette.push(G);
       }
       if (r.arbres.length) {
-        const b = boules[niveau ? 1 : 0], G = new THREE.InstancedBufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(b.P, 3)); G.setIndex(b.I); G.setAttribute('aA', new THREE.InstancedBufferAttribute(r.arbres, 4)); G.instanceCount = r.arbres.length / 4;
-        G.boundingSphere = new THREE.Sphere(new THREE.Vector3(C.L / 2, -C.L / 2, 40), C.L * 0.8 + 200);
-        const mat = habille(feuilles()); mat.uniforms.uFroid.value = clamp((Math.abs(lat) - 47) / 14 + (r.zero - 700) / 1500, 0.06, 0.95); // plus de sapins au nord et en montagne
-        const m = new THREE.Mesh(G, mat); m.renderOrder = 1; g.add(m); C.jette.push(G);
+        const froid = clamp((Math.abs(lat) - 47) / 14 + (r.zero - 400) / 900, 0.06, 0.95), S = [], F = [], A = r.arbres; // plus de sapins au nord et en montagne
+        for (let i = 0; i < A.length; i += 4) { const k = Math.sin(A[i] * 12.99 + A[i + 1] * 78.23) * 43758.55; (k - Math.floor(k) < froid ? S : F).push(A[i], A[i + 1], A[i + 2], A[i + 3]); }
+        for (const [plants, formes, faire] of [[F, boules, feuilles], [S, sapins, aiguilles]]) {
+          if (!plants.length) continue;
+          const b = formes[niveau ? 1 : 0], G = new THREE.InstancedBufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(b.P, 3)); if (b.V) G.setAttribute('aV', new THREE.BufferAttribute(b.V, 3)); G.setIndex(b.I); G.setAttribute('aA', new THREE.InstancedBufferAttribute(Int16Array.from(plants), 4)); G.instanceCount = plants.length / 4;
+          G.boundingSphere = new THREE.Sphere(new THREE.Vector3(C.L / 2, -C.L / 2, 40), C.L * 0.8 + 200);
+          const m = new THREE.Mesh(G, habille(faire())); m.renderOrder = 1; g.add(m); C.jette.push(G);
+        }
       }
       if (r.voies.length || r.balises.length) traceVoies(C, r.voies, r.balises);
       scene.add(g);

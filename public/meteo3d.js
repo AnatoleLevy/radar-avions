@@ -28,6 +28,7 @@ window.METEO3D = (function () {
     pluie: { couches: [{ base: 480, c: 1, haut: 2300, nappe: 1 }], vis: 7500, haze: 550, pluie: 0.8, mouille: 1 },
     brouillard: { couches: [], vis: 800, haze: 75 },
     neige: { couches: [{ base: 420, c: 1, haut: 1600, nappe: 1 }], vis: 2600, haze: 420, neige: 0.8, blanc: 0.85, mouille: 0.4 },
+    hiver: { couches: [{ base: 2300, c: 0.08, haut: 500, nappe: 0 }, { base: 9000, c: 0.22 }], vis: 60000, blanc: 0.97 }, // grand soleil sur la neige
     orage: { couches: [{ base: 650, c: 0.78, haut: 5200, nappe: 0.1 }, { base: 3600, c: 0.6, haut: 700, nappe: 1 }], vis: 7000, haze: 650, pluie: 1, orage: true, mouille: 1 },
   };
   const PART = { FEW: 0.14, SCT: 0.36, BKN: 0.72, OVC: 1, OVX: 1, VV: 1 };
@@ -55,6 +56,7 @@ window.METEO3D = (function () {
     const c = [...t.couches].filter((q) => q.base < 6000).sort((a, b) => b.c - a.c)[0], L = [];
     L.push(!c ? (t.vis < 1500 ? '' : 'ciel clair') : `${c.c >= 1 ? 'ciel couvert' : c.c > 0.6 ? 'ciel très nuageux' : c.c > 0.3 ? 'nuages épars' : 'quelques nuages'} à ${hauteur(c.base)}`);
     if (t.orage) L.push('orage'); else if (t.neige) L.push('neige'); else if (t.pluie) L.push(t.pluie < 0.4 ? 'pluie faible' : 'pluie');
+    if (t.blanc && !t.neige) L.push('neige au sol');
     if (t.vis < 1000) L.push('brouillard'); else if (t.vis < 5000) L.push('brume');
     return L.filter(Boolean).join(', ');
   }
@@ -164,9 +166,15 @@ window.METEO3D = (function () {
       return t * pt * (.5 + 1.1 * rue) * (.7 + .9 * I) + vec3(1., .7, .4) * I * (.045 + .27 * rue * mix(.4, 1., smoothstep(300., 2500., L)) + .2 * smoothstep(9000., 40000., L));
     }
     float mOmbreDe(vec3 P, vec4 L, vec4 M) { float z = mix(L.x, L.y, .3); vec3 Q = vec3(P.xy + mSoleil.xy / max(mSoleil.z, .16) * (z - P.z), z); return z > P.z ? mDense(Q, L, M, false) * M.w : 0.; }
+    // Couleur de la neige : dorée au soleil, bleue à l'ombre, selon la pente. clair : 0 dans une ombre de la photo, 1 en pleine lumière
+    vec3 mNeige(vec3 o, float L, float clair) {
+      vec3 N = cross(dFdx(o), dFdy(o)); N *= sign(N.z) / max(length(N), 1e-6); float s = max(dot(N, mSoleil), 0.) / max(mSoleil.z, .12), soleil = clamp(mSolP.x * 2.4, 0., 1.) * (1. - mNuit);
+      s = mix(1., clamp(s, 0., 1.4), .7 * smoothstep(250., 1500., L)); vec3 q = mOeil + o; // de près, la pente change d'un triangle du relief à l'autre : on ne la regarde que de loin
+      float n = textureLod(mBruit, vec3(q.xy / 46., .35), 0.).g + .6 * textureLod(mBruit, vec3((q.x + q.y * .4) / 9., (q.y - q.x * .4) / 21., .8), 0.).g * smoothstep(900., 200., L); s = s * mix(.45, 1., clair) - .34 * clamp(n - .62, 0., 1.) * smoothstep(3000., 600., L); return mix(vec3(.9, .93, .97) * mix(.72, .92, clair), mix(vec3(.56, .67, .85), vec3(.945, .955, .975), smoothstep(.1, 1.05, s)), soleil);
+    }
     vec3 mSolAir(vec3 c, vec3 o) {
       float L = max(length(o), .01); vec3 P = mOeil + o; float l = dot(c, vec3(.3, .59, .11)), terre = 1. - max(mEau, step(abs(P.z), 1.5) * smoothstep(1., 1.25, mBleu < 0. ? c.b / max(c.r, .02) : mBleu)); // la mer : altitude zéro et photo bleue
-      if (mSolP.y > 0.) c = mix(c, vec3(.9, .93, .97) * (.7 + .5 * l), mSolP.y * smoothstep(.05, .28, l) * terre);
+      if (mSolP.y > 0.) { float q = smoothstep(1500., 4500., L); c = mix(c, mNeige(o, L, smoothstep(.04, .3, l)) * (.93 + .16 * l), mSolP.y * smoothstep(mix(.0, .05, q), mix(.13, .27, q), l) * terre); }
       c *= 1. - .17 * mSolP.z * (1. - mSolP.y);
       vec3 q = c * mLum;
       if (mSolP.x > 0. && L < 45000.) { float s = 0.; if (mMa.w > 0.) s = mOmbreDe(P, mNa, mMa); if (mMb.w > 0.) s = max(s, mOmbreDe(P, mNb, mMb)); q *= 1. - mSolP.x * s * smoothstep(45000., 30000., L) * mix(.4, 1., terre); }
@@ -556,5 +564,5 @@ window.METEO3D = (function () {
     return { installe, regle, avance, dessineCiel, poseNuages, poseGouttes, habille, partages, eclaire, averse, tombe, jette, ici, pret: () => T.pret, sols: () => sols.size, tonnerre: (f) => { auTonnerre = f; }, U, temps: () => T };
   }
 
-  return { cree, lis, choisi, decris, GLSL: { REGLAGES, AIR, NUAGE, SOL, RAYON, FOND } };
+  return { cree, lis, choisi, decris, GLSL: { REGLAGES, AIR, NUAGE, SOL, GRAIN, RAYON, FOND } };
 })();

@@ -22,6 +22,7 @@ pas de clé API, rien à payer.
 - Pistes du simulateur de vol (position, longueur, largeur) : [OurAirports](https://ourairports.com), domaine public
 - Immeubles, bois et voies d'aéroport du simulateur de vol : [OpenFreeMap](https://openfreemap.org), gratuit et sans clé,
   d'après [OpenMapTiles](https://openmaptiles.org) et [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL)
+- Altiport de Megève au simulateur : photo aérienne et hauteurs des bâtiments de l'[IGN](https://geoservices.ign.fr/bdortho), sans clé, Licence Ouverte
 - Orbite de la station spatiale : [celestrak.org](https://celestrak.org), avec secours sur [wheretheiss.at](https://wheretheiss.at)
 - Photos des appareils : [planespotters.net](https://www.planespotters.net) (photographe cité sous chaque photo)
 - Logos des compagnies : [pics.avs.io](https://pics.avs.io) (service gratuit, sans clé, non documenté officiellement : il peut changer ou disparaître)
@@ -498,6 +499,10 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
 - **Porte-avions** (`porteavions.js`) : au large de Nice, avec le Rafale ou le F/A-18. Une catapulte lance l'avion, et une
   crosse accroche l'un des trois câbles à l'arrivée. Câble manqué : remets les gaz et recommence. Le navire est inventé, et sa
   position aussi : les vrais porte-avions ne la donnent pas.
+- **Altiport de Megève** (`altiport.js`) : la piste en pente, ses marques, le chalet et sa terrasse, les hangars, les
+  héliports, la manche à air et les pylônes du télésiège sont à leur vraie place, mesurés sur la photo aérienne de l'IGN, qui
+  sert aussi de sol autour de la piste. L'hiver, la piste est damée et bordée de balises orange. Les façades, les voitures,
+  les clients et les avions garés sont inventés. En vrai, il n'y a pas de lumières de piste : on en ajoute la nuit.
 - **Guide d'atterrissage** : une flèche mène à la piste assez longue la plus proche, puis des cadres bleus dessinent la bonne
   pente. Les quatre feux à côté de la piste marchent comme les vrais : deux blancs et deux rouges, c'est la bonne hauteur.
 - **Virages** : l'avion prend de l'élan avant de rouler et tourne autour de sa route, sans déraper. Un gros porteur met quatre
@@ -521,15 +526,18 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
 - **Vent** : « Réel » prend le dernier bulletin de l'aéroport (METAR) et choisit le bout de piste face au vent ; « Calme »
   l'éteint ; « Fort » souffle de travers à 24 nœuds, avec des rafales à 36. Le vent forcit en montant et secoue l'avion.
 - **Météo visible** (`meteo3d.js`) : « Réelle » montre le ciel du dernier bulletin de l'aéroport (nuages, pluie, neige, brume,
-  orage). On peut aussi choisir beau temps, nuages, pluie, orage, brouillard ou neige, au départ ou pendant la pause. Les
+  orage). On peut aussi choisir beau temps, nuages, pluie, orage, brouillard, neige ou soleil d'hiver (ciel bleu et neige au
+  sol), au départ ou pendant la pause. Les
   nuages ont du volume : on vole dessous, dedans et au-dessus, et ils secouent l'avion. La pluie coule sur les vitres, le
-  tonnerre arrive après l'éclair, et la piste mouillée ou enneigée allonge le freinage (environ 30 % et 80 % de plus).
+  tonnerre arrive après l'éclair, et la piste mouillée ou enneigée allonge le freinage (environ 30 % et 80 % de plus). La
+  neige damée du soleil d'hiver accroche mieux que la neige qui tombe.
 - **Heure** : « Réelle » place le soleil et la lune comme en ce moment à cet endroit. On peut choisir jour, coucher de soleil
   ou nuit. La nuit : étoiles, villes éclairées, lumières de piste et phares de l'avion.
 - **Reprise d'un vrai avion** : la météo est celle de l'aéroport le plus proche (90 km au plus), et l'heure est la vraie.
 - **Villes et aéroports en 3D** (`ville.js`, `ville-atelier.js`) : les immeubles, aérogares, hangars et tours de contrôle sont
   ceux d'OpenStreetMap, à leur place et à leur hauteur, dans un rayon de 6 km (2,6 km sur téléphone). La nuit, les fenêtres
-  s'allument. La tour Eiffel est dessinée poutre par poutre. Toucher un bâtiment arrête le vol ; une alerte prévient avant.
+  s'allument. Dans les Alpes, au-dessus de 760 m, les maisons sont des chalets : bas crépi, haut en bois, balcon et toit à deux
+  pans. Plus on monte, plus il y a de sapins. La tour Eiffel est dessinée poutre par poutre. Toucher un bâtiment arrête le vol ; une alerte prévient avant.
 - **Vrais avions autour de toi** (`trafic.js`) : ceux que le radar reçoit en ce moment à moins de 46 km volent aussi au
   simulateur, avec leur vrai modèle, leur peinture et leurs feux. Ils ont environ 7 secondes de retard, pour bouger sans à-coups.
   Eux ne te voient pas, et les toucher ne fait rien.
@@ -559,7 +567,7 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   Courchevel manque : OurAirports ne donne pas les deux bouts de sa piste.
 - Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».
 - Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/meteo3d.js`, `public/ville.js`,
-  `public/ville-atelier.js`, `public/trafic.js`, `public/sensations.js`, `public/porteavions.js`, `public/defis.js`, `public/flotte.js` et `public/pistes.json`,
+  `public/ville-atelier.js`, `public/trafic.js`, `public/sensations.js`, `public/porteavions.js`, `public/altiport.js`, `public/defis.js`, `public/flotte.js` et `public/pistes.json`,
   chargés seulement à l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
 
 ### Écouter le contrôle aérien (ATC)
@@ -773,6 +781,7 @@ public/ville-atelier.js  leur fabrication, à part, pour ne pas ralentir l'image
 public/trafic.js      les vrais avions autour de toi au simulateur
 public/sensations.js  la vapeur, les filets, le mur du son, les embruns et la fumée des pneus
 public/porteavions.js  le porte-avions du simulateur : navire, catapulte et câbles d'arrêt
+public/altiport.js   l'altiport de Megève : piste, chalet, hangars, télésiège
 public/defis.js      les douze défis du simulateur et leurs étoiles
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
 public/flotte.js     la liste des avions du hangar et du simulateur

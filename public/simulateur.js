@@ -49,7 +49,7 @@ window.SIMULATEUR = (function () {
   let aeros = null, parCode = null;
   async function chargePistes() {
     if (aeros) return;
-    const [r] = await Promise.all([fetch('pistes.json'), window.PORTEAVIONS || AVIONS3D.loadScript('porteavions.js').catch(() => {}), window.DEFIS || AVIONS3D.loadScript('defis.js').catch(() => {})]);
+    const [r] = await Promise.all([fetch('pistes.json'), window.PORTEAVIONS || AVIONS3D.loadScript('porteavions.js').catch(() => {}), window.ALTIPORT || AVIONS3D.loadScript('altiport.js').catch(() => {}), window.DEFIS || AVIONS3D.loadScript('defis.js').catch(() => {})]);
     if (!r.ok) throw new Error(`pistes.json : ${r.status}`);
     const d = await r.json();
     aeros = d.aeroports.map((a) => ({ code: a[0], iata: a[1], ville: a[2], nom: a[3], pays: a[4], taille: a[5], alt: a[6], pistes: a[7], lat: (a[7][0][2] + a[7][0][4]) / 2, lon: (a[7][0][3] + a[7][0][5]) / 2, t: ` ${plat(a[2])} ${plat(a[3])} ` }));
@@ -83,15 +83,17 @@ window.SIMULATEUR = (function () {
   // Vent : celui du dernier bulletin de l'aéroport, ou un vent choisi. { dir (d'où il vient), vit et raf (nœuds), turb (m/s) }
   // ---------------------------------------------------------------------
   const VENTS = [['reel', 'Réel'], ['calme', 'Calme'], ['fort', 'Fort']];
-  const TEMPS = [['reel', 'Réelle'], ['beau', 'Beau temps'], ['nuages', 'Nuages'], ['pluie', 'Pluie'], ['orage', 'Orage'], ['brouillard', 'Brouillard'], ['neige', 'Neige']], MOMENTS = [['reel', 'Réelle'], ['jour', 'Jour'], ['soir', 'Coucher'], ['nuit', 'Nuit']];
+  const TEMPS = [['reel', 'Réelle'], ['beau', 'Beau temps'], ['nuages', 'Nuages'], ['pluie', 'Pluie'], ['orage', 'Orage'], ['brouillard', 'Brouillard'], ['neige', 'Neige'], ['hiver', 'Soleil d\'hiver']], MOMENTS = [['reel', 'Réelle'], ['jour', 'Jour'], ['soir', 'Coucher'], ['nuit', 'Nuit']];
   // Dernier bulletin de l'aéroport (METAR), demandé à notre serveur. « null » s'il n'y en a pas
   async function bulletin(code) {
     try { const r = await fetch(`/api/metar?icao=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(4500) }); return r.ok ? (await r.json()).metar || null : null; } catch { return null; }
   }
   // Ce qu'on voit : nuages, pluie, brume. Choisi par la personne, ou lu dans le bulletin
   const cielDe = (m) => (choix.temps === 'reel' ? METEO3D.lis(m) || METEO3D.choisi('beau') : METEO3D.choisi(choix.temps));
+  // Adhérence des pneus : piste sèche 1, mouillée 0,76, neige damée par grand froid 0,72, neige qui tombe 0,5
+  const adherence = (c) => (c.blanc ? (c.neige ? 0.5 : 0.72) : c.mouille > 0.5 ? 0.76 : 1);
   async function meteoDe(a, axe) {
-    const m = choix.vent === 'reel' || choix.temps === 'reel' ? await bulletin(a.bulletin || a.code) : null, ciel = cielDe(m), T = (o) => ({ ...o, mu: ciel.blanc ? 0.5 : ciel.mouille > 0.5 ? 0.76 : 1, ciel, bulletin: Boolean(m) });
+    const m = choix.vent === 'reel' || choix.temps === 'reel' ? await bulletin(a.bulletin || a.code) : null, ciel = cielDe(m), T = (o) => ({ ...o, mu: adherence(ciel), ciel, bulletin: Boolean(m) });
     // Un porte-avions se met face au vent et avance : sur le pont, il souffle toujours de l'avant, plus fort qu'autour
     if (a.pont) { const v = ventDe(m, axe), nat = Math.min(v.vit, 22); return T({ ...v, dir: axe + (choix.vent === 'fort' ? 9 : 0), vit: 18 + nat, raf: 18 + nat + (v.raf - v.vit) * 0.5, turb: v.turb * 0.6, nom: 'Vent sur le pont' }); }
     return T(ventDe(m, axe));
@@ -167,7 +169,8 @@ window.SIMULATEUR = (function () {
         const du = clamp(u, 0, p.L), pp = pentePiste(p, du);
         Object.assign(r, { proche: true, hPiste: hauteur(p, du), pentePiste: [p.dir[0] * pp, p.dir[1] * pp] });
         if (u < -60 || u > p.L + 60) continue;
-        const h = hauteur(p, u), pe = pentePiste(p, u), k = clamp((bord - 5) / 50, 0, 1), pente = [p.dir[0] * pe, p.dir[1] * pe];
+        let h = hauteur(p, u), pente = [p.dir[0] * pentePiste(p, u), p.dir[1] * pentePiste(p, u)]; const k = clamp((bord - 5) / 50, 0, 1), k2 = clamp((Math.max(-u, u - p.L) - 5) / 50, 0, 1);
+        if (k2 > 0) { h = lerp(h, h0, k2); pente = pente.map((q, i) => lerp(q, r.pente[i], k2)); } // après le bout, on rejoint le vrai terrain, sans marche
         if (bord <= 5) { // sur la piste : axe et écart, dans le sens où l'on roule
           const envers = Math.abs(ecart(p.axe, vol?.cap ?? p.axe)) > 90;
           return { h, pente, piste: { p, u, sens: envers ? 1 : 0, axe: envers ? (p.axe + 180) % 360 : p.axe, cote: envers ? -c : c }, eau: false, proche: true, hPiste: h, pentePiste: pente };
@@ -190,6 +193,8 @@ window.SIMULATEUR = (function () {
     return h;
   }
 
+  // Là où les bâtiments sont dessinés à la main, ceux de la carte ne le sont pas
+  const zones = () => { const a = window.ALTIPORT && aeros?.find((q) => q.code === ALTIPORT.CODE), p = a && creePiste(a.pistes[0]); return p ? [ALTIPORT.ZONE.map(([u, c]) => point(p, u, c))] : []; };
   const surPiste = (x, y) => { for (const { pistes } of decors.values()) for (const p of pistes) { const [u, c] = local(p, x, y); if (u > 0 && u < p.L && Math.abs(c) < p.larg / 2) return p.dir; } return null; };
 
   // ---------------------------------------------------------------------
@@ -372,7 +377,7 @@ window.SIMULATEUR = (function () {
   // Aéroports proches : leurs pistes apparaissent quand on approche, et s'effacent derrière
   function decor(a) {
     let d = decors.get(a.code);
-    if (!d) { d = { a, pistes: a.pistes.map(creePiste) }; if (a.pont) for (const p of d.pistes) Object.assign(p, { pont: true, k: [PORTEAVIONS.H, 0, 0, 0] }); decors.set(a.code, d); }
+    if (!d) { d = { a, pistes: a.pistes.map(creePiste) }; if (a.pont) for (const p of d.pistes) Object.assign(p, { pont: true, k: [PORTEAVIONS.H, 0, 0, 0] }); if (window.ALTIPORT?.CODE === a.code) d.pistes[0].altiport = true; decors.set(a.code, d); }
     return d;
   }
   // Renvoie « true » s'il reste des pistes à dessiner : pendant le vol, une seule à la fois, pour que l'image ne se fige pas
@@ -387,12 +392,34 @@ window.SIMULATEUR = (function () {
       for (const p of d.pistes) {
         if (!p.groupe && profil(p)) {
           if (faites && enVol) { reste = true; continue; }
-          vue.scene.add(p.pont ? dessinePont(vue.THREE, p) : dessinePiste(vue.THREE, p)); faites++;
+          vue.scene.add((p.pont ? dessinePont : p.altiport ? dessineAltiport : dessinePiste)(vue.THREE, p)); faites++;
         }
         if (p.groupe) p.cache = masque(p);
+        if (p.groupe && p.altiport) finitAltiport(p);
       }
     }
     return reste;
+  }
+  // Megève : piste, parking et bâtiments mesurés sur place (altiport.js)
+  const petitEcran = () => Math.min(innerWidth, innerHeight) < 600;
+  function hautPres(p, u, c) { // altitude du sol autour de la piste : lisse sur la piste, puis celle du relief
+    const h = h12(...point(p, u, c)); return h == null ? null : lerp(hauteur(p, u), h, clamp((Math.max(Math.abs(c) - p.larg / 2, -u, u - p.L) - 5) / 50, 0, 1));
+  }
+  function dessineAltiport(THREE, p) {
+    const S = ALTIPORT.sol(THREE, { p, O, meteo: temps?.pret() ? temps : null, haut: (u, c) => hautPres(p, u, c), mobile: petitEcran() }), M = matFeux(THREE), G = new THREE.BufferGeometry(), P = [], C = [], T = [];
+    // En vrai, il n'y a pas de lumières et l'altiport ferme la nuit. On en ajoute quelques-unes, visibles seulement dans le noir ou la brume
+    for (let u = p.seuils[0]; u <= p.L + 1; u += 45.2) for (const c of [-10.5, 10.5]) { P.push(p.dir[0] * u + p.droite[0] * c, p.dir[1] * u + p.droite[1] * c, hauteur(p, u) + 0.5); C.push(1, 0.93, 0.75); T.push(-0.7); }
+    G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); G.setAttribute('t', new THREE.Float32BufferAttribute(T, 1));
+    const feux = new THREE.Points(G, M); feux.frustumCulled = false; feux.renderOrder = -9; S.g.add(feux); S.jette.push(G, M); S.g.traverse((o) => o.layers.set(1));
+    const credit = Object.assign(document.createElement('span'), { innerHTML: ` | ${ALTIPORT.COPIE}` }); document.querySelector('.v3d-attrib')?.append(credit); S.jette.push({ dispose: () => credit.remove() });
+    Object.assign(p, { groupe: S.g, feux: M, geoFeux: G, jette: S.jette, papi: [], alti: { pose: S.pose, posee: false, b: null } });
+    return S.g;
+  }
+  function finitAltiport(p) { // les bâtiments attendent que tout le relief soit là
+    const { alti } = p; if (!alti.posee) alti.posee = alti.pose();
+    if (!alti.posee || alti.b || !ville || !temps?.pret()) return;
+    const b = (alti.b = ALTIPORT.construit(vue.THREE, { p, ville, haut: (u, c) => hautPres(p, u, c), mobile: petitEcran() })), lache = trafic?.gare(b.avions.map((q) => { const [x, y] = point(p, q.u, q.c); return { ...q, x, y }; }));
+    p.jette.push({ dispose() { lache?.(); for (const j of b.jette) j.dispose(); alti.b = null; } });
   }
   function dessinePont(THREE, p) {
     const M = matFeux(THREE); for (const l of [vue.sun, vue.hemi]) { l.layers.enable(1); l.layers.enable(2); } // le navire est dessiné à part : les lumières doivent l'éclairer aussi
@@ -417,6 +444,7 @@ window.SIMULATEUR = (function () {
       place(p.groupe, p);
       p.feux.uniforms.px.value = O.pixel() / Math.min(devicePixelRatio || 1, 2);
       if (p.pont) { placePont(p); continue; }
+      if (p.alti?.b) { place(p.alti.b.g, p); p.alti.b.maj(depart?.meteo); }
       const C = p.geoFeux.attributes.color, [u, c] = local(p, vol.x, vol.y);
       for (const f of p.papi) { // blanc : trop haut pour ce feu ; rouge : trop bas
         const s0 = f.sens ? -1 : 1, d = s0 * ((f.sens ? p.L : 0) + s0 * (p.seuils[f.sens] + vise(p)) - u), a = Math.atan2(vol.z - vol.a.pattes - hauteur(p, f.sens ? p.L : 0), Math.hypot(d, c)) / RAD, on = d > 0;
@@ -549,7 +577,7 @@ window.SIMULATEUR = (function () {
     meteo(THREE) {
       temps = METEO3D.cree(THREE, { mobile: Math.min(innerWidth, innerHeight) < 600 });
       temps.tonnerre((d) => setTimeout(() => bruits.tonnerre(d), Math.min(9000, d / 0.34)));
-      ville = window.VILLE ? VILLE.cree(THREE, { O, meteo: temps, mobile: Math.min(innerWidth, innerHeight) < 600, photo: BASEMAPS.satellite.layers[0].url, sol: lisse, piste: surPiste }) : null;
+      ville = window.VILLE ? VILLE.cree(THREE, { O, meteo: temps, mobile: Math.min(innerWidth, innerHeight) < 600, photo: BASEMAPS.satellite.layers[0].url, sol: lisse, piste: surPiste, sauf: zones() }) : null;
       return temps;
     },
     ville: () => ville, // immeubles, aérogares et arbres (ville.js)
@@ -603,7 +631,7 @@ window.SIMULATEUR = (function () {
     if (!temps?.pret() || !vol) return;
     const c = depart.meteo?.ciel || METEO3D.choisi(choix.temps === 'reel' ? 'beau' : choix.temps);
     cielVu = c; turb0 = depart.meteo?.turb ?? vol.meteo.turb ?? 0; if (c.orage && choix.temps === 'orage') turb0 = Math.max(turb0, 0.6);
-    vol.meteo.mu = c.blanc ? 0.5 : c.mouille > 0.5 ? 0.76 : 1;
+    vol.meteo.mu = adherence(c);
     temps.regle(c, depart.a?.alt ?? Math.max(0, vol.sous.h), choix.heure, vite); oeilA = null;
   }
   async function changeTemps() { // pendant la pause

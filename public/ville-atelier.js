@@ -202,6 +202,68 @@ function eiffel(sac, cx, cy, pied, niveau) {
 }
 
 // ---------------------------------------------------------------------
+// Chalet des Alpes : bas crépi, haut en bois, toit à deux pans qui déborde, balcon et cheminée. Le toit suit n'importe quel contour
+// ---------------------------------------------------------------------
+const PENTE = 0.42;
+// Contour écarté de d mètres vers l'extérieur (sens direct)
+const ecarte = (P, d) => P.map((p, i) => {
+  const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], la = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
+  const n1 = [(p[1] - a[1]) / la, (a[0] - p[0]) / la], n2 = [(b[1] - p[1]) / lb, (p[0] - b[0]) / lb], k = d / Math.max(0.45, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
+  return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k];
+});
+function chalet(sac, { P, a, h, g, k, pied, z0, niveau, sol }) {
+  // Sens du faîte : le grand côté ; pour un chalet presque carré, la pente du terrain, car la façade regarde la vallée
+  let m = null;
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i], q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 1.5) continue;
+    const f = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], F = P.map((v) => v[0] * f[0] + v[1] * f[1]), S = P.map((v) => v[1] * f[0] - v[0] * f[1]), f0 = Math.min(...F), f1 = Math.max(...F), s0 = Math.min(...S), s1 = Math.max(...S);
+    if (!m || (f1 - f0) * (s1 - s0) < m.a) m = { a: (f1 - f0) * (s1 - s0), f, f0, f1, s0, s1 };
+  }
+  if (!m) return null;
+  const c0 = [(m.f0 + m.f1) / 2, (m.s0 + m.s1) / 2], cx = m.f[0] * c0[0] - m.f[1] * c0[1], cy = m.f[1] * c0[0] + m.f[0] * c0[1], gx = sol(cx + 8, cy) - sol(cx - 8, cy), gy = sol(cx, cy + 8) - sol(cx, cy - 8);
+  let f = m.f, demi = (m.s1 - m.s0) / 2, long = (m.f1 - m.f0) / 2; const rap = long / demi;
+  if (rap < 1 / 1.4 || (rap < 1.4 && Math.abs(gx * f[0] + gy * f[1]) < Math.abs(gy * f[0] - gx * f[1]))) { f = [-f[1], f[0]]; [demi, long] = [long, demi]; }
+  if (gx * f[0] + gy * f[1] > 0) f = [-f[0], -f[1]]; // f : vers le bas de la pente
+  const s = (q) => (q[1] - cy) * f[0] - (q[0] - cx) * f[1], bord = h, faite = h + demi * PENTE, haut = (q) => faite - Math.abs(s(q)) * PENTE, oct = (v) => Math.min(128, Math.max(1, Math.round(v))), T = [Math.floor(g * 255), 6, oct(faite), Math.floor(k * 255)];
+  const quad = (A, n, genre, uv, S) => { const i = sac.nv; sac.place(4, 6); A.forEach((q, j) => sac.point(q[0], q[1], pied + q[2], n[0], n[1], n[2], genre, uv[j][0], uv[j][1], S)); sac.I.set([i, i + 1, i + 2, i, i + 2, i + 3], sac.ni); sac.ni += 6; };
+  // Murs : ils montent jusqu'au toit ; un pignon est coupé en deux sous le faîte
+  let u = 0;
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i], q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.3) continue;
+    const n = [(q[1] - p[1]) / l, (p[0] - q[0]) / l, 0], pignon = Math.abs(n[0] * f[0] + n[1] * f[1]) > 0.7, sp = s(p), sq = s(q), M = sp * sq < -0.01 ? [p, [p[0] + ((q[0] - p[0]) * sp) / (sp - sq), p[1] + ((q[1] - p[1]) * sp) / (sp - sq)], q] : [p, q], v0 = Math.max(0, z0 - pied + 2);
+    for (let j = 0; j + 1 < M.length; j++) { const [x, y] = [M[j], M[j + 1]], hx = haut(x), hy = haut(y), d = Math.hypot(y[0] - x[0], y[1] - x[1]), ux = pignon ? 100 + s(x) : u, uy = pignon ? 100 + s(y) : u + d; quad([[...x, z0 - pied], [...y, z0 - pied], [...y, hy], [...x, hx]], n, 0, [[ux, v0], [uy, v0], [uy, hy + 2], [ux, hx + 2]], [T[0], pignon ? 7 : 6, oct(pignon ? faite : (hx + hy) / 2), T[3]]); u += d; }
+    // Balcon en bois sur la façade qui regarde la vallée
+    if (!niveau && pignon && n[0] * f[0] + n[1] * f[1] > 0 && l > 5 && bord > 4.4) {
+      const e = 1.15, t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], o = (x, y) => [p[0] + t[0] * x + n[0] * y, p[1] + t[1] * x + n[1] * y];
+      for (let z = 2.75; z < bord - 1.4 || z < 3; z += 2.8) {
+        const A = o(0.35, e), Bq = o(l - 0.35, e), A0 = o(0.35, 0), B0 = o(l - 0.35, 0), w = [[0, 0], [l, 0], [l, 1], [0, 1]], moins = [-n[0], -n[1], 0];
+        quad([[...A, z - 0.15], [...Bq, z - 0.15], [...Bq, z + 0.95], [...A, z + 0.95]], n, 4, w, T); quad([[...Bq, z - 0.15], [...A, z - 0.15], [...A, z + 0.95], [...Bq, z + 0.95]], moins, 4, w, T);
+        quad([[...A0, z - 0.15], [...A, z - 0.15], [...A, z + 0.95], [...A0, z + 0.95]], [-t[0], -t[1], 0], 4, w, T); quad([[...Bq, z - 0.15], [...B0, z - 0.15], [...B0, z + 0.95], [...Bq, z + 0.95]], [t[0], t[1], 0], 4, w, T); quad([[...A0, z - 0.15], [...B0, z - 0.15], [...Bq, z - 0.15], [...A, z - 0.15]], [0, 0, -1], 4, w, T);
+      }
+    }
+  }
+  // Toit : le contour élargi, coupé en deux le long du faîte
+  const R = ecarte(P, a > 60 ? 1.15 : 0.4), ep = 0.32;
+  for (const c of [1, -1]) {
+    const Q = []; for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length], x = s(p) * c, y = s(q) * c; if (x >= 0) Q.push(p); if (x * y < 0) Q.push([p[0] + ((q[0] - p[0]) * x) / (x - y), p[1] + ((q[1] - p[1]) * x) / (x - y)]); }
+    if (Q.length < 3 || Math.abs(aire(Q)) < 0.5) continue;
+    const { S: tri, tous } = triangule(Q, []), l = Math.hypot(1, PENTE), n = [(-f[1] * c * PENTE) / l, (f[0] * c * PENTE) / l, 1 / l];
+    let i0 = sac.nv; sac.place(tous.length, tri.length); for (const q of tous) sac.point(q[0], q[1], pied + haut(q) + ep, ...n, 3, 200 + (q[0] - cx) * f[0] + (q[1] - cy) * f[1], 60 - s(q) * c, T); for (const t of tri) sac.I[sac.ni++] = i0 + t;
+    if (niveau) continue;
+    i0 = sac.nv; sac.place(tous.length, tri.length); for (const q of tous) sac.point(q[0], q[1], pied + haut(q), -n[0], -n[1], -n[2], 4, 0, 5, T); for (let t = 0; t < tri.length; t += 3) { sac.I[sac.ni++] = i0 + tri[t]; sac.I[sac.ni++] = i0 + tri[t + 2]; sac.I[sac.ni++] = i0 + tri[t + 1]; }
+  }
+  if (niveau < 2) for (let i = 0; i < R.length; i++) { // rives
+    const p = R[i], q = R[(i + 1) % R.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, sp = s(p), sq = s(q), M = sp * sq < -0.01 ? [p, [p[0] + ((q[0] - p[0]) * sp) / (sp - sq), p[1] + ((q[1] - p[1]) * sp) / (sp - sq)], q] : [p, q];
+    for (let j = 0; j + 1 < M.length; j++) { const x = M[j], y = M[j + 1]; quad([[...x, haut(x)], [...y, haut(y)], [...y, haut(y) + ep], [...x, haut(x) + ep]], [(q[1] - p[1]) / l, (p[0] - q[0]) / l, 0], 4, [[0, 5], [0, 5], [0, 5], [0, 5]], T); }
+  }
+  if (!niveau && a > 60) { // cheminée
+    const x = cx + f[0] * long * (g - 0.5) - f[1] * demi * 0.35, y = cy + f[1] * long * (g - 0.5) + f[0] * demi * 0.35, r = 0.42, C = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([i, j]) => [x + i * f[0] - j * f[1], y + i * f[1] + j * f[0]]), z = haut([x, y]), t = faite + 0.9, Sc = [T[0], 4, oct(t), T[3]];
+    if (dedans(P, x, y)) { for (let i = 0; i < 4; i++) { const p = C[i], q = C[(i + 1) % 4], l = 2 * r; quad([[...p, z], [...q, z], [...q, t], [...p, t]], [(q[1] - p[1]) / l, (p[0] - q[0]) / l, 0], 0, [[0, 20], [1, 20], [1, 20], [0, 20]], Sc); } quad(C.map((q) => [...q, t]), [0, 0, 1], 3, [[0, 0], [0, 0], [0, 0], [0, 0]], T); }
+  }
+  return (bord + faite) / 2;
+}
+
+// ---------------------------------------------------------------------
 // Un carré complet
 // ---------------------------------------------------------------------
 const lus = new Map(); // derniers carrés lus, pour changer de finesse sans redemander
@@ -216,8 +278,8 @@ async function carre(url) {
   return c;
 }
 
-// q : { url, L (côté du carré, m), H (hauteurs du sol, n × n points, m), n, niveau (0 près, 1, 2 loin), arbres (nombre au plus) }
-async function fabrique({ url, L, H, n, niveau, arbres }) {
+// q : { url, L (côté du carré, m), H (hauteurs du sol, n × n points, m), n, niveau (0 près, 1, 2 loin), arbres (nombre au plus), sauf (contours où les bâtiments sont dessinés ailleurs) }
+async function fabrique({ url, L, H, n, niveau, arbres, sauf = [] }) {
   const c = await carre(url);
   const zero = Math.min(...H), sac = new Sac();
   const sol = (x, y) => { // hauteur du sol dans le carré, au-dessus du point le plus bas
@@ -234,6 +296,7 @@ async function fabrique({ url, L, H, n, niveau, arbres }) {
   const [mini, tol] = [[7, 0.35], [55, 1.2], [300, 3.5]][niveau], balises = [], perches = [], appuis = [];
 
   const [, X, Y] = /\/14\/(\d+)\/(\d+)/.exec(url) || [], tE = EIFFEL[1] * (Math.PI / 180), ex = ((EIFFEL[0] + 180) / 360 * 16384 - X) * L, ey = -((1 - Math.log(Math.tan(tE) + 1 / Math.cos(tE)) / Math.PI) / 2 * 16384 - Y) * L;
+  const lonC = (+X + 0.5) / 16384 * 360 - 180, latC = Math.atan(Math.sinh(Math.PI * (1 - (2 * (+Y + 0.5)) / 16384))) * (180 / Math.PI), alpes = lonC > 5.6 && lonC < 16.2 && latC > 43.7 && latC < 48;
   const fer = ex > 0 && ex < L && ey < 0 && ey > -L;
 
   const B = c.building;
@@ -264,9 +327,14 @@ async function fabrique({ url, L, H, n, niveau, arbres }) {
       let bas = Infinity; for (const [x, y] of P) bas = Math.min(bas, sol(x, y));
       const pied = sol(cx, cy), z1 = pied + h, z0 = min > 0.5 ? pied + min : Math.min(bas, pied) - 2;
       if (z1 > 3200) continue;
-      // Genre de façade : 0 pierre ou enduit, 1 bureaux vitrés, 2 bardage d'aéroport ou d'usine, 3 tour de contrôle, 4 mur nu (colonne, cheminée, édicule), 5 fer (tour Eiffel)
+      if (sauf.some((t) => dedans(t, cx, cy))) { remplis(hauts, N, L, [P, ...T], Math.round(z1 * DM), true); continue; } // on peut toujours le heurter
+      // Genre de façade : 0 pierre ou enduit, 1 bureaux vitrés, 2 bardage d'aéroport ou d'usine, 3 tour de contrôle, 4 mur nu (colonne, cheminée, édicule), 5 fer (tour Eiffel), 6 et 7 chalet (long pan, pignon)
       const tour = champ && h > 26 && a < 900 && min < 1; // tour de contrôle : un pied étroit, une vigie vitrée en haut
       const genre = tour ? 3 : a < 26 || h > 5 * Math.sqrt(a) && a < 160 ? 4 : champ || (a > 2500 && h < 16) ? 2 : g > (h > 90 ? 0.2 : h > 50 ? 0.5 : h > 24 ? 0.9 : 2) ? 1 : 0;
+      if (alpes && zero + pied > 760 && !champ && !T.length && min < 0.5 && a < 1900 && h < 26 && genre !== 1 && genre !== 2) {
+        const moyen = chalet(sac, { P, a, h: a < 45 ? Math.min(h, 2.6 + g) : dit == null || dit === 5 ? h : Math.max(4.6, h * 0.88), g, k: alea(cx, cy, 3), pied, z0, niveau, sol });
+        if (moyen) { remplis(hauts, N, L, [P], Math.round((pied + moyen) * DM), true); continue; }
+      }
       const S = [Math.floor(g * 255), genre, h <= 128 ? Math.round(h) : 128 + Math.round((h - 128) / 4), Math.floor(alea(cx, cy, 3) * 255)];
       const murs = (R, z0, z1, min, h) => {
         let u = 0;

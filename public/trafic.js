@@ -146,6 +146,33 @@ window.TRAFIC = (function () {
     function demonte(a) { a.g?.removeFromParent(); for (const m of a.mats?.values() || []) m.dispose(); a.peint?.jette?.(); a.ombre?.material.dispose(); Object.assign(a, { ombre: null, g: null, avion: null, mats: null, peint: null, etat: 'loin' }); }
 
     // -------------------------------------------------------------------
+    // Avions garés d'un aéroport dessiné à la main (altiport.js) : [{ nom, x, y, z (sol), cap, couleurs }]. Rend de quoi les enlever
+    // -------------------------------------------------------------------
+    const gares = new Set();
+    function gare(L) {
+      const moi = L.map((q) => {
+        const o = { q, g: null, mats: new Map(), ombre: null }; gares.add(o);
+        forme(q.nom).then((F) => {
+          if (fini || !gares.has(o)) return;
+          const g = new THREE.Group(), base = F.base, sorte = ([n, m]) => { if (!o.mats.has(n)) { const w = matiere(n === 'verre' || n === 'cadre'); if (q.couleurs[n]) w.uniforms.uC.value.set(q.couleurs[n]).convertLinearToSRGB(); else w.uniforms.uC.value.copy(m.color).convertLinearToSRGB(); w.visible = n !== 'disque'; o.mats.set(n, w); } return o.mats.get(n); };
+          for (const f of [F.corps, F.sorti]) if (f) { const m = new THREE.Mesh(f.G, f.noms.map(sorte)); m.renderOrder = 2; g.add(m); }
+          g.matrixAutoUpdate = false; o.pattes = -(base.sol || -1.2);
+          o.ombre = new THREE.Mesh(GO, ombre()); o.ombre.material.uniforms.uT.value = [(base.envergure || 10) / 2, (base.longueur || 8) / 2, 0.6]; o.ombre.renderOrder = -3; o.ombre.frustumCulled = false; o.g = g; scene.add(g, o.ombre);
+        }).catch(() => gares.delete(o));
+        return o;
+      });
+      return () => { for (const o of moi) { gares.delete(o); o.g?.removeFromParent(); o.ombre?.removeFromParent(); o.ombre?.material.dispose(); for (const m of o.mats.values()) m.dispose(); } };
+    }
+    function placeGares(moi, s) {
+      for (const { q, g, ombre: b, pattes } of gares) {
+        if (!g) continue;
+        const c = q.cap * RAD, dx = (q.x - moi.x) / s, dy = -(q.y - moi.y) / s, dz = q.z - moi.z; g.visible = b.visible = Math.hypot(dx, dy) < 6000;
+        g.matrix.makeBasis(X.set(-Math.cos(c), Math.sin(c), 0), Y.set(0, 0, 1), Z.set(Math.sin(c), Math.cos(c), 0)).setPosition(dx, dy, dz + pattes); g.matrixWorldNeedsUpdate = true;
+        b.position.set(dx, dy, dz + 0.12); b.rotation.z = -c;
+      }
+    }
+
+    // -------------------------------------------------------------------
     // Feux : rouge à gauche, vert à droite, éclats blancs, gyrophare rouge, phares à l'approche
     // -------------------------------------------------------------------
     const NF = 6, GF = new THREE.BufferGeometry(), PF = new Float32Array(200 * NF * 3), CF = new Float32Array(200 * NF * 4);
@@ -172,7 +199,7 @@ window.TRAFIC = (function () {
     const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), H = new THREE.Vector3(0, 0, 1), W = new THREE.Vector3();
     function place(moi, dt, taille) {
       const premier = !vol; vol = moi; if (premier) demande();
-      const t = Date.now() - RETARD, s = O.perMetre(O.latOf(moi.y)), L = [], maintenant = Date.now(), nuit = meteo.ici.nuit;
+      const t = Date.now() - RETARD, s = O.perMetre(O.latOf(moi.y)), L = [], maintenant = Date.now(), nuit = meteo.ici.nuit; placeGares(moi, s);
       for (const [hex, a] of avions) {
         if (maintenant - a.vu > 45000 || !a.S.length) { if (a.g) demonte(a); avions.delete(hex); continue; }
         const q = pose(a, t); let dx = (q.x - moi.x) / s, dy = -(q.y - moi.y) / s;
@@ -218,7 +245,7 @@ window.TRAFIC = (function () {
       return [[mNa.value, mMa.value], [mNb.value, mMb.value]].some(([n, m]) => m[3] > 0 && m[0] > 0.55 && ((moi < n[0] && z > (n[0] + n[1]) / 2) || (moi > n[1] && z < (n[0] + n[1]) / 2)));
     }
     function jette() { fini = true; clearTimeout(minuterie); for (const a of avions.values()) if (a.g) demonte(a); avions.clear(); for (const j of formes.values()) j.then((f) => { for (const k of ['corps', 'sorti', 'rentre']) f[k]?.G.dispose(); }).catch(() => {}); formes.clear(); GF.dispose(); MF.dispose(); GO.dispose(); feux.removeFromParent(); }
-    return { place, jette, combien: () => vus, liste: () => [...avions.values()].filter((a) => Number.isFinite(a.d)).sort((a, b) => a.d - b.d).map((a) => ({ hex: a.hex, nom: callsignOf(a.ac) || a.ac.r || a.hex, type: a.ac.t || '', d: a.d, dx: a.dx, dy: a.dy, dz: a.dz, vs: a.q.vs, sol: a.q.sol, etat: a.etat, peint: Boolean(a.peint) })) };
+    return { place, gare, jette, combien: () => vus, liste: () => [...avions.values()].filter((a) => Number.isFinite(a.d)).sort((a, b) => a.d - b.d).map((a) => ({ hex: a.hex, nom: callsignOf(a.ac) || a.ac.r || a.hex, type: a.ac.t || '', d: a.d, dx: a.dx, dy: a.dy, dz: a.dz, vs: a.q.vs, sol: a.q.sol, etat: a.etat, peint: Boolean(a.peint) })) };
   }
   return { cree };
 })();
