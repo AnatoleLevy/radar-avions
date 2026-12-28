@@ -802,16 +802,19 @@ window.Suivi3D = (function () {
   // Simulateur : la caméra suit la trajectoire de l'avion. Elle monte, plonge et passe un looping avec lui, puis se remet d'aplomb
   function moveChase(dt) {
     const { m, THREE } = view, V = (q) => new THREE.Vector3(...q), sens = V(pilote.sens()), c = cam.suite;
-    if (!c || !view.libre?.suite) cam.suite = { d: sens.clone(), u: new THREE.Vector3(0, 0, 1), haut: 0 };
-    const { d, u } = cam.suite;
+    if (!c || !view.libre?.suite) cam.suite = { d: sens.clone(), u: new THREE.Vector3(0, 0, 1), dv: new THREE.Vector3(), uv: new THREE.Vector3(), haut: 0 };
+    const { d, u, dv, uv } = cam.suite;
     cam.az += turn(cam.az, cam.azTo) * part(dt, 0.35);
     cam.angle += (cam.angleTo - cam.angle) * part(dt, 0.25);
     cam.dist *= Math.pow(cam.distTo / cam.dist, part(dt, 0.25));
     cam.hdg = pilote.vers();
     placeHeight(dt);
-    d.lerp(sens, part(dt, 0.42)).normalize();
+    // La caméra a du poids : elle se met à tourner en douceur, puis s'arrête en douceur, comme tenue par un ressort sans rebond (retard : 2 / vif seconde)
+    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, ressort = (q, vq, but, vif, calme = vif) => { for (let i = 0; i < n; i++) { vq.addScaledVector(but, vif * vif * h).addScaledVector(q, -vif * vif * h).multiplyScalar(1 / (1 + 2 * calme * h)); q.addScaledVector(vq, h); } q.normalize(); vq.addScaledVector(q, -vq.dot(q)); };
+    ressort(d, dv, sens, 5.2);
     const [, dessus] = planeAxes(THREE), w = new THREE.Vector3(0, 0, 1).addScaledVector(dessus, (cam.penche = lerp(cam.penche ?? 0.16, pilote.penche?.() ?? 0.16, part(dt, 0.5)))); w.addScaledVector(d, -w.dot(d));
-    u.addScaledVector(d, -u.dot(d)).normalize(); const l = w.length(); if (l > 0.03) u.lerp(w.divideScalar(l), part(dt, 0.55 / Math.max(l * l, 0.1))).normalize();
+    u.addScaledVector(d, -u.dot(d)).normalize(); const l = w.length(), vif = l > 0.03 ? 3.8 * Math.min(1, l * l) : 0;
+    ressort(u, uv, vif ? w.divideScalar(l) : u, vif, Math.max(vif, 2.6));
     // Point regardé : l'avion, ou un de ses moteurs. La caméra a un peu de retard quand l'avion accélère, freine ou tourne
     focus.k += ((focus.on ? 1 : 0) - focus.k) * part(dt, 0.3); if (focus.k < 0.001) focus.k = 0;
     const q = pilote.recule(); let e = [0, 0, 0];

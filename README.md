@@ -515,15 +515,17 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
 - **Guide d'atterrissage** : une flèche mène à la piste assez longue la plus proche, puis des cadres bleus dessinent la bonne
   pente. Les quatre feux à côté de la piste marchent comme les vrais : deux blancs et deux rouges, c'est la bonne hauteur.
 - **Contrôle total** (allumé au départ) : aucune limite d'inclinaison ni d'assiette. Garder `← →` fait un tonneau, garder `↑`
-  un looping, les deux ensemble une barrique. L'avion s'arrête de rouler dès que la flèche est lâchée et garde sa position, même
+  un looping, les deux ensemble une barrique. L'avion s'arrête de rouler en douceur quand la flèche est lâchée et garde sa position, même
   sur le dos. `T` fait un tonneau tout seul, `E` remet l'avion à plat d'où qu'il parte. Près de la piste, train sorti, l'aide
   au pilotage reprend la main : il suffit de rentrer le train pour retrouver tous les mouvements. Les lois de la physique
   restent : un avion de ligne perd de l'altitude dans un tonneau et n'a pas la puissance de finir un looping.
   Pour que les avions de combat répondent au doigt, leurs gouvernes de roulis sont plus fortes que les vraies dans ce mode.
 - **Virages** : pencher l'avion avec `← →`, lâcher : il tourne tout seul en gardant sa hauteur. Garder `↑` serre le virage :
   l'avion se penche juste assez pour rester à la même altitude, jusqu'à 85° et 9 g pour un avion de combat, 67° et 2,5 g pour
-  un avion de ligne. Quand on lâche, le nez reste où il pointe et l'avion reprend l'inclinaison de départ. Avec l'aide, un
-  avion de combat qui ralentit tire un peu moins fort, pour garder de l'élan. Ailes à plat, `↑` fait toujours monter.
+  un avion de ligne. Il penche d'abord, et la charge monte avec l'inclinaison, comme avec un vrai pilote. Quand on lâche, un
+  avion de combat reste penché (70° au plus) et continue de tourner ; les autres reprennent l'inclinaison de départ. Une petite
+  correction `← →` pendant qu'on tire est respectée. Avec l'aide, un avion de combat qui ralentit tire un peu moins fort, pour
+  garder de l'élan. Ailes à plat, `↑` fait toujours monter. La caméra de dehors a du poids : elle tourne et s'arrête en douceur.
 - **Sans le contrôle total**, l'avion se remet à plat tout seul et ne penche pas trop. Un avion de combat penche à 80° en une
   seconde, puis tire jusqu'à 5,6 g quand on garde `← →`, et jusqu'à 9 g si l'on ajoute `↑`.
 - **Aide au pilotage** (allumée au départ) : elle garde la vitesse et adoucit le contact avec la piste. Au décollage,
