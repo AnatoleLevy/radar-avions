@@ -25,7 +25,7 @@
   const ARMEES = {
     delta: 'FR IN GR', mirage2000: 'FR GR IN', typhoon: 'GB DE IT ES AT', fighter: 'US BE NL DK GR PL TR IL', fighter2: 'ES CH CA US', f15: 'US JP IL', f35: 'US GB IT NL BE DK PL JP IL',
     alphajet: 'FR DE BE', jetecole: 'GB CA IN CH', trainer: 'FR CH ES', a400: 'FR DE GB ES TR BE', turboprop4: 'US GB FR DE IT CA DK IN IL', cargo4: 'US GB CA IN', kc135: 'US FR TR', e3: 'US OTAN GB FR', p3: 'US DE CA JP ES GR NL', drone: 'US JP',
-    nh90: 'FR DE IT ES NL BE GR', h60: 'US JP TR PL IL GR AT', h47: 'US GB NL IT ES GR CA JP IN', h64: 'US GB NL GR IL JP IN', v22: 'US JP', heli: 'DE ES CH', h145: 'DE', dauphin: 'FR', a139: 'IT US',
+    nh90: 'FR DE IT ES NL BE GR', h60: 'US JP TR PL IL GR AT', h47: 'US GB NL IT ES GR CA JP IN', h64: 'US GB NL GR IL JP IN', v22: 'US JP', heli: 'DE ES CH', h145: 'DE GB', ec145: 'FR US', dauphin: 'FR', a139: 'IT US',
   };
   // Avions d'État : ici l'immatriculation est vraie, et c'est elle qui choisit la peinture.
   // À la fin : type et nom exacts, quand ce n'est pas la version du hangar (Air Force One est un 747-200)
@@ -454,7 +454,7 @@
   const SPE = 'Livrées spéciales';
   let cat = '', shown = FLEET;
   const num = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
-  const sizeOf = (p, t = p.type) => { const s = window.AIRCRAFT_TYPES[t] || window.AIRCRAFT_SIZES[t]; return s ? [s.len, s.span] : v?.p === p ? [v.box.max.z - v.box.min.z, v.box.max.x - v.box.min.x] : null; };
+  const sizeOf = (p, t = p.type) => { if (p.id === 'ec145') return [13, 11]; /* même code que le H145, plus long */ const s = window.AIRCRAFT_TYPES[t] || window.AIRCRAFT_SIZES[t]; return s ? [s.len, s.span] : v?.p === p ? [v.box.max.z - v.box.min.z, v.box.max.x - v.box.min.x] : null; };
   const words = (q) => plain(q).split(/\s+/).filter(Boolean);
   function renderList() {
     const q = words($('hg-q').value);

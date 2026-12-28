@@ -41,6 +41,7 @@ export const MATIERES = {
   // Avions militaires et véhicules : couleurs fixes
   gris: { c: [0.40, 0.43, 0.46], m: 0.1, r: 0.6 },
   grisFonce: { c: [0.16, 0.18, 0.20], m: 0.1, r: 0.65 },
+  furtif: { c: [0.066, 0.074, 0.083], m: 0.1, r: 0.6 }, // peinture du B-2
   noir: { c: [0.035, 0.037, 0.042], m: 0.1, r: 0.7 },
   jaune: { c: [0.95, 0.62, 0.02], m: 0.05, r: 0.5 },
 };

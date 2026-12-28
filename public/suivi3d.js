@@ -799,14 +799,17 @@ window.Suivi3D = (function () {
     tbm: 'TBM7 TBM8 TBM9 TBM KODI EPIC E1000', pc12: 'PC12', c208: 'C208 PC6T PC6P K100 DHC2 DHC3 GA8', twinotter: 'DHC6 BN2P BN2T D228 L410 C212 M28 Y12', bimoteur: 'BE10 BE20 BE30 B350 BE9L BE9T BE99 B190 C425 C441 PAY1 PAY2 PAY3 PAY4 P180 SW2 SW3 SW4 E110 E121 AC90 MU2 JS31 JS32 JS41',
     citation: 'C25A C25B C25C C25M C510 C525 C526 BE40 MU30 PRM1 EA50', c56x: 'C500 C501 C550 C551 C55B C560 C56X S550 C680 SBR1 WW24', h25b: 'H25A H25B H25C ASTR G100 G150', phenom: 'E50P E55P HDJT PC24 SF50', lj35: 'LJ23 LJ24 LJ25 LJ28 LJ35', learjet: 'LJ31 LJ40 LJ45 LJ55 LJ60 LJ70 LJ75',
     bizjet: 'C650 C68A C700 C750 CL30 CL35 E545 E550 G200 G280 GALX', gulfstream: 'GLF2 GLF3 GLF4 GLF5 GA4C GA5C GA6C', global: 'GLEX GL5T GL6T', g7500: 'GL7T GL8T', g650: 'GLF6', g700: 'GA7C', g800: 'GA8C', cl60: 'CL60 CL64', falcon3: 'F900 FA50 FA7X FA8X', falcon2: 'F2TH FA10 FA20 FA5X FA6X',
-    heli: 'EC20 EC35 EC30 GAZL G2CA', h145: 'EC45 BK17 B105 B429 EXPL', dauphin: 'AS65 EC55 H160 EC65', ecureuil: 'AS50 AS55 ALO2 ALO3 LAMA SA34', b407: 'B06 B06T B407 B427 B505 A119 H500 MD52 MD60', r44: 'R22 R44 R66 EN28 EN48 S300 B47G H269',
+    heli: 'EC20 EC35 EC30 GAZL G2CA', h145: 'EC45', ec145: 'BK17 B105 B429 EXPL', dauphin: 'AS65 EC55 H160 EC65', ecureuil: 'AS50 AS55 ALO2 ALO3 LAMA SA34', b407: 'B06 B06T B407 B427 B505 A119 H500 MD52 MD60', r44: 'R22 R44 R66 EN28 EN48 S300 B47G H269',
     a139: 'A139 A169 A189 A109 S76 EC75 B412 B212 B222 B230 UH1 H1 LYNX WILD',
     turboprop: 'AT72 AT73 AT75 AT76', at45: 'AT43 AT44 AT45 AT46', dh8d: 'DH8A DH8B DH8C DH8D',
   }).flatMap(([nom, types]) => types.split(' ').map((t) => [t, nom])));
   // Le simulateur ne sait pas faire voler ces modèles : hélicoptères, planeurs, drones
-  const SANS_PILOTE = /^(heli|h145|dauphin|ecureuil|b407|r44|a139|nh90|h60|h47|h64|v22|glider|drone|vehicle)$/;
+  const SANS_PILOTE = /^(heli|h145|ec145|dauphin|ecureuil|b407|r44|a139|nh90|h60|h47|h64|v22|glider|drone|vehicle)$/;
   function modelFor(p) {
     const t = SHAPES.typeTrusted(p.ac) ? String(p.ac.t || '').toUpperCase() : '';
+    // Même code pour deux hélicoptères : les EC145 de la Sécurité civile (jusqu'à F-ZBQL ; ensuite ce sont des H145), de la
+    // Gendarmerie et de l'armée américaine (UH-72A) n'ont pas le rotor de queue caréné du H145
+    if (t === 'EC45' && /^(F-?(ZBP|ZBQ[A-L]|MJB)|[01]\d-?72\d{3})/i.test(p.ac.r || '')) return 'ec145';
     if (EXACT.has(t)) return EXACT.get(t);
     const v = t && VARIANTS.find(([shape, , re]) => shape === p.shape && re.test(t));
     return v ? v[1] : SHAPES.all.includes(p.shape) ? p.shape : 'narrow';

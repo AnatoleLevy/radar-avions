@@ -379,7 +379,9 @@ Comment c'est fait (tout est gratuit, sans clé ni compte) :
   de droits (CC0). Les 45 avions de ligne, les 12 avions de combat et les 16 jets d'affaires
   (Global, Challenger, Gulfstream, Falcon, Citation, Phenom, Hawker et Learjet) ont été mesurés sur des photos et des plans,
   puis comparés à ces photos : ils sont proches du vrai avion, sans en être la copie exacte. Les petits avions, les
-  hélicoptères et les avions de transport militaires viennent d'une méthode plus ancienne, moins précise.
+  hélicoptères et les avions de transport militaires viennent d'une méthode plus ancienne, moins précise ; ils ont été
+  relus un par un face à des photos, et les plus faux ont été corrigés (E-6, E-3, KC-135, B-1, B-2, Global Hawk, PC-21, H145).
+  Le H145 et l'EC145 ont le même code sur la carte (EC45) : le site les distingue par l'immatriculation, quand il la connaît.
   Le Global 8000 est un Global 7500 amélioré : même forme, même code sur la carte (GL7T). Pour modifier un avion de ligne : change
   les mesures dans `outils/modeles3d.mjs`, puis lance `node outils/modeles3d.mjs a350` (ou un autre nom de fichier).
   Les jets d'affaires : `outils/jets.mjs`, avec le même programme. Pour un avion de combat : sa forme est dans `outils/chasse/`, et le programme est `outils/chasseurs.mjs`. Augmente ensuite le nombre `MODELES` dans `public/avions3d.js`, sinon les
@@ -461,7 +463,7 @@ l'ouvre directement.
 
 ### Le hangar 3D
 
-La page `hangar.html` montre les 112 avions du site de près, sans suivre de vol.
+La page `hangar.html` montre les 113 avions du site de près, sans suivre de vol.
 
 - **Bouger** : glisse pour tourner, pince ou utilise la molette pour zoomer. Un double clic (ou un double toucher)
   s'approche de l'endroit visé. Deux doigts, ou le bouton droit de la souris, déplacent la vue le long de l'avion.

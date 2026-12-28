@@ -96,6 +96,7 @@ window.FLOTTE = (function () {
       ecureuil AS50 p p3 = Airbus H125 Écureuil
       heli EC35 pm p4 = Airbus H135
       h145 EC45 pm p1 = Airbus H145
+      ec145 EC45 pm p1 = Eurocopter EC145
       dauphin AS65 pm p2 = Airbus Dauphin
       b407 B407 p p5 = Bell 407
       a139 A139 pm p3 = Leonardo AW139

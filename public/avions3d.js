@@ -23,7 +23,7 @@ window.AVIONS3D = (function () {
     document.getElementById('police-cockpit') ? null : new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { id: 'police-cockpit', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&display=swap', onload: ok, onerror: ok })); setTimeout(ok, 4000); }),
   ]).then(() => Promise.race([Promise.all(['400', '700'].map((w) => document.fonts.load(`${w} 20px "B612 Mono"`))).catch(() => {}), new Promise((ok) => { setTimeout(ok, 3000); })]));
 
-  const MODELES = 26; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
+  const MODELES = 27; // à augmenter quand les fichiers 3D changent : sinon, les navigateurs gardent les anciens un jour
   const models = new Map(); // nom -> promesse du fichier glTF
   let brush = null; // chasse.js, le pinceau des avions de combat : chargé avec le premier modèle qui en a besoin
   function loadModel(L3, name) {
@@ -47,7 +47,7 @@ window.AVIONS3D = (function () {
   // Quel intérieur pour quel modèle ? Tous les autres ont un poste d'avion de ligne
   const GENRES = new Map(Object.entries({
     chasse: 'fighter fighter2 delta f15 f22 f35 mirage2000 typhoon a10 t38 jetecole alphajet trainer glider u2 h64',
-    leger: 'light pa28 legerbas be36 da40 da42 bipiston pa44 tbm pc12 c208', helico: 'heli h145 dauphin ecureuil b407 r44 a139 nh90 h60 h47', aucun: 'drone vehicle',
+    leger: 'light pa28 legerbas be36 da40 da42 bipiston pa44 tbm pc12 c208', helico: 'heli h145 ec145 dauphin ecureuil b407 r44 a139 nh90 h60 h47', aucun: 'drone vehicle',
   }).flatMap(([g, noms]) => noms.split(' ').map((n) => [n, g])));
 
   // Place de l'œil : mesurée sur le modèle 3D (vitres du cockpit, largeur du fuselage, rangée de hublots)

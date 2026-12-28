@@ -120,7 +120,7 @@ window.COCKPIT = (function () {
     noir(x); x.save(); x.translate(160, 160); x.rotate(-d.cap * RAD); for (let a = 0; a < 360; a += 5) { const w = a * RAD, q = a % 10 ? 8 : 16; trait(x, B, 3, [Math.sin(w) * 142, -Math.cos(w) * 142], [Math.sin(w) * (142 - q), -Math.cos(w) * (142 - q)]); if (a % 30 === 0) { x.save(); x.rotate(w); texte(x, { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[a] || a / 10, 0, -108, 30, B, 'center', 700); x.restore(); } } x.restore(); trait(x, A, 5, [160, 4], [160, 30]); trait(x, B, 5, [160, 108], [160, 212]); trait(x, B, 5, [118, 156], [202, 156]); trait(x, B, 5, [142, 202], [178, 202]);
   }
   function ficheVol(x, d) { // 640 × 640 : quel avion on suit
-    noir(x); texte(x, d.nom || '', 320, 74, 60, B, 'center', 700); texte(x, [d.type, d.immat].filter(Boolean).join('   '), 320, 136, 30, C); trait(x, G, 3, [40, 180], [600, 180]);
+    noir(x); texte(x, d.nom || '', 320, 74, Math.min(60, 1000 / Math.max(1, (d.nom || '').length)), B, 'center', 700); texte(x, [d.type, d.immat].filter(Boolean).join('   '), 320, 136, 30, C); trait(x, G, 3, [40, 180], [600, 180]);
     [['ALTITUDE', d.altTxt], [d.simule ? 'VITESSE' : 'VITESSE SOL', d.vitTxt], ['MONTÉE', d.vsTxt], ['CAP', d.hangar ? '—' : `${deux(capDe(d.cap), 3)}°`]].forEach(([n, v], i) => { const y = 236 + i * 84; texte(x, n, 44, y, 27, B, 'left'); texte(x, v || '—', 596, y, 38, V, 'right'); trait(x, '#20262b', 2, [40, y + 42], [600, y + 42]); });
     trait(x, G, 3, [40, 572], [600, 572]); texte(x, d.hangar ? 'AU HANGAR' : d.simule ? 'SIMULATEUR' : 'SUIVI EN DIRECT', 320, 604, 24, C);
   }

@@ -1272,7 +1272,7 @@ window.LIVREES = (() => {
   const ECOLE = /^(TEX2|T38|T45|HAWK|PC\d\w?|TUCA|AJET|ALPH|M34[56]|L39|L159|T34T?|K8|MB339)$/;
   const BLANCS = /^(GL|CL|F2TH|F900|FA|LJ|C[25][0-9]|C6[58]|C7|H25|BE40|ASTR|E35L|E5|PC24|PC12|B73|B75|A31|A32|A19|A20|A21|E1|D328|AT[47]|TBM|DHC6|SW|SR2|C1\d\d|P180|B190|D228|B748)/;
   // Teintes relevées sur des photos
-  const TEINTES = { P8: '#c9ced1', E6: '#e6e9ea', E3TF: '#d3d7d8', E3CF: '#d3d7d8', C17: '#7d858b', C5M: '#7d858b', K35R: '#8b9298', R135: '#8b9298', C30J: '#737b80', C130: '#737b80', A400: '#8a9297', B762: '#858c92', V22: '#848c91', BE20: '#b3b9bd', B350: '#b3b9bd', Q4: '#c3c8cb', Q9: '#a4abb0',
+  const TEINTES = { P8: '#c9ced1', E6: '#e6e9ea', E3TF: '#d3d7d8', E3CF: '#d3d7d8', C17: '#7d858b', C5M: '#7d858b', K35R: '#8b9298', R135: '#8b9298', C30J: '#737b80', C130: '#737b80', A400: '#8a9297', B762: '#858c92', V22: '#848c91', BE20: '#b3b9bd', B350: '#b3b9bd', Q4: '#666e72', B2: '#4b5258', Q9: '#a4abb0',
     F35: '#70777d', F22: '#7f878d', M2000: '#98a3aa', MIR2: '#98a3aa', F16: '#7f888e', F15: '#6d757c', F18: '#969ea4', FA18: '#969ea4', F18S: '#969ea4', EUFI: '#969ea3', RFAL: '#757e85', T38: '#7d858b', F5: '#8f979d', B52: '#4a4f54', B1: '#565d63', U2: '#1c1e21', A10: '#858d92', P3: '#a9b0b5', H53S: '#7a8287', H53: '#7a8287' };
   // Camouflages relevés sur des photos : taches plus sombres sur le fuselage, la dérive et le dessus des ailes
   // insigne = place de la cocarde sur le flanc (ces avions n'ont pas le nom de l'armée en grand)
@@ -1296,7 +1296,8 @@ window.LIVREES = (() => {
     // Au hangar, l'avion n'a pas d'immatriculation : q.pays et q.arme ('air', 'armee' ou 'marine') disent quelle armée peindre
     const us = pays === 'US', armee = us && q.arme === 'armee' || us && /^\d\d-\d{5}$/.test(immat) && (heli || /^(BE|B350|C12|DH8|C56|GLF|GL|CL|C27J|SW4|Q|DHC)/.test(t)), marine = us && (q.arme === 'marine' || /^\d{6}$/.test(immat)), gardes = us && /^\d{4}$/.test(immat), air = us && !armee && (q.arme === 'air' || /^\d\d-\d{4,5}$/.test(immat));
     const nomUs = armee ? 'UNITED STATES ARMY' : marine ? (/^(V22|C30J|C130|H53S?|AH1|UH1)$/.test(t) ? 'MARINES' : 'NAVY') : gardes ? 'U.S. COAST GUARD' : air ? 'U.S. AIR FORCE' : null;
-    const nom = us ? nomUs : ARMEES[pays], N2 = '#1d2531';
+    const patrouille = pays === 'DE' && t === 'P3'; // les P-3 allemands sont à la marine, pas à l'armée de l'air
+    const nom = us ? (t === 'E6' ? null : nomUs) : patrouille ? 'MARINE' : ARMEES[pays], N2 = '#1d2531';
     // Gouvernements : jets et avions de ligne blancs
     if (us && air && /^(B737|GLF5|GLF6)$/.test(t) && parseInt(immat, 10) < 15) return ETATS.SAM;
     if (/^(IT|ES|DE)$/.test(pays) && /^(GL|F900|FA[57]|F2TH|A31|A320|A332|A359|C56)/.test(t) && !/^1[56]\+[1-9]/.test(immat)) return ETATS[pays];
@@ -1315,8 +1316,9 @@ window.LIVREES = (() => {
     const camo = CAMOS[t], insigne = camo?.insigne;
     const radome = /^(K35R|R135|A400|E3TF|E3CF)$/.test(t) ? '#1d2126' : chasse ? '#656d74' : /^(C130|C30J)$/.test(t) ? '#4b5258' : null;
     return {
-      gris: g, base: g, stab: g, ailette: g, moteur: g, camo, imm: encreNom, sobre: true, aveugle: !/^(A332|MRTT|A21N|E6)$/.test(t),
-      t: nom && !insigne ? (t === 'P8' || (marine && !petit && t !== 'C30J') ? { mot: nom, c: encreNom, gras: 800, pos: 'plein', k: 0.42, dy: 0.2, de: 0.6, a: 0.72 }
+      gris: g, base: g, stab: g, ailette: g, moteur: g, camo, imm: encreNom, sobre: true, aveugle: !/^(A332|MRTT|A21N)$/.test(t),
+      ailes: t === 'Q4' ? '#cfd3d4' : null, // Global Hawk : ailes blanches
+      t: patrouille ? { mot: nom, c: encreNom, gras: 700, pos: 'haut', k: 0.34, de: 0.58, a: 0.74, dy: -0.25 } : nom && !insigne ? (t === 'P8' || (marine && !petit && t !== 'C30J') ? { mot: nom, c: encreNom, gras: 800, pos: 'plein', k: 0.42, dy: 0.2, de: 0.6, a: 0.72 }
         : { mot: nom, c: encreNom, gras: 600, pos: 'haut', k: petit ? 0.5 : 0.42, esp: 0.04, ...(heli ? { de: t === 'H47' ? 0.3 : 0.6, a: 0.9, dy: t === 'H47' ? 0 : -0.2 } : petit ? { de: 0.45, a: 0.8, k: 0.36, dy: -0.15 } : { a: 0.5 }) }) : null,
       cocarde: pays && pays !== 'OTAN' ? insigne ? [pays, ...insigne] : [pays, heli ? 0.52 : petit ? 0.4 : t === 'P8' ? 0.57 : 0.66, petit ? -0.1 : 0.02, petit ? 0.3 : 0.24, !clair] : null,
       p(d) {
@@ -1479,7 +1481,7 @@ window.LIVREES = (() => {
       for (let i = n; i >= 0; i--) x.lineTo(...P(e0 + ((e1 - e0) * i) / n, c1));
       x.closePath(); if (c) { x.fillStyle = c; x.fill(); }
     };
-    const base = o.gris ? o.gris : dessus ? '#a9afb7' : '#b3b9c0';
+    const gris = o.ailes || o.gris, base = gris ? gris : dessus ? '#a9afb7' : '#b3b9c0';
     x.fillStyle = base; x.fillRect(-2, -99, X + 60, 300);
     if (o.camo && dessus) for (const f of o.camo.aile) { // taches de camouflage, sous les traits des volets
       const p = f.map(([e, c]) => P(e, c)), n = p.length;
@@ -1487,7 +1489,7 @@ window.LIVREES = (() => {
       p.forEach((a, i) => { const b = p[(i + 1) % n]; x.quadraticCurveTo(...a, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); });
       x.fill();
     }
-    const piece = (c) => (o.camo ? null : o.gris || c); // camouflage : volets et becs seulement tracés
+    const piece = (c) => (o.camo ? null : gris || c); // camouflage : volets et becs seulement tracés
     x.lineWidth = 0.03; x.strokeStyle = 'rgba(38,44,54,.42)';
     if (!o.sobre) zone(dessus ? '#b9bfc6' : '#bfc5cb', 0.02, 0.97, 0.13, 0.62);
     zone(piece('#cdd2d7'), 0.1, 0.98, -0.05, 0.1); x.stroke(); // becs en métal clair
@@ -1498,7 +1500,7 @@ window.LIVREES = (() => {
     o.aile?.(zone, dessus); // livrées spéciales : couleurs propres à l'aile
     if (o.cocarde && o.gris && o.cocarde[0] !== 'US' && X > 4) { const [q, a] = P(0.72, 0.45), [, b] = P(0.72, 1), [, c] = P(0.72, 0); cocarde(x, o.cocarde[0], q, a, Math.min(0.9, (b - c) * 0.26), o.cocarde[4]); }
     if (X < 8) return; // petite aile : pas d'aérofreins ni de trappes visibles
-    if (dessus) for (const [a, b] of [[0.1, 0.27], [0.33, 0.42], [0.42, 0.51], [0.51, 0.6], [0.6, 0.69]]) { zone(o.gris || '#adb3bb', a, b, 0.6, 0.735); x.stroke(); }
+    if (dessus) for (const [a, b] of [[0.1, 0.27], [0.33, 0.42], [0.42, 0.51], [0.51, 0.6], [0.6, 0.69]]) { zone(gris || '#adb3bb', a, b, 0.6, 0.735); x.stroke(); }
     else { x.strokeStyle = 'rgba(38,44,54,.17)'; x.lineWidth = 0.022; for (let e = 0.08; e < 0.93; e += 0.055) { const [a, b] = P(e, 0.38); x.beginPath(); x.ellipse(a, b, 0.26, 0.17, 0, 0, 7); x.stroke(); } } // trappes des réservoirs
     x.strokeStyle = 'rgba(38,44,54,.2)'; x.lineWidth = 0.022;
     for (const c of [0.3, 0.46]) { x.beginPath(); x.moveTo(...P(0.02, c)); x.lineTo(...P(0.97, c)); x.stroke(); }
@@ -1597,7 +1599,7 @@ window.LIVREES = (() => {
       }
       if (C.aile) { const [, s0, X, s1] = boites.aile; moities(C.aile, [0, s0, X, s1], (x, cote) => peinsAile(x, plan, cote === 'g', o)); }
       if (C.moteur) { const [l, dia] = plan.mot; moities(C.moteur, [0, dia * 0.53, l, -dia * 0.53], (x, cote) => peinsMoteur(x, plan.mot, plan.imo && q.immat && !o.surMoteur ? { ...o, surMoteur: [q.immat, clarte(o.moteur || W) > 0.5 ? '#1d2531' : '#f4f6f8', { gras: 600, esp: 0.02 }] } : o, cote)); }
-      return { ailette: (typeof o.ailette === 'function' ? o.ailette(q.type || '') : o.ailette) || o.base || W, stab: o.stab || '#c6cbd1', carene: o.gris || (G.hub.length || plan.mot ? '#b3b9c0' : o.base || W), blanc: o.base || W };
+      return { ailette: (typeof o.ailette === 'function' ? o.ailette(q.type || '') : o.ailette) || o.base || W, stab: o.stab || '#c6cbd1', carene: o.gris || (G.hub.length || plan.mot ? '#b3b9c0' : o.base || W), blanc: o.base || W, aerofrein: o.ailes || o.gris || '#a4abb3' };
     };
     const couleurs = dessine(null), images = {};
     for (const nom in C) {

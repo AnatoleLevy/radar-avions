@@ -167,7 +167,7 @@
       const ombre = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); branche(ombre, U);
       corps.traverse((o) => { if (!o.isMesh || !o.geometry.attributes.aPiece) return; branche(o.material, U); if (o.castShadow) o.customDepthMaterial = ombre; });
       if (R.panneaux) {
-        const m = new THREE.MeshStandardMaterial({ name: 'aerofrein', color: '#a4abb3', metalness: 0.15, roughness: 0.55, side: THREE.DoubleSide }); branche(m, U);
+        const m = new THREE.MeshStandardMaterial({ name: 'aerofrein', color: view.livery?.couleurs.aerofrein || '#a4abb3', metalness: 0.15, roughness: 0.55, side: THREE.DoubleSide }); branche(m, U);
         freins = new THREE.Mesh(R.panneaux, m); freins.visible = false; freins.frustumCulled = false; freins.receiveShadow = true; corps.add(freins); view.mats.push(m);
       }
       view.mats.push(ombre);
