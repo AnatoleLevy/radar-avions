@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29T13:57:23+01:00",
+  "updated": "2026-12-30T00:24:15+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,9 +15,9 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-28T17:02:00+00:00",
+        "date": "2026-12-29T11:01:00+00:00",
         "title": "Riyad : trafic très perturbé, la menace de missiles et de drones continue",
-        "summary": "Plusieurs compagnies restent absentes : Air France jusqu'au 4 janvier, British Airways jusqu'au 11, IndiGo jusqu'au 15, Etihad jusqu'au 20, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
+        "summary": "Trois drones ont encore été interceptés, selon la coalition le 28 décembre. Plusieurs compagnies restent absentes : Air France jusqu'au 4 janvier, British Airways jusqu'au 11, IndiGo jusqu'au 15, Etihad jusqu'au 20, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 2,
@@ -38,16 +38,6 @@
       }
     ],
     "LEMD": [
-      {
-        "date": "2026-12-28T14:00:00+00:00",
-        "title": "Madrid : vols Air Europa vers La Havane annulés les 28 et 29 décembre",
-        "summary": "L'Europe conseille aux compagnies d'éviter l'espace aérien cubain jusqu'au 4 janvier.",
-        "source": "Airspace Times",
-        "url": "https://airspacetimes.com/en/disruptions/flights-to-cuba-cancelled-after-us-strikes-on-havana-2026-12-28/",
-        "severity": 1,
-        "start": "2026-12-28T00:00:00+01:00",
-        "end": "2026-12-29T23:59:00+01:00"
-      },
       {
         "date": "2026-12-01T12:00:00+01:00",
         "title": "Grève du système de bagages à Madrid jusqu'au 31 janvier",
@@ -73,9 +63,9 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-28T17:02:00+00:00",
+        "date": "2026-12-29T05:02:00+00:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "Les hôtesses et stewards d'easyJet maintiennent leur grève. Selon la presse, 175 vols sont déjà annulés au Portugal ; un service minimum protège une partie des vols de Lisbonne et Porto.",
+        "summary": "Les hôtesses et stewards d'easyJet font grève. Selon la presse, 175 vols sont déjà annulés au Portugal ; le service minimum protège 118 des 293 vols prévus à Lisbonne et Porto.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/easyjet-cabin-crew-strike-at-lisbon-porto-and-faro-30-dec3-jan-2026-12-30/",
         "severity": 2,
@@ -163,46 +153,6 @@
         "severity": 2,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2026-12-29T23:59:00-05:00"
-      }
-    ],
-    "KDFW": [
-      {
-        "date": "2026-12-28T12:00:00+01:00",
-        "source": "Travel Extra",
-        "url": "https://www.travelextra.ie/us-christmas-week-storm-threat/",
-        "severity": 1,
-        "title": "Dallas : près de 500 vols retardés dimanche",
-        "summary": "L'aéroport a compté 283 départs et 212 arrivées en retard le 27 décembre, pendant les retours de Noël."
-      }
-    ],
-    "KATL": [
-      {
-        "date": "2026-12-28T12:00:00+01:00",
-        "source": "Travel Extra",
-        "url": "https://www.travelextra.ie/us-christmas-week-storm-threat/",
-        "severity": 1,
-        "title": "Atlanta : plus de 200 départs retardés dimanche",
-        "summary": "Les retards du 27 décembre s'ajoutent à une semaine de Noël difficile dans tout le pays."
-      }
-    ],
-    "KDEN": [
-      {
-        "date": "2026-12-28T12:00:00+01:00",
-        "source": "Travel Extra",
-        "url": "https://www.travelextra.ie/us-christmas-week-storm-threat/",
-        "severity": 1,
-        "title": "Denver : environ 200 arrivées retardées dimanche",
-        "summary": "Les retards du 27 décembre s'ajoutent à une semaine de Noël difficile dans tout le pays."
-      }
-    ],
-    "KSFO": [
-      {
-        "date": "2026-12-28T12:00:00+01:00",
-        "source": "Travel Extra",
-        "url": "https://www.travelextra.ie/us-christmas-week-storm-threat/",
-        "severity": 1,
-        "title": "San Francisco : 622 vols retardés ce week-end",
-        "summary": "Au moins 22 vols ont aussi été annulés pendant le week-end des 26 et 27 décembre."
       }
     ]
   }
