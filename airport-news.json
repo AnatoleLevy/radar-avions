@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30T15:46:07+01:00",
+  "updated": "2026-12-30T18:58:45+01:00",
   "airports": {
     "EBBR": [
       {
@@ -85,14 +85,14 @@
         "end": "2027-03-27T23:59:00+04:00"
       },
       {
-        "date": "2026-12-25T11:01:00+00:00",
-        "title": "Dubaï : tous les vols SpiceJet suspendus jusqu'au 31 décembre",
-        "summary": "La compagnie indienne ne vole plus depuis le 5 décembre, sur fond de factures impayées. Aucune date de reprise n'est annoncée.",
+        "date": "2026-12-30T17:01:00+00:00",
+        "title": "Dubaï : tous les vols SpiceJet suspendus jusqu'au 21 janvier",
+        "summary": "La compagnie indienne a confirmé le 29 décembre la suspension de tous ses vols réguliers, sur fond de factures impayées.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/spicejet-dubai-check-in-suspended-over-unpaid-dues-flights-cancelled-2026-11-12/",
         "severity": 1,
         "start": "2026-12-05T00:00:00+04:00",
-        "end": "2026-12-31T23:59:00+04:00"
+        "end": "2027-01-21T23:59:00+04:00"
       }
     ],
     "OMAA": [
@@ -117,6 +117,24 @@
         "severity": 1,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2027-01-01T23:59:00-05:00"
+      },
+      {
+        "date": "2026-12-30T12:00:00+01:00",
+        "title": "Miami : une centaine de vols annulés et 369 retardés le 29 décembre",
+        "summary": "Ces perturbations sont liées aux restrictions américaines dans l'espace aérien de Cuba, levées depuis sur la plus grande partie de l'île.",
+        "source": "Travel Tourister",
+        "url": "https://www.traveltourister.com/news/us-flight-cancellations-december-30-2026/",
+        "severity": 1
+      }
+    ],
+    "KSFO": [
+      {
+        "date": "2026-12-30T12:00:00+01:00",
+        "title": "San Francisco : 592 vols retardés et 84 annulés le 29 décembre",
+        "summary": "Les autorités américaines ont limité les arrivées, avec plus de 3 heures de retard en moyenne pour les vols concernés.",
+        "source": "Travel Tourister",
+        "url": "https://www.traveltourister.com/news/us-flight-cancellations-december-30-2026/",
+        "severity": 1
       }
     ]
   }
