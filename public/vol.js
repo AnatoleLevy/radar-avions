@@ -307,7 +307,7 @@ globalThis.VOL = (function () {
       a, monde, x, y, z, meteo: M, vent: { raf: 0, u: 0, v: 0, w: 0, p: 0, relief: 0, monde: [0, 0, 0], e: 0, n: 0 },
       vel: [0, 0, 0], ax: null, w: [0, 0, 0], N: gaz, gaz, sol: Boolean(sol), volets, voletsK: volets, train, trainK: train ? 1 : 0, frein: false, freinK: 0, aero: 0, inverse: 0,
       sx: 0, sy: 0, sp: 0, piedsAuto: false, libre, franc: false, remet: false, tr: 0, de: 0, da: 0, dr: 0, braque: 0, nat: [0, 0, 0], aide, auto: null, axe: null, fini: null, contact: null, plein: false, tropLent: false, posee: false, rebonds: 0,
-      secoue: 0, roule: 0, airT: sol ? 0 : 9, n: 1, nl: 1, cote: 0, g: 1, gx: 0, gy: 0, comp: sol ? [1, 1, 1] : [0, 0, 0], haut: 0, nz: 1, pr: 0, pretT: false, avantT: 0, rouleT: 0, lance: 0, remetT: 0, vire: null, syA: 0, lache: false, roA: null, porteMax: 1, relache: false, tVire: 0, sensV: 0, penche: false, pente: null, garde: null, retouche: false, tonneau: 0, tourne: 0, arrondi: false, iL: 0, cale: Boolean(sol), decr: 0, h: 0, ta: 0, perdu: 0,
+      secoue: 0, roule: 0, airT: sol ? 0 : 9, n: 1, nl: 1, cote: 0, g: 1, gx: 0, gy: 0, comp: sol ? [1, 1, 1] : [0, 0, 0], haut: 0, nz: 1, pr: 0, qs: 0, lq: 0, serre: 0, tireT: 0, garde2: 1, pretT: false, avantT: 0, rouleT: 0, lance: 0, remetT: 0, vire: null, syA: 0, lache: false, roA: null, porteMax: 1, relache: false, tVire: 0, sensV: 0, penche: false, pente: null, garde: null, retouche: false, tonneau: 0, tourne: 0, arrondi: false, iL: 0, cale: Boolean(sol), decr: 0, h: 0, ta: 0, perdu: 0,
     };
     v.sous = monde.sol(x, y); if (sol) v.z = z = v.sous.h + a.pattes; v.h = sol ? 0 : z - v.sous.h - a.pattes; v.haut = sol ? 0 : v.h;
     v.sigma = densite(z); v.ta = vitesse; v.mach = vitesse / son(z); v.ax = [[0, 1, 0], [1, 0, 0], [0, 0, 1]];
@@ -389,7 +389,8 @@ globalThis.VOL = (function () {
     // Moteurs. « auto » : la vitesse demandée est tenue toute seule
     if (v.panne) { v.auto = null; v.gaz = 0; } // moteurs en panne : l'avion plane
     if (v.auto && !S) {
-      const acc = clamp((v.auto - v.vi) * KT * 0.07, -0.9, 0.9), T = a.W * (trainee(v, clamp(v.n, 0.6, 2)) + clamp(v.gamma, -12, 12) * RAD + acc / G);
+      const manque = v.auto - v.vi, rafale = v.trainK > 0.5 && v.volets ? clamp((manque - 3) * KT * 0.2, 0, 1.2) : 0; // en approche, une rafale qui vole de la vitesse se rattrape tout de suite
+      const acc = clamp(manque * KT * 0.07, -0.9, 0.9) + rafale, T = a.W * (trainee(v, clamp(v.n, 0.6, 2)) + clamp(v.gamma, -12, 12) * RAD + acc / G);
       const veut = regimePour(v, T); v.gaz = clamp(v.N + (veut - v.N) * (a.spool > 3 ? 1.9 : 1.3), 0, a.Tpc ? 0.9 : 1); v.gaz = clamp(lerp(v.gazA ?? v.gaz, v.gaz, part(dt, 0.4)), 0, 1); v.gazA = v.gaz;
     } else v.gazA = null;
     v.plein = !(v.franc && a.g > 5) && (v.aide || (a.fbw && a.famille !== 'chasse')) && !S && v.vi < (v.vs / KT) * (v.aide ? 1.12 : 1.05) && v.h > 15 && v.airT > 3 && !v.panne; // trop lent : l'aide, ou l'ordinateur de bord, met les gaz à fond
@@ -530,6 +531,8 @@ globalThis.VOL = (function () {
     if (v.h < -2.5 - v.V * dt) v.fini = v.sous.pont ? 'navire' : 'relief';
   }
   const petit = (a) => a.famille === 'leger' || a.famille === 'rapide';
+  // Moteurs coupés : la pente qui garde la vitesse de plané. Un petit avion plane moins loin qu'un avion de ligne, surtout volets sortis
+  const plane = (v) => (petit(v.a) ? clamp(-trainee(v, clamp(v.n, 0.8, 1.6)) / RAD + (v.vi - v.a.vref * 1.08) * 0.22, -14, 1.5) : clamp(-3.2 + (v.vi - v.a.vref * (v.h < 250 ? 1.24 : 1.35)) * 0.1, -6.5, 1.5));
   // L'avion touche quelque chose : atterrissage ou accident ?
   function touche(v, descente) {
     const { sous, a } = v, avant = v.rebonds ? v.contact : null;
@@ -558,7 +561,7 @@ globalThis.VOL = (function () {
     v.braque += -v.braque * part(dt, 0.4);
     const basse = a.fixe ? 40 : 150, arrivee = v.aide && ((v.trainK > 0.5 && (v.axe || v.penteV != null || v.h < (v.franc ? basse * 0.8 : basse))) || (v.panne && v.h < 90)); // train sorti près du sol ou de la piste, ou moteurs coupés tout en bas : l'aide guide encore
     const etait = v.franc; v.franc = Boolean(v.libre && electrique && !arrivee);
-    if (v.franc !== etait) { v.tient = v.tientR = v.tientC = v.garde = v.pente = null; v.penche = false; v.vire = null; if (!v.franc) v.remet = false; }
+    if (v.franc !== etait) { v.tient = v.tientR = v.tientC = v.garde = v.pente = null; v.penche = false; v.vire = null; v.rouleT = 90; if (!v.franc) v.remet = false; }
     if (!electrique) return direct(v, dt, c);
 
     v.redresse = Boolean(v.aide && v.axe && v.sous.proche && v.h < (petit(a) ? 4 : 7) && !sp);
@@ -570,7 +573,7 @@ globalThis.VOL = (function () {
 
     // ----- Roulis -----
     v.porteMax = v.nl + (plafond - v.al) / parG;
-    const franc = v.franc && controleTotal(v, dt); if (franc) franc.n = Math.min(franc.n, Math.max(0.1, v.nl + (plafond - v.al) / parG)); // pas plus que ce que l'aile peut porter
+    const franc = v.franc && controleTotal(v, dt, { V, parG, haut }); if (franc) franc.n = Math.min(franc.n, Math.max(0.1, v.nl + (plafond - v.al) / parG)); // pas plus que ce que l'aile peut porter
     const combat = !franc && v.aide && a.g > 5 && v.trainK < 0.5 && !v.panne, serre = combat && virageSerre(v, dt, v.nl + (plafond - v.al) / parG);
     let P; // degrés par seconde
     if (franc) P = franc.P;
@@ -606,8 +609,8 @@ globalThis.VOL = (function () {
     // ----- Tangage : on demande une charge (en g), donc une courbe de la trajectoire -----
     const nz = v.nz += ((franc ? franc.n : serre ? serre.n : v.aide ? chargeAide(v, dt) : chargeElec(v, dt)) - v.nz) * part(dt, franc ? detend(v, franc, parG) : serre ? 0.16 : sage ? 0.35 : 0.12);
     const vise = clamp(v.al + clamp((nz - v.nl) * parG, -0.12, 0.12), -haut * 0.7, plafond);
-    let Q = (G / V) * (nz - U[2]) + a.kq * (franc && a.g > 5 ? 0.8 : 0.5) * (vise - v.al);
-    if (v.al > plafond) Q = Math.min(Q, (plafond - v.al) * a.kq);
+    let Q = franc?.Q ?? (G / V) * (nz - U[2]) + a.kq * (franc && a.g > 5 ? 0.8 : 0.5) * (vise - v.al);
+    if (v.al > plafond && franc?.Q == null) Q = Math.min(Q, (plafond - v.al) * a.kq);
     const lim = (sage ? 1.6 : 1.3) * a.tangage * RAD + 0.05, de = braquage(v, c, 1, a.Iy, a.kq * 1.6, clamp(Q, -lim, lim));
     v.tr += (clamp(v.de, -0.75, 1) - v.tr) * part(dt, 5); // le compensateur suit tout seul
 
@@ -670,12 +673,14 @@ globalThis.VOL = (function () {
   //  ← → : il roule aussi longtemps qu'on appuie, sans limite d'inclinaison. ↑ ↓ : il tire ou pousse, dans n'importe quelle position : looping, vol sur le dos.
   //  Manche lâché : il garde son inclinaison et sa pente. Presque à plat, ou presque sur le dos, il s'y pose exactement.
   //  Il ne reste que les limites du vrai avion : l'air (décrochage), les ailerons et la charge maximale.
-  function controleTotal(v, dt) {
+  function controleTotal(v, dt, c) {
     const { a, sx, sy } = v, combat = a.g > 5, [F, , U] = v.ax, ro = v.roulis, marge = v.ve / v.vs, parDeg = (Math.max(v.ta, 20) * RAD) / G, p = Math.abs(v.w[0]) / RAD, cp = Math.cos(ro * RAD);
     const agile = a.roulis * (combat ? clamp(marge / 2, 0.3, 1) * (1 - 0.35 * doux(3.5, 8, Math.abs(v.n))) : 1);
     const debout = Math.abs(F[2]) > 0.72; // nez presque à la verticale : « inclinaison » n'y veut plus rien dire
     v.tientC = null; v.monte = v.monte && v.haut < 120;
+    if (combat && (v.remet || v.tonneau)) { v.qs = v.lq = 0; v.rouleA = false; v.vire = null; }
     if (v.remet) return redresse(v, dt, agile, parDeg);
+    if (combat && !v.tonneau) return chasse(v, dt, c, agile, parDeg);
 
     // ----- Virage serré : penché, on tire (flèche du haut) -----
     // L'avion tourne à plat au lieu de monter : plus il tire, plus il se penche, juste assez pour garder sa pente. Quand on lâche, il revient à
@@ -686,19 +691,15 @@ globalThis.VOL = (function () {
     if (roule || sy < -0.04 || debout || !v.aide) v.vire = null;
     else if (tire && v.vire === null && !v.lache) { // la main tire vraiment : elle n'est pas en train de lâcher
       const x = Math.abs(ro), retouche = v.roA != null && Math.abs(v.roA) > 17 && v.roA * ro > 0 && Math.abs(ecart(v.roA, ro)) < 40; v.roA = null;
-      v.vire = !retouche && x > (combat ? 17 : 24) && x < 105 && Math.abs(v.gamma) < 40 ? { cote: Math.sign(ro), base: Math.min(x, combat ? 70 : 58), pente: Math.abs(v.gamma) < 7 ? 0 : v.gamma } : false; // false : on tire pour monter, jusqu'à ce qu'on lâche
+      v.vire = !retouche && x > 24 && x < 105 && Math.abs(v.gamma) < 40 ? { cote: Math.sign(ro), base: Math.min(x, 58), pente: Math.abs(v.gamma) < 7 ? 0 : v.gamma } : false; // false : on tire pour monter, jusqu'à ce qu'on lâche
     } else if (!tire && v.vire === false) v.vire = null;
     if (v.vire) {
       const { cote, base, pente } = v.vire, porte = Math.cos(v.gamma * RAD) + clamp(((v.V * 0.9) / G) * (pente - v.gamma) * RAD, -1.2, 1.2), plat = porte / Math.cos(base * RAD);
       const phi = Math.acos(clamp(porte / Math.max(v.nz, 1.02), -0.2, 0.98)) / RAD;
       v.tient = pente; v.tientR = null; v.vire.plat = plat;
-      if (combat) {
-        // Comme un vrai pilote : il penche d'abord, et la charge suit l'inclinaison. Main lâchée, l'avion reste penché (70 degrés au plus : au-delà, il ne tiendrait pas sa hauteur)
-        if (!tire) { v.vire = null; v.tientR = Math.min(Math.abs(ro), 70) * cote; return { P: capte(ecart(ro, v.tientR), a.ar, 3, 60), n: porte / Math.cos(v.tientR * RAD) }; }
-      }
       if (tire) {
-        const veut = lerp(plat, Math.min(a.g, plat + a.tangage * parDeg * 1.15), sy), but = Math.acos(clamp(porte / Math.max(Math.min(veut, v.porteMax), 1.02), -0.2, 0.98)) / RAD, la = Math.abs(ro) + v.pr * cote * (combat ? 0.1 : 0.35);
-        return { P: capte(ecart(ro, cote * but), a.ar, combat ? 3.2 : 1.3, combat ? 95 : agile), n: Math.min(veut, la > but - 1 ? a.g : (porte + (combat ? 0.8 : 0.12)) / Math.max(Math.cos(la * RAD), 0.05)) };
+        const veut = lerp(plat, Math.min(a.g, plat + a.tangage * parDeg * 1.15), sy), but = Math.acos(clamp(porte / Math.max(Math.min(veut, v.porteMax), 1.02), -0.2, 0.98)) / RAD, la = Math.abs(ro) + v.pr * cote * 0.35;
+        return { P: capte(ecart(ro, cote * but), a.ar, 1.3, agile), n: Math.min(veut, la > but - 1 ? a.g : (porte + 0.12) / Math.max(Math.cos(la * RAD), 0.05)) };
       }
       if (Math.abs(Math.abs(ro) - base) < 3 && Math.abs(v.nz - plat) < 0.25) { v.vire = null; v.tientR = base * cote; }
       return { P: capte(ecart(ro, cote * phi), a.ar, 1.6, agile), n: plat };
@@ -717,10 +718,10 @@ globalThis.VOL = (function () {
     else {
       // Après un grand mouvement, les ailes presque à plat s'y mettent tout à fait. Un petit appui, lui, est respecté au degré près
       if (v.tientR == null) {
-        const x = ro + (v.w[0] / RAD) * (combat ? 2 / ARRET : 0.25), pres = v.rouleT < 15 ? 0.6 : combat ? 11 : 7;
-        v.tientR = Math.abs(x) < pres ? 0 : Math.abs(ecart(180, x)) < pres ? 180 : combat && p > 9 ? null : x; // un avion de combat finit d'abord son élan
+        const x = ro + (v.w[0] / RAD) * 0.25, pres = v.rouleT < 15 ? 0.6 : 7;
+        v.tientR = Math.abs(x) < pres ? 0 : Math.abs(ecart(180, x)) < pres ? 180 : x;
       }
-      P = v.tientR == null ? 0 : capte(ecart(ro, v.tientR), a.ar, combat ? 4 : 1.6, combat ? agile : Math.min(agile, 60));
+      P = capte(ecart(ro, v.tientR), a.ar, 1.6, Math.min(agile, 60));
     }
 
     // ----- Charge -----
@@ -737,12 +738,88 @@ globalThis.VOL = (function () {
     if (v.tient == null || Math.abs(v.gamma - v.tient) > 40 || v.relache) v.tient = Math.abs(v.gamma) < (combat ? 1.2 : 0.7) ? 0 : v.gamma; // un tonneau ne change pas la pente : l'avion la retrouve après
     if (v.aide && cp > 0.5) { // manche lâché, l'aide garde assez de vitesse
       const reste = (poussee(v) / a.W - trainee(v, clamp(v.n, 0.7, 2))) / RAD;
-      if (v.panne) v.tient = clamp(-3.2 + (v.vi - a.vref * (v.h < 250 ? 1.24 : 1.35)) * 0.1, -6.5, 1.5);
+      if (v.panne) v.tient = plane(v);
       else if (v.monte && v.gaz > 0.6) v.tient += (clamp(reste + (marge - 1.34) * 25, 0.8, Math.min(8, a.monte * 0.6)) - v.tient) * part(dt, 1.2);
       else if (v.tient > 0.5 && marge < 1.32) v.tient += (Math.min(v.tient, Math.max(0, reste + (marge - 1.24) * 25)) - v.tient) * part(dt, 1.2);
     }
     return { P, n: n0 + clamp((v.tient - v.gamma) * (combat ? 0.45 : 0.7) * parDeg, combat ? -0.8 : -0.35, combat ? 1.2 : 0.35) * clamp(cp * 2, -1, 1) * (1 - tourne) };
   }
+  // Avion de combat en contrôle total : une seule règle pour monter, descendre et virer, sans changement de mode.
+  //  Le manche commande la vitesse du nez. On le lâche : le nez ralentit en douceur et reste où il pointe, puis la trajectoire le rattrape.
+  //  Renvoie P (roulis, degrés par seconde) et Q (tangage, radians par seconde).
+  const VIF = 13; // vivacité du manche en tangage (par seconde)
+  function chasse(v, dt, { V, parG, haut }, agile, parDeg) {
+    const { a, sx, sy } = v, [F, , U] = v.ax, ro = v.roulis, marge = v.ve / v.vs, p = Math.abs(v.w[0]) / RAD, cp = Math.cos(ro * RAD), cg = Math.sqrt(Math.max(0, 1 - v.f[2] ** 2)), parV = G / V;
+    const roule = Math.abs(sx) > 0.04, tire = sy > 0.04, pousse = sy < -0.04, vertical = doux(0.62, 0.8, Math.abs(F[2])); // vertical : le nez pointe presque vers le ciel ou vers le sol, « inclinaison » n'y veut plus rien dire
+
+    // Flèche lâchée : l'inclinaison à garder. Après un grand mouvement, les ailes presque à plat s'y mettent tout à fait, et plus facilement
+    // quand on sort d'un virage. Un petit appui, lui, est respecté au degré près
+    const x = Math.abs(ro), fin = ro + (v.w[0] / RAD) * (2 / ARRET);
+    if (roule) { if (!v.rouleA) { v.rouleT = 0; v.ro0 = ro; v.passe = Boolean(v.vire && sx * ro < 0); } v.rouleT += p * dt; v.tientR = null; }
+    else if (vertical > 0.5) { v.tientR = null; v.rouleT = 90; } // en passant à la verticale d'un looping, l'endroit devient l'envers
+    else if (v.tientR == null) {
+      const y = Math.abs(fin), pres = v.rouleT < 15 ? 0.6 : Math.abs(v.ro0) > 35 && y < Math.abs(v.ro0) ? 20 : 9;
+      v.tientR = y < pres ? 0 : v.rouleT > 15 && Math.abs(ecart(180, fin)) < 11 ? 180 : p > 9 ? null : fin; // il finit d'abord son élan
+    }
+
+    // ----- Virage serré : penché, on tire. L'aide penche l'avion juste assez pour qu'il tourne à plat au lieu de monter -----
+    // Une flèche de côté reprend tout de suite la main. Si elle sert à moins pencher l'avion pendant qu'on tire, l'aide ne le repenche pas derrière la main
+    if (!tire) v.roA = null; else if (roule && !v.rouleA && v.tireT > 0.15) v.roA = ro;
+    if (tire && (!v.tireT || v.rouleA)) v.choisit = true; // virer ou monter : cela se décide quand la main commence à tirer, ou quand elle finit de pencher l'avion
+    v.rouleA = roule; v.tireT = tire ? v.tireT + dt : 0; if (sy !== v.syA) v.lache = sy < v.syA; v.syA = sy; // lache : la main est en train de lâcher
+    const penche = Math.abs(v.tientR ?? fin), moins = v.roA != null && v.roA * ro > 0 && x < Math.abs(v.roA) - 3;
+    if (roule || pousse || !v.aide || vertical > 0.5 || moins || x > 118) v.vire = null;
+    else if (tire && v.choisit && !v.lache) { v.choisit = false; if (penche > 9 && x < 108 && Math.abs(v.gamma) < 40) v.vire = { cote: Math.sign(fin), pente: Math.abs(v.gamma) < 8 ? 0 : v.gamma }; }
+    else if (!tire && v.vire) { v.sort = { cote: v.vire.cote, x }; v.vire = null; } // main lâchée
+    if (roule || v.vire || pousse || tire) v.sort = null;
+    else if (v.sort) { v.tientR = v.sort.cote * Math.max(Math.min(v.sort.x, 70), Math.min(v.sort.x, Math.acos(clamp(cg / Math.max(v.nl, 1.02), 0, 1)) / RAD)); if (!v.relache) v.sort = null; } // il reste penché, et se relève un peu pendant que la charge retombe : 70 degrés au plus (au-delà, il ne tiendrait pas sa hauteur)
+    v.serre += ((v.vire ? 1 : 0) - v.serre) * part(dt, v.vire ? 0.12 : 0.2);
+
+    // Ce que l'aile peut porter. En virage, l'avion garde de l'élan : plus il ralentit, moins il cabre
+    const plafond = v.al0 + (haut - v.al0) * lerp(0.88, lerp(0.7, 0.86, doux(1.6, 2.8, marge)), v.serre), nAile = v.nl + (plafond - v.al) / parG;
+
+    // ----- Roulis -----
+    let P, but = null;
+    if (roule) P = sx * agile;
+    else if (v.vire) {
+      v.vire.main = Math.max(sy, (v.vire.main || 0) - dt * 1.5); const { cote, pente } = v.vire, porte = cg + clamp(((V * 0.9) / G) * (pente - v.gamma) * RAD, -1.2, 1.2), n = Math.max(1.02, Math.min(a.g, nAile, 1.5 + a.tangage * parDeg * 1.15 * v.vire.main));
+      but = Math.acos(clamp(porte / n, -0.2, 0.96)) / RAD; v.vire.porte = porte; v.tientR = null; v.rouleT = 90; v.ro0 = ro;
+      P = capte(ecart(ro, cote * but), a.ar, 3.2, 95);
+    } else P = v.tientR == null ? 0 : capte(ecart(ro, v.tientR), a.ar, 3.2, Math.min(agile, 110)) * (1 - vertical);
+
+    // ----- Tangage -----
+    // Manche au milieu : de quoi continuer tout droit. À plat 1 g, sur le dos -1 g, penché à 60 degrés 2 g, jusqu'à 70 ; sur la tranche, l'aile ne porte plus et l'avion descend
+    const tourne = doux(60, 150, p), tranche = cp < 0 ? 1 - doux(110, 140, x) : 0, droit = lerp(cg * lerp(cp / Math.max(cp * cp, 0.12), cp, tranche), U[2], vertical); // un peu passé la tranche, il laisse filer : il ne pousse pas pour tenir sa hauteur
+    let n0 = lerp(droit, U[2] * 1.35, tourne), rappel = 0;
+    // Le manche a du poids : la vitesse du nez monte et retombe en courbe
+    const veut = sy * a.tangage * (sy > 0 ? 1.15 : 0.85) * RAD; v.lq += (VIF * VIF * (veut - v.qs) - 2 * VIF * v.lq) * dt; v.qs += v.lq * dt;
+    if (v.vire) v.tient = v.vire.pente; // la pente d'avant le virage : il la retrouve en sortant
+    if (tire || pousse || vertical > 0.5) { if (!v.vire) v.tient = null; v.relache = true; v.garde2 = 0; }
+    else {
+      // On vient de lâcher : le nez ne bouge plus, la route le rattrape. Ensuite l'avion garde cette pente
+      const reste = v.nl - droit;
+      if (v.relache && Math.abs(reste) < 0.3 && p < 25) { v.relache = false; const g = v.gamma + ((reste * parG) / RAD) * cp; v.tient ??= Math.abs(g) < 1.2 ? 0 : g; }
+      if (!v.relache && (v.tient == null || Math.abs(v.gamma - v.tient) > 40)) v.tient = Math.abs(v.gamma) < 1.2 ? 0 : v.gamma; // un tonneau ne change pas la pente : l'avion la retrouve après
+      v.garde2 += ((v.relache ? 0 : 1) - v.garde2) * part(dt, 0.4);
+      const T = (parG * V) / G; // temps que met la route pour rattraper le nez : long à basse vitesse, l'aide le raccourcit un peu
+      rappel = lerp(Math.max(0.2, 1.3 - 1 / T) + 0.15 * doux(20, 60, x), 1.3, v.garde2); rappel = lerp(rappel, 2.6, doux(25, 90, p) * clamp(reste, 0, 1)); // avant de rouler pour sortir d'un virage, il se décharge
+      if (v.aide && cp > 0.5 && v.tient != null) { // manche lâché, l'aide garde assez de vitesse
+        const pousseReste = (poussee(v) / a.W - trainee(v, clamp(v.n, 0.7, 2))) / RAD;
+        if (v.panne) v.tient = plane(v);
+        else if (v.monte && v.gaz > 0.6) v.tient += (clamp(pousseReste + (marge - 1.34) * 25, 0.8, Math.min(8, a.monte * 0.6)) - v.tient) * part(dt, 1.2);
+        else if (v.tient > 0.5 && marge < 1.32) v.tient += (Math.min(v.tient, Math.max(0, pousseReste + (marge - 1.24) * 25)) - v.tient) * part(dt, 1.2);
+      }
+      if (v.tient != null) n0 += clamp((v.tient - v.gamma) * 0.45 * parDeg, -0.8, 1.2) * clamp(cp * 2, -1, 1) * (1 - tourne) * v.garde2;
+    }
+    // Limites : l'aile et la charge. Le nez ralentit en s'en approchant, il ne bute pas dessus
+    const la = x + v.pr * Math.sign(ro) * 0.1, nHaut = v.vire ? lerp(a.g, Math.min(a.g, but != null && la > but - 1 ? a.g : (v.vire.porte + 0.7) / Math.max(Math.cos(la * RAD), 0.05)), v.serre) : v.passe && roule && tire && x < 90 ? lerp(1.4, a.g, doux(45, 80, x)) : a.g; // en virage, il penche d'abord et la charge suit ; en passant d'un virage à l'autre, il se décharge au milieu
+    const nBas = lerp(-2.8, 0.2, cp > 0 ? doux(25, 60, x) : 0), route = parV * (v.nl - U[2]);
+    const fort = route + 3.6 * (Math.min(plafond, v.al + (nHaut - v.nl) * parG) - v.al), faible = route + 3.6 * (Math.max(v.al0 - (haut - v.al0) * 0.6, v.al + (nBas - v.nl) * parG) - v.al);
+    const Q = v.qs + parV * (n0 - U[2]) + rappel * clamp((n0 - v.nl) * parG, -0.3, 0.3);
+    return { P, Q: Math.max(faible, adoucit(Q, fort)), n: v.nl };
+  }
+  const adoucit = (a, b, e = 0.06) => (a + b - Math.sqrt((a - b) ** 2 + e * e)) / 2; // le plus petit des deux, sans angle vif
+
   // Touche E : l'avion se remet à plat tout seul, d'où qu'il parte. Il roule d'abord vers l'endroit, puis tire. Toucher au manche l'arrête
   function redresse(v, dt, agile, parDeg) {
     const { a } = v, combat = a.g > 5, ro = v.roulis, cp = Math.cos(ro * RAD), U = v.ax[2];
@@ -808,7 +885,7 @@ globalThis.VOL = (function () {
     else {
       v.tient ??= Math.abs(v.gamma) < (a.g > 5 ? 0.4 : 0.7) ? 0 : v.gamma;
       if (v.penteV != null) v.tient = v.penteV; // vers le porte-avions, l'aide garde la pente jusqu'au pont : on n'arrondit pas
-      if (v.panne) v.tient = clamp(-3.2 + (v.vi - a.vref * (v.h < 250 ? 1.24 : 1.35)) * 0.1, -6.5, 1.5); // moteurs coupés : l'aide baisse le nez pour garder la vitesse de plané
+      if (v.panne) v.tient = plane(v); // moteurs coupés : l'aide baisse le nez pour garder la vitesse de plané
       if (v.tient < 0 && v.trainK < 0.1 && !v.panne && v.h < 140) v.tient = Math.max(v.tient, Math.min(0, (20 - v.h) * 0.05)); // train rentré, au ras du sol : l'aide se remet à plat vers 20 m
       if (v.monte && v.gaz > 0.6) v.tient += (clamp(dispo + (marge - 1.34) * 25, 0.8, Math.min(8, a.monte * 0.6)) - v.tient) * part(dt, 1.2); // juste après le décollage, l'aide continue à monter, en gardant une bonne vitesse
       else if (v.tient > 0.5 && marge < 1.32) v.tient += (Math.min(v.tient, Math.max(0, dispo + (marge - 1.24) * 25)) - v.tient) * part(dt, 1.2); // montée trop raide : l'aide baisse un peu le nez
