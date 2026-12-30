@@ -505,6 +505,9 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   vagues, décollage sur alerte, amerrissage sur l'Hudson moteurs coupés, appontage, pistes difficiles (Lukla, Megève, Madère,
   London City, Saint-Martin, Innsbruck). Le ciel, l'heure et le vent sont les mêmes à chaque essai. Les étoiles restent dans le
   navigateur.
+- **Trois niveaux par défi** : Normal, Difficile et Expert, soit 36 épreuves et 108 étoiles. Tous sont ouverts dès le départ.
+  Un niveau plus dur ne serre pas seulement les chiffres : vent de travers, nuit, orage, brouillard, avion plus gros, moteur
+  coupé au-dessus de la mer, anneaux dans la vallée du Var, ou presque le trajet du vrai vol 1549 vers l'Hudson.
 - **Porte-avions** (`porteavions.js`) : au large de Nice, avec le Rafale ou le F/A-18. Une catapulte lance l'avion, et une
   crosse accroche l'un des trois câbles à l'arrivée. Câble manqué : remets les gaz et recommence. Le navire est inventé, et sa
   position aussi : les vrais porte-avions ne la donnent pas.
@@ -523,9 +526,13 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
 - **Virages** : pencher l'avion avec `← →`, lâcher : il tourne tout seul en gardant sa hauteur. Garder `↑` serre le virage :
   l'avion se penche juste assez pour rester à la même altitude, jusqu'à 85° et 9 g pour un avion de combat, 67° et 2,5 g pour
   un avion de ligne. Il penche d'abord, et la charge monte avec l'inclinaison, comme avec un vrai pilote. Quand on lâche, un
-  avion de combat reste penché (70° au plus) et continue de tourner ; les autres reprennent l'inclinaison de départ. Une petite
+  avion de combat reste penché (70° au plus) et continue de tourner ; les autres reprennent l'inclinaison de départ. Pour passer
+  d'un virage à l'autre, un avion de combat se décharge au milieu, puis tire de l'autre côté. Une petite
   correction `← →` pendant qu'on tire est respectée. Avec l'aide, un avion de combat qui ralentit tire un peu moins fort, pour
   garder de l'élan. Ailes à plat, `↑` fait toujours monter. La caméra de dehors a du poids : elle tourne et s'arrête en douceur.
+- **Montées et descentes d'un avion de combat** : `↑ ↓` règlent la vitesse du nez. On lâche : le nez ralentit en douceur et reste
+  où il pointe, puis la trajectoire le rattrape en une ou deux secondes. L'avion garde ensuite cette pente. Près de la limite
+  de l'aile ou des 9 g, le nez ralentit peu à peu au lieu de buter.
 - **Sans le contrôle total**, l'avion se remet à plat tout seul et ne penche pas trop. Un avion de combat penche à 80° en une
   seconde, puis tire jusqu'à 5,6 g quand on garde `← →`, et jusqu'à 9 g si l'on ajoute `↑`.
 - **Aide au pilotage** (allumée au départ) : elle garde la vitesse et adoucit le contact avec la piste. Au décollage,
@@ -802,7 +809,7 @@ public/trafic.js      les vrais avions autour de toi au simulateur
 public/sensations.js  la vapeur, les filets, le mur du son, les embruns et la fumée des pneus
 public/porteavions.js  le porte-avions du simulateur : navire, catapulte et câbles d'arrêt
 public/altiport.js   l'altiport de Megève : piste, chalet, hangars, télésiège
-public/defis.js      les douze défis du simulateur et leurs étoiles
+public/defis.js      les douze défis du simulateur, leurs trois niveaux et leurs étoiles
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
 public/flotte.js     la liste des avions du hangar et du simulateur
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations

@@ -28,7 +28,7 @@ window.SIMULATEUR = (function () {
   // ---------------------------------------------------------------------
   // Choix, gardés dans le navigateur
   // ---------------------------------------------------------------------
-  const choix = { avion: 'narrow', peinture: '', aero: 'LFMN', bout: '', mode: 'sol', vent: 'reel', temps: 'reel', heure: 'reel', aide: true, libre: true, inverse: false, son: true };
+  const choix = { avion: 'narrow', peinture: '', aero: 'LFMN', bout: '', mode: 'sol', niveau: 0, vent: 'reel', temps: 'reel', heure: 'reel', aide: true, libre: true, inverse: false, son: true };
   try { Object.assign(choix, JSON.parse(localStorage.getItem('radar-simu') || '{}')); } catch { /* choix illisibles : valeurs de départ */ }
   // Un défi impose le ciel, l'heure et le vent : les choix de la personne sont mis de côté, puis rendus
   let avantDefi = null, defi = null; // defi : le défi en cours (defis.js)
@@ -99,6 +99,7 @@ window.SIMULATEUR = (function () {
     return T(ventDe(m, axe));
   }
   function ventDe(m, axe) {
+    if (depart?.defi?.souffle) { const [cote, vit, raf, turb] = depart.defi.souffle; return { dir: (axe + cote + 360) % 360, vit, raf, turb, nom: vit > 17 ? 'Vent fort' : 'Vent' }; } // un défi peut choisir son vent
     if (choix.vent === 'fort') return { dir: (axe + (Math.random() > 0.5 ? 55 : -55) + 360) % 360, vit: 24, raf: 36, turb: 0.5, nom: 'Vent fort' };
     if (choix.vent === 'reel') {
       if (m && Number.isFinite(m.wspd)) {
@@ -157,10 +158,12 @@ window.SIMULATEUR = (function () {
   const monde = {
     bouge(v, est, nord) { const s = O.perMetre(O.latOf(v.y)); v.x += est * s; v.y = clamp(v.y - nord * s, 0.02, 0.98); },
     sol(x, y) {
-      const fin = h12(x, y), h0 = fin ?? O.groundAt(x, y) ?? dernierSol;
+      const fin = h12(x, y); let h0 = fin ?? O.groundAt(x, y) ?? dernierSol;
       dernierSol = h0;
       const d = 14 * O.perMetre(O.latOf(y)), g = (a, b) => (h12(a, b) ?? h0);
-      let r = { h: h0, pente: fin == null ? [0, 0] : [(g(x + d, y) - g(x - d, y)) / 28, (g(x, y - d) - g(x, y + d)) / 28], piste: null, eau: h0 === 0 || Boolean(ville?.eau(x, y)), proche: false };
+      const eau = h0 === 0 || Boolean(ville?.eau(x, y));
+      if (eau && h0 < 6) h0 = 0; // l'eau est plate : le relief garde parfois la bosse d'un quai ou d'un bateau
+      let r = { h: h0, pente: fin == null || eau ? [0, 0] : [(g(x + d, y) - g(x - d, y)) / 28, (g(x, y - d) - g(x, y + d)) / 28], piste: null, eau, proche: false };
       for (const { pistes } of decors.values()) for (const p of pistes) {
         if (!p.k) continue;
         if (p.pont) { const q = solPont(p, x, y); if (q) return q; continue; }
@@ -340,7 +343,8 @@ window.SIMULATEUR = (function () {
     Object.assign(p, { groupe: g, feux: M, geoFeux: G, jette });
     return g;
   }
-  const pente = (p) => (p.pont ? PORTEAVIONS.PENTE : 3); // pente d'approche, en degrés
+  const plane = () => Boolean(depart?.defi?.panne); // défi « moteur coupé » : l'approche se fait en planant, donc plus raide et plus près
+  const pente = (p) => (p.pont ? PORTEAVIONS.PENTE : plane() ? 7 : 3); // pente d'approche, en degrés
   const vise = (p) => (p.pont ? PORTEAVIONS.VISE : p.L > 1800 ? 300 : p.L > 1000 ? 180 : 70); // où l'on vise, en mètres après l'entrée de piste
   let imgBitume = null;
   function bitume() {
@@ -491,8 +495,8 @@ window.SIMULATEUR = (function () {
     const { p, sens } = cible, s = sens ? -1 : 1, [u, c] = local(p, vol.x, vol.y), seuil = (sens ? p.L : 0) + s * p.seuils[sens], u0 = seuil + s * vise(p);
     const d = s * (u0 - u), h = vol.z - vol.a.pattes - hauteur(p, u0), axe = sens ? (p.axe + 180) % 360 : p.axe;
     // En face de la piste : viser la piste. Sinon, faire le tour : s'éloigner jusqu'à un point dans l'axe, puis revenir
-    const loin = Math.hypot(d, c), tourne = Math.abs(ecart(vol.cap, axe)), angle = Math.atan2(h, Math.max(1, d)) / RAD, D = Math.min(9000, 3500 + vol.a.vref * 35);
-    const enFace = d > 0 && Math.abs(c) < d * 0.28 && tourne < 70 && (angle < 7 || d < 700) || d > -p.L * 0.5 && d <= 0 && h < 45 && tourne < 30 && Math.abs(c) < p.larg * 1.5, assez = d > D * (tourne < 90 ? 0.45 : 0.8);
+    const loin = Math.hypot(d, c), tourne = Math.abs(ecart(vol.cap, axe)), angle = Math.atan2(h, Math.max(1, d)) / RAD, D = plane() ? 1500 : Math.min(9000, 3500 + vol.a.vref * 35);
+    const enFace = d > 0 && Math.abs(c) < d * 0.28 && tourne < 70 && (angle < (plane() ? 16 : 7) || d < 700) || d > -p.L * 0.5 && d <= 0 && h < 45 && tourne < 30 && Math.abs(c) < p.larg * 1.5, assez = d > D * (tourne < 90 ? 0.45 : 0.8);
     const [tx, ty] = enFace && (d < 1500 || Math.abs(c) < 40) ? point(p, u0) : point(p, u0 - s * (enFace || assez ? d * 0.6 : D));
     const cap = Math.atan2(tx - vol.x, -(ty - vol.y)) / RAD;
     return { p, d, cote: s * c, h, axe, loin, enFace, angle: angle - pente(p) + 3, bonne: hauteur(p, u0) + D * Math.tan(pente(p) * RAD), tourne: ecart(vol.cap, cap), seuil: s * (seuil - u) };
@@ -608,7 +612,8 @@ window.SIMULATEUR = (function () {
     axes: () => VOL.axes(vol),
     assiette: () => vol.th,
     vers: () => (vol.sol || vol.vsol < 20 ? vol.cap : vol.route), // en vol, la caméra regarde où l'avion va : par vent de travers, on le voit voler en crabe
-    sens: () => (vol.V > 25 && !vol.sol ? vol.f : vol.vsol > 6 ? [vol.vel[0] / vol.vsol, vol.vel[1] / vol.vsol, 0] : [Math.sin(vol.cap * RAD), Math.cos(vol.cap * RAD), 0]),
+    // Avion de combat : la caméra regarde un peu vers le nez, qui part avant la trajectoire. Le paysage bouge dès qu'on touche au manche
+    sens: () => (vol.V > 25 && !vol.sol ? versNez.k > 0.01 ? vol.f.map((q, i) => lerp(q, vol.ax[0][i], versNez.k)) : vol.f : vol.vsol > 6 ? [vol.vel[0] / vol.vsol, vol.vel[1] / vol.vsol, 0] : [Math.sin(vol.cap * RAD), Math.cos(vol.cap * RAD), 0]),
     champ: () => (FOV = lerp(FOV, 37 + 9 * doux(130, 330, vol.V) + 3 * FL, 0.04)), // plus on va vite, plus le champ s'élargit
     penche: () => (vol.sol ? 0.16 : vol.a.g > 5 ? lerp(0.24, 0.78, doux(1.4, 6, Math.abs(vol.n))) : lerp(0.16, 0.4, doux(1.05, 2, Math.abs(vol.n)))), // l'horizon penche avec l'avion, surtout quand il serre son virage
     regime: () => Math.max(vol.N, vol.inverse * 0.75),
@@ -648,11 +653,12 @@ window.SIMULATEUR = (function () {
   const motsDuCiel = (c) => METEO3D.decris(c, (h) => vAlt(Math.round(h / FT / 100) * 100)[0]);
   const prochePort = () => { const lat = O.latOf(vol.y), lon = O.lonOf(vol.x); return aeros.filter((a) => a.taille >= 2 && Math.abs(a.lat - lat) < 1).map((a) => [metres(lat, lon, a.lat, a.lon), a]).filter(([d]) => d < 90000).sort((x, y) => x[0] - y[0])[0]?.[1] || null; };
   let pieces = null; // gouvernes.js : volets, ailerons, amortisseurs…
-  const TETE = { p: [0, 0, 0], v: [0, 0, 0] }, recule = [0, 0, 0];
+  const TETE = { p: [0, 0, 0], v: [0, 0, 0] }, recule = [0, 0, 0], versNez = { k: 0 };
   function sensations(dt) {
     if (!dt) { TETE.p.fill(0); TETE.v.fill(0); recule.fill(0); return; }
     const veut = [vol.gy * 0.05, clamp(1 - vol.g, -4, 2) * 0.028, -clamp(vol.gx, -1, 1.5) * 0.06], n = Math.max(1, Math.ceil(dt * 60)), h = dt / n;
     for (let k = 0; k < n; k++) for (let i = 0; i < 3; i++) { TETE.v[i] += ((veut[i] - TETE.p[i]) * 90 - TETE.v[i] * 13) * h; TETE.p[i] = clamp(TETE.p[i] + TETE.v[i] * h, -0.12, 0.12); }
+    versNez.k += ((vol.franc && vol.a.g > 5 ? 0.4 : 0) - versNez.k) * part(dt, 0.6);
     const [F, R, U] = vol.ax, k = 0.22 * 9.81;
     for (let i = 0; i < 3; i++) recule[i] += (-k * (vol.gx * F[i] + vol.gy * R[i] + vol.g * U[i] - (i === 2 ? 1 : 0)) - recule[i]) * part(dt, 0.45);
     const l = Math.hypot(...recule), max = O.taille() * 0.3; if (l > max) for (let i = 0; i < 3; i++) recule[i] *= max / l;
@@ -777,11 +783,11 @@ window.SIMULATEUR = (function () {
     const analogue = doigt.on || M.on && Boolean(M.x || M.y); if (analogue && !doigt.on) { x = M.x; y = M.y; } // sur une manette, tirer vers soi fait monter, comme sur un avion
     // Sans l'aide, une touche tapée donne un petit coup de manche ; il faut la garder pour aller jusqu'au bout
     // Un chasseur lancé à pleine vitesse répond très fort : là aussi, un petit appui donne un petit mouvement
-    if (!analogue && choix.aide && vol.a.g > 5) { tenu.y = y ? tenu.y + dt : 0; y *= clamp((y > 0 ? clamp(60 / Math.max(vol.V, 1), 0.2, 1) : 0.75) + tenu.y * 1.1, 0, 1);
+    if (!analogue && choix.aide && vol.a.g > 5) { tenu.y = y ? tenu.y + dt : 0; y *= vol.franc ? clamp(0.45 + tenu.y * 2.2, 0, 1) : clamp((y > 0 ? clamp(60 / Math.max(vol.V, 1), 0.2, 1) : 0.75) + tenu.y * 1.1, 0, 1);
       tenu.x = x ? (Math.sign(x) === tenu.cote ? tenu.x + dt : 0) : 0; tenu.cote = Math.sign(x); if (vol.franc) x *= clamp((vol.a.g > 5 ? 0.3 : 0.55) + tenu.x * 1.8, 0, 1); else if (vol.trainK < 0.5 && x * vol.roulis > -25) x *= clamp(0.4 + tenu.x * 2.4, 0, 1); }
     if (!analogue && !choix.aide) { tenu.x = x ? tenu.x + dt : 0; tenu.y = y ? tenu.y + dt : 0; x *= clamp(0.35 + tenu.x * 0.8, 0, 1); y *= clamp(0.35 + tenu.y * 0.65, 0, 1); }
     const vite = part(dt, analogue ? 0.05 : choix.aide ? 0.12 : 0.15);
-    vol.sx += (x - vol.sx) * (vol.franc && !x ? part(dt, 0.05) : vite); vol.sy += (y - vol.sy) * vite;
+    vol.sx += (x - vol.sx) * (vol.franc && !x ? part(dt, 0.05) : vite); vol.sy += (y - vol.sy) * (vol.franc && !y && vol.a.g > 5 ? part(dt, 0.06) : vite);
     if (!x && Math.abs(vol.sx) < 0.03) vol.sx = 0;
     if (!y && Math.abs(vol.sy) < 0.03) vol.sy = 0;
     const g = (k('KeyW', 'PageUp', 'NumpadAdd') ? 1 : 0) - (k('KeyS', 'PageDown', 'NumpadSubtract') ? 1 : 0) || M.g;
@@ -973,14 +979,18 @@ window.SIMULATEUR = (function () {
     const { n, buts, record } = DEFIS.juge(defi, rate ? { passes: 0, ras: 0, monte: false } : { piste: Boolean(bonne), ...(bonne ? { cote: bilan.cote ?? 99, seuil: bilan.seuil ?? -1, brin: bilan.pont?.i ?? null } : {}), ...(c && (bonne || vol.amerri) ? { descente: Math.max(0, c.descente), roulis: c.roulis } : {}), amerri: Boolean(vol.amerri) });
     defi.fini = true; bilan = { arret: true };
     if (n) { bruits.ding(880); setTimeout(() => bruits.ding(1174), 140); if (n === 3) setTimeout(() => bruits.ding(1480), 280); }
-    const b = (a, t, on) => `<button type="button" ${on ? 'class="sm-oui"' : ''} data-a="${a}">${t}</button>`, suite = DEFIS.suivant(defi.d);
+    const b = (a, t, on) => `<button type="button" ${on ? 'class="sm-oui"' : ''} data-a="${a}">${t}</button>`, suite = DEFIS.suivant(defi.d), dur = DEFIS.plusDur(defi.d), nomNiveau = (d) => DEFIS.NIVEAUX[d.niveau].toLowerCase();
+    // Trois étoiles : on propose d'abord le même défi en plus dur ; sinon, d'abord le défi suivant
+    const parfait = n === 3 && Boolean(dur), choixApres = [b('suivant', `Défi suivant : ${esc(suite.nom)}${suite.niveau !== defi.d.niveau ? `, niveau ${nomNiveau(suite)}` : ''}`, !parfait), ...(dur ? [b('plusdur', `Le même, niveau ${nomNiveau(dur)}`, parfait)] : [])]; if (parfait) choixApres.reverse();
     ui.bilan.innerHTML = `${etoiles3(n)}<h2>${rate ? esc(rate) : ['Pas cette fois', 'Défi réussi', 'Très beau vol', 'Défi parfait'][n]}</h2>${pourquoi ? `<p>${esc(pourquoi)}</p>` : ''}
       <ul class="sm-buts">${buts.map((q) => `<li class="${q.ok ? 'on' : ''}"><i>★</i><span>${esc(q.t)}</span>${!rate && q.v ? `<b>${esc(q.v)}</b>` : ''}</li>`).join('')}</ul>${n && record ? '<p class="sm-petit">C\'est ton meilleur résultat sur ce défi.</p>' : ''}
-      <div class="sm-choix">${n ? b('suivant', `Défi suivant : ${esc(suite.nom)}`, true) + b('recommence', 'Recommencer') : b('recommence', 'Recommencer', true)}${b('choisir', 'Tous les défis')}</div>`;
+      <div class="sm-choix">${n ? choixApres.join('') + b('recommence', 'Recommencer') : b('recommence', 'Recommencer', true)}${b('choisir', 'Tous les défis')}</div>`;
     ui.bilan.hidden = false; ui.bilan.querySelector('button').focus({ preventScroll: true });
   }
-  function lanceDefi(id) {
-    const D = window.DEFIS?.LISTE.find((q) => q.id === id), a = D && parCode?.get(D.aero); if (!a) return;
+  function autreDefi(d) { choix.niveau = d.niveau; garde(); lanceDefi(d.id, d.niveau); }
+  const niveauVu = () => (DEFIS.NIVEAUX[choix.niveau] ? choix.niveau : 0);
+  function lanceDefi(id, n = 0) {
+    const D = window.DEFIS?.prends(id, n), a = D && parCode?.get(D.aero); if (!a) return;
     const p = avionDe(D.avion), peinture = D.peinture || p.paint;
     lance({ modele: p.id, nom: p.name, type: p.type, shape: SHAPES.shapeOf({ t: p.type }), peinture, habille: habilleur(p, peinture), a, bout: boutDe(a, D.bout), choisi: Boolean(D.bout), mode: D.mode, defi: D });
   }
@@ -1021,6 +1031,14 @@ window.SIMULATEUR = (function () {
     if (vol.cata) return vol.cata.etat === 'pret' ? `Mets les gaz à fond : ${touche('maintiens Z', 'pousse la manette de gauche vers le haut')}. La catapulte part toute seule` : vol.cata.etat === 'compte' ? 'Accroche-toi : la catapulte va partir' : '';
     if (vol.brin) return '';
     if (vol.amerri) return '';
+    if (vol.panne && !vol.sol && plane()) { // planer jusqu'à la piste : la hauteur qui reste, comparée à la distance
+      const q = versPiste(), p = q ? Math.atan2(q.h, Math.max(q.loin, 1)) / RAD : 7;
+      if (vol.h < 12) return choix.aide ? 'Laisse l\'avion se poser, garde-le bien au milieu' : 'Lève doucement le nez pour arrondir';
+      if (vol.vi < a.vref * 0.88) return `Baisse un peu le nez : garde plus de ${vKt(a.vref * 0.92)}`;
+      if (p < 6) return 'Tu es bas : va tout droit vers la piste, sans volets';
+      if (p > 9.5) return vol.h > 350 && !q?.enFace ? 'Tu as de la marge : fais un détour avant de t\'aligner' : `Trop haut : sors les volets${touche(' : F', '')}, ou zigzague un peu`;
+      return q?.enFace ? 'Bonne hauteur. Suis les cadres bleus' : 'Bonne hauteur : suis la flèche vers la piste';
+    }
     if (vol.panne && !vol.sol) {
       if (vol.train) return `Rentre le train${touche(' : G', '')} : sur l'eau, il ferait basculer l'avion`;
       if (vol.h < 60) return choix.aide ? 'Ailes bien à plat, et laisse l\'avion se poser' : 'Lève doucement le nez, ailes bien à plat';
@@ -1116,7 +1134,7 @@ window.SIMULATEUR = (function () {
     const q = (s) => r.querySelector(s);
     ui = { r, val: (k) => q(`[data-v="${k}"]`), sub: (k) => q(`[data-s="${k}"]`), voile: q('.sm-voile'), piste: q('.sm-piste'), alerte: q('.sm-alerte'), conseil: q('.sm-conseil'), gaz: q('.sm-gaz'), horizon: q('.sm-horizon'), manche: q('.sm-manche'), pret: q('.sm-pret'),
       bilan: q('.sm-bilan'), pause: q('.sm-pause'), b: (a) => q(`[data-a="${a}"]`), vols: q('.sm-volets small'), vz: q('[data-l="vz"]') };
-    const faire = { plat: aPlat, vue: changeVue, regard: regarde, son: coupeSon, pause: () => mettrePause(true), auto: vitesseAuto, vmoins: () => volets(-1), vplus: () => volets(1), train, guide, recommence: () => lance(depart), choisir: () => { quitte(true); ouvre(); }, quitte: () => quitte(), suivant: () => lanceDefi(DEFIS.suivant(defi.d).id), reprends: () => mettrePause(false), repars: () => { bilan = null; ui.bilan.hidden = true; vol.volets = 1; demiTour(); } };
+    const faire = { plat: aPlat, vue: changeVue, regard: regarde, son: coupeSon, pause: () => mettrePause(true), auto: vitesseAuto, vmoins: () => volets(-1), vplus: () => volets(1), train, guide, recommence: () => lance(depart), choisir: () => { quitte(true); ouvre(); }, quitte: () => quitte(), suivant: () => autreDefi(DEFIS.suivant(defi.d)), plusdur: () => autreDefi(DEFIS.plusDur(defi.d)), reprends: () => mettrePause(false), repars: () => { bilan = null; ui.bilan.hidden = true; vol.volets = 1; demiTour(); } };
     r.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && faire[b.dataset.a]) { faire[b.dataset.a](); if (e.detail) b.blur(); } });
     r.addEventListener('input', (e) => { const c = e.target.dataset.o; if (c) { choix[c] = e.target.checked; garde(); } });
     ui.pause.addEventListener('click', (e) => { const b = e.target.closest('[data-t], [data-h]'); if (b && prendsTemps(b)) { marqueTemps(ui.pause); changeTemps(); } });
@@ -1323,7 +1341,7 @@ window.SIMULATEUR = (function () {
     if (mode !== 'sol') v.auto = Math.round(o.vitesse * Math.sqrt(VOL.densite(o.z)) / KT);
     if (v.sol) v.z = hauteur(p, bout) + v.a.pattes;
     if (o.catapulte) { const { L } = PORTEAVIONS.CATA, V = Math.max(v.a.vr * 1.14, v.a.vref * 1.16) * KT - air.vit * KT * 0.95; v.cata = { etat: 'pret', t: 0, d: 0, V, A: (V * V) / (2 * L) }; v.bloque = true; } // vitesse au bout du rail : de quoi voler, vent de face compris
-    if (depart.defi?.sorte === 'eau') { v.panne = true; v.auto = null; v.N = v.gaz = 0; }
+    if (depart.defi?.sorte === 'eau' || depart.defi?.panne) { v.panne = true; v.auto = null; v.N = v.gaz = 0; }
     vol = v;
   }
 
@@ -1367,7 +1385,7 @@ window.SIMULATEUR = (function () {
         const D = d.mode === 'approche' ? await finale(p, sens, VOL.fiche(d.modele)) : 0;
         if (my !== tour) return;
         place(p, sens, d.mode, D);
-        if (d.mode === 'approche') { viser(d.a, p, sens); cible.montre = true; }
+        if (d.mode === 'approche' || d.defi?.sorte === 'pose') { viser(d.a, p, sens); cible.montre = true; }
       }
       bilan = null;
       const lat = O.latOf(vol.y), lon = O.lonOf(vol.x);
@@ -1397,7 +1415,7 @@ window.SIMULATEUR = (function () {
       voile(null); enVol = true; vif = 0; reveille(9000); ditTrafic = false;
       const vu = d.meteo?.nom && d.meteo.ciel ? motsDuCiel(d.meteo.ciel) : '', phrase = vu ? `${vu[0].toUpperCase()}${vu.slice(1)}. ` : '';
       if (d.meteo?.nom && (d.meteo.vit >= 3 || (choix.vent === 'reel' && !d.meteo.vit))) dis(phrase + (d.meteo.vit >= 3 ? `${d.meteo.nom} : ${vSpeed(d.meteo.vit)[0]}, vient ${duQuoi(d.meteo.dir)}${d.meteo.raf > d.meteo.vit + 4 ? `, rafales à ${vSpeed(d.meteo.raf)[0]}` : ''}` : `${d.meteo.nom}`), 8); else if (phrase) dis(phrase, 6);
-      if (defi) { ui.pret.hidden = false; ui.pret.innerHTML = `<b>${esc(defi.d.nom)}</b><ul class="sm-buts">${defi.d.buts.map((q) => `<li class="on"><i>★</i><span>${esc(q.t)}</span></li>`).join('')}</ul><span>${touche('Appuie sur une touche', 'Touche l\'écran')} pour commencer</span>`; } else if (attente) { ui.pret.hidden = false; ui.pret.innerHTML = `<b>${d.direct ? `${esc(d.nom)} : à toi les commandes` : d.mode === 'approche' ? 'Tu es en approche' : 'Tu es en vol'}</b><span>${touche('Appuie sur une touche', 'Touche l\'écran')} pour commencer</span>`; }
+      if (defi) { ui.pret.hidden = false; ui.pret.innerHTML = `<b>${esc(defi.d.nom)}</b><small>Niveau ${DEFIS.NIVEAUX[defi.d.niveau].toLowerCase()}</small><ul class="sm-buts">${defi.d.buts.map((q) => `<li class="on"><i>★</i><span>${esc(q.t)}</span></li>`).join('')}</ul><span>${touche('Appuie sur une touche', 'Touche l\'écran')} pour commencer</span>`; } else if (attente) { ui.pret.hidden = false; ui.pret.innerHTML = `<b>${d.direct ? `${esc(d.nom)} : à toi les commandes` : d.mode === 'approche' ? 'Tu es en approche' : 'Tu es en vol'}</b><span>${touche('Appuie sur une touche', 'Touche l\'écran')} pour commencer</span>`; }
     } catch (e) {
       console.warn('Simulateur impossible :', e);
       if (my !== tour) return;
@@ -1485,8 +1503,9 @@ window.SIMULATEUR = (function () {
       if (!b) return;
       if (b.classList.contains('su-x')) return quitte();
       if (b.classList.contains('su-go')) return aller();
-      if (b.dataset.defi) return lanceDefi(b.dataset.defi);
+      if (b.dataset.defi) return lanceDefi(b.dataset.defi, niveauVu());
       if (b.dataset.g) choix.onglet = b.dataset.g;
+      else if (b.dataset.niv) choix.niveau = +b.dataset.niv;
       else if (b.dataset.id) { choix.avion = b.dataset.id; choix.peinture = ''; }
       else if (b.dataset.c) { choix.aero = b.dataset.c; choix.bout = ''; choisi = false; q('#su-q').value = ''; q('.su-liste').hidden = true; }
       else if (b.dataset.m) { choix.mode = b.dataset.m; if (!choisi) choix.bout = ''; }
@@ -1533,8 +1552,9 @@ window.SIMULATEUR = (function () {
     for (const b of page.querySelectorAll('[data-g]')) { const o = (b.dataset.g === 'defis') === on; b.classList.toggle('on', o); b.setAttribute('aria-pressed', o); }
     q('.su-onglets').hidden = !window.DEFIS; q('.su-defis').hidden = !on; q('.su-corps').hidden = q('.su footer').hidden = on;
     if (!on) return;
-    const r = DEFIS.lis(), carte = (d) => { const p = avionDe(d.avion), { e = 0, t } = r[d.id] || {}; return `<button type="button" data-defi="${d.id}"><span class="ic">${SHAPES.svgOf(SHAPES.shapeOf({ t: p.type }))}</span><b>${esc(d.nom)}</b><i aria-label="${e} étoile${e > 1 ? 's' : ''} sur 3">${[1, 2, 3].map((i) => `<u class="${i <= e ? 'on' : ''}">★</u>`).join('')}</i><small>${esc(d.lieu)} · ${esc(p.name.replace(/^(Airbus|Boeing|Daher) /, ''))}</small><span class="su-dt">${esc(d.texte)}</span>${t ? `<small class="su-rec">Meilleur temps : ${DEFIS.temps(t)}</small>` : ''}</button>`; };
-    q('.su-defis').innerHTML = `<p class="su-total"><b>${DEFIS.total()}</b> étoile${DEFIS.total() > 1 ? 's' : ''} sur ${DEFIS.LISTE.length * 3}. Chaque défi a trois buts, un par étoile.</p><div class="su-cartes">${DEFIS.LISTE.map(carte).join('')}</div><div class="su-opts">${reglages()}</div>`;
+    const r = DEFIS.lis(), n = niveauVu(), T = DEFIS.TOUS[n], carte = (d) => { const p = avionDe(d.avion), { e = 0, t } = r[d.cle] || {}; return `<button type="button" data-defi="${d.id}"><span class="ic">${SHAPES.svgOf(SHAPES.shapeOf({ t: p.type }))}</span><b>${esc(d.nom)}</b><i aria-label="${e} étoile${e > 1 ? 's' : ''} sur 3">${[1, 2, 3].map((i) => `<u class="${i <= e ? 'on' : ''}">★</u>`).join('')}</i><small>${esc(d.lieu)} · ${esc(p.name.replace(/^(Airbus|Boeing|Daher) /, ''))}</small><span class="su-dt">${esc(d.texte)}</span>${t ? `<small class="su-rec">Meilleur temps : ${DEFIS.temps(t)}</small>` : ''}</button>`; };
+    const tout = DEFIS.total(), niveau = (nom, i) => { const k = DEFIS.total(i); return `<button type="button" data-niv="${i}" class="${i === n ? 'on' : ''}" aria-pressed="${i === n}">${nom}<small aria-label="${k} étoile${k > 1 ? 's' : ''} sur ${DEFIS.TOUS[i].length * 3}">★ ${k}/${DEFIS.TOUS[i].length * 3}</small></button>`; };
+    q('.su-defis').innerHTML = `<div class="v3d-seg su-mode su-niveaux" role="group" aria-label="Niveau">${DEFIS.NIVEAUX.map(niveau).join('')}</div><p class="su-total"><b>${tout}</b> étoile${tout > 1 ? 's' : ''} sur ${DEFIS.TOUS.flat().length * 3}. ${['Chaque défi a trois buts, un par étoile.', 'Les mêmes défis, avec plus de vent, d\'autres avions et d\'autres parcours.', 'Panne, nuit, orage, brouillard : le même défi, dans les pires conditions.'][n]}</p><div class="su-cartes">${T.map(carte).join('')}</div><div class="su-opts">${reglages()}</div>`;
   }
   const duQuoi = (c) => ['du nord', 'du nord-est', 'de l\'est', 'du sud-est', 'du sud', 'du sud-ouest', 'de l\'ouest', 'du nord-ouest'][Math.round(c / 45) % 8];
   const versQuoi = (c) => ['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'][Math.round(c / 45) % 8];

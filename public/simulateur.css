@@ -69,6 +69,7 @@ body.simu-page { overflow: hidden; }
 /* Défis */
 .su [hidden] { display: none !important; }
 .su-onglets { width: min(320px, 100%); margin: 0 0 20px; }
+.su-niveaux { width: min(480px, 100%); margin: 0 0 14px; } .su-niveaux button { height: 46px; } .su-niveaux button small { display: block; font: 500 12px var(--mono); opacity: .75; }
 .su-total { margin: 0 0 14px; font-size: 14px; color: var(--text-2); } .su-total b { color: var(--accent-text, var(--accent)); font: 600 17px var(--mono); }
 .su-cartes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .su-cartes button { display: grid; grid-template-columns: 40px 1fr auto; gap: 1px 12px; align-content: start; padding: 13px 14px; border: 1px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
@@ -144,7 +145,7 @@ body.simu-page { overflow: hidden; }
 .sm-manche { position: absolute; right: 18px; bottom: calc(30px + var(--safe-b)); width: 138px; height: 138px; border-radius: 50%; background: var(--fond); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.18); pointer-events: auto; touch-action: none; display: none; }
 .sm-manche i { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px; border-radius: 50%; background: #eef2f6; box-shadow: 0 3px 12px rgba(0,0,0,.45); }
 .sm-pret { position: absolute; inset: 0; border: 0; background: rgba(8,11,15,.38); display: grid; place-content: center; justify-items: center; gap: 6px; cursor: pointer; pointer-events: auto; }
-.sm-pret b { font-size: 26px; font-weight: 600; } .sm-pret span { font-size: 15px; color: #d5dce4; }
+.sm-pret b { font-size: 26px; font-weight: 600; } .sm-pret span { font-size: 15px; color: #d5dce4; } .sm-pret small { font-size: 14px; color: #f4c430; }
 .sm-carte { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; padding: 22px; box-sizing: border-box; border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgba(0,0,0,.5); pointer-events: auto; }
 .sm-carte h2 { margin: 0 0 10px; font-size: 20px; font-weight: 600; }
 .sm-carte p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
