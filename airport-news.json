@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30T00:24:15+01:00",
+  "updated": "2026-12-30T15:46:07+01:00",
   "airports": {
     "EBBR": [
       {
@@ -63,9 +63,9 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-29T05:02:00+00:00",
+        "date": "2026-12-30T10:45:00+00:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "Les hôtesses et stewards d'easyJet font grève. Selon la presse, 175 vols sont déjà annulés au Portugal ; le service minimum protège 118 des 293 vols prévus à Lisbonne et Porto.",
+        "summary": "La grève a commencé. easyJet a annulé 280 vols à l'avance et pense assurer environ 61 % de ses vols prévus au Portugal.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/easyjet-cabin-crew-strike-at-lisbon-porto-and-faro-30-dec3-jan-2026-12-30/",
         "severity": 2,
@@ -107,52 +107,16 @@
         "end": "2027-01-20T23:59:00+04:00"
       }
     ],
-    "KJFK": [
+    "KMIA": [
       {
-        "date": "2026-12-28T16:55:00-05:00",
-        "title": "New York-JFK : tempête, plus de 120 vols annulés lundi",
-        "summary": "Chiffre de lundi midi, heure locale. JFK est l'un des aéroports les plus touchés. La tempête s'éloigne, mais des retards restent possibles mardi.",
-        "source": "Weather.com",
-        "url": "https://weather.com/2026/12/28/news/weather/liveblogs/east-coast-noreaster-updates",
-        "severity": 2,
-        "start": "2026-12-28T00:00:00-05:00",
-        "end": "2026-12-29T23:59:00-05:00"
-      }
-    ],
-    "KEWR": [
-      {
-        "date": "2026-12-28T12:00:00+00:00",
-        "title": "Newark : tempête, 14 vols annulés et 30 retardés lundi matin",
-        "summary": "Chiffre de lundi matin, heure locale. La tempête s'éloigne, mais des retards restent possibles mardi.",
-        "source": "RusTourismNews",
-        "url": "https://www.rustourismnews.com/2026/12/28/laguardia-jfk-and-newark-airports-face-major-holiday-flight-disruption/",
+        "date": "2026-12-29T23:01:00+00:00",
+        "title": "Miami : vols vers Cuba annulés après les frappes américaines sur La Havane",
+        "summary": "American Airlines suspend ses vols vers Cuba jusqu'au 1er janvier et espère reprendre le 2. L'interdiction de survol américaine ne concerne plus que l'est de l'île.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/flights-to-cuba-cancelled-after-us-strikes-on-havana-2026-12-28/",
         "severity": 1,
         "start": "2026-12-28T00:00:00-05:00",
-        "end": "2026-12-29T23:59:00-05:00"
-      }
-    ],
-    "KLGA": [
-      {
-        "date": "2026-12-28T16:55:00-05:00",
-        "title": "LaGuardia : tempête, plus de 180 vols annulés lundi",
-        "summary": "Chiffre de lundi midi, heure locale. LaGuardia est l'un des aéroports les plus touchés. La tempête s'éloigne, mais des retards restent possibles mardi.",
-        "source": "Weather.com",
-        "url": "https://weather.com/2026/12/28/news/weather/liveblogs/east-coast-noreaster-updates",
-        "severity": 2,
-        "start": "2026-12-28T00:00:00-05:00",
-        "end": "2026-12-29T23:59:00-05:00"
-      }
-    ],
-    "KBOS": [
-      {
-        "date": "2026-12-28T12:00:00-05:00",
-        "title": "Boston : tempête, plus de 200 vols annulés lundi",
-        "summary": "Environ 200 autres vols étaient retardés en début de soirée. Delta, JetBlue et American permettent de changer de vol sans frais.",
-        "source": "Boston Globe",
-        "url": "https://www.bostonglobe.com/2026/12/28/metro/noreaster-boston-logan-flights-noreaster/",
-        "severity": 2,
-        "start": "2026-12-28T00:00:00-05:00",
-        "end": "2026-12-29T23:59:00-05:00"
+        "end": "2027-01-01T23:59:00-05:00"
       }
     ]
   }
