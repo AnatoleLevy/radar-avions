@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T11:54:40+01:00",
+  "updated": "2026-12-31T15:56:13+01:00",
   "airports": {
     "EBBR": [
       {
@@ -51,14 +51,14 @@
     ],
     "OEJN": [
       {
-        "date": "2026-12-14T06:41:20+03:00",
-        "title": "Djeddah : vols toujours annulés, surtout vers Riyad et Dammam",
-        "summary": "L'aéroport est ouvert. Air India ne revient pas avant le 31 décembre, et Riyadh Air suspend sa ligne Riyad-Djeddah jusqu'au 17 janvier. Etihad et IndiGo ont repris des vols.",
-        "source": "Time Out Jeddah",
-        "url": "https://www.timeoutjeddah.com/news/jeddah-airport-flight-cancellations",
+        "date": "2026-12-31T05:01:00+00:00",
+        "title": "Djeddah : la ligne Riyad-Djeddah de Riyadh Air suspendue jusqu'au 17 janvier",
+        "summary": "La compagnie prévoit de reprendre cette ligne le 17 janvier, une date qui peut encore changer. La cause est la menace de missiles et de drones sur Riyad.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 1,
         "start": "2026-12-09T00:00:00+03:00",
-        "end": "2026-12-31T23:59:00+03:00"
+        "end": "2027-01-16T23:59:00+03:00"
       }
     ],
     "LPPT": [
@@ -110,7 +110,7 @@
     "KMIA": [
       {
         "date": "2026-12-31T05:01:00+00:00",
-        "title": "Miami : vols vers Cuba annulés après les frappes américaines sur La Havane",
+        "title": "Miami : vols American Airlines vers Cuba annulés après les frappes sur La Havane",
         "summary": "American Airlines suspend ses vols vers Cuba et espère reprendre le 2 janvier. La plus grande partie de l'espace aérien cubain est rouverte aux compagnies américaines, sauf l'est de l'île, fermé jusqu'au 1er janvier.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/flights-to-cuba-cancelled-after-us-strikes-on-havana-2026-12-28/",
