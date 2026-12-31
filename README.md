@@ -537,13 +537,14 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   au pilotage reprend la main : il suffit de rentrer le train pour retrouver tous les mouvements. Les lois de la physique
   restent : un avion de ligne perd de l'altitude dans un tonneau et n'a pas la puissance de finir un looping.
   Pour que les avions de combat répondent au doigt, leurs gouvernes de roulis sont plus fortes que les vraies dans ce mode.
-- **Virages** : pencher l'avion avec `← →`, lâcher : il tourne tout seul en gardant sa hauteur. Garder `↑` serre le virage :
-  l'avion se penche juste assez pour rester à la même altitude, jusqu'à 85° et 9 g pour un avion de combat, 67° et 2,5 g pour
-  un avion de ligne. Il penche d'abord, et la charge monte avec l'inclinaison, comme avec un vrai pilote. Quand on lâche, un
-  avion de combat reste penché (70° au plus) et continue de tourner ; les autres reprennent l'inclinaison de départ. Pour passer
-  d'un virage à l'autre, un avion de combat se décharge au milieu, puis tire de l'autre côté. Une petite
-  correction `← →` pendant qu'on tire est respectée. Avec l'aide, un avion de combat qui ralentit tire un peu moins fort, pour
-  garder de l'élan. Ailes à plat, `↑` fait toujours monter. La caméra de dehors a du poids : elle tourne et s'arrête en douceur.
+- **Virages** : c'est la portance qui tire l'avion du côté où il penche, comme en vrai. Pencher avec `← →`, puis garder `↑`.
+  L'inclinaison reste celle qu'on a donnée. Peu penché, tirer fait surtout monter en tournant ; presque sur la tranche, tirer
+  fait tourner, jusqu'à 9 g pour un avion de combat et 2,5 g pour un avion de ligne. L'aide corrige seulement un peu
+  l'inclinaison (22° au plus pour un avion de combat, 12° pour les autres), comme un pilote qui surveille l'horizon. Quand on lâche,
+  rien ne bouge tout seul : l'avion reste penché. Il garde sa hauteur sans qu'on tire jusqu'à 60° d'inclinaison (45° pour les autres) ;
+  au-delà, le nez descend. Virer serré coûte de la vitesse : à grand angle, l'aile d'un avion de combat freine très fort et
+  frémit. Les vitesses de virage ont été comparées à des chiffres publiés, souvent de seconde main : environ 21° par seconde tenus
+  au ras du sol pour un F-16, 22° pour un Rafale. La caméra de dehors a du poids : elle tourne et s'arrête en douceur.
 - **Montées et descentes d'un avion de combat** : `↑ ↓` règlent la vitesse du nez. On lâche : le nez ralentit en douceur et reste
   où il pointe, puis la trajectoire le rattrape en une ou deux secondes. L'avion garde ensuite cette pente. Près de la limite
   de l'aile ou des 9 g, le nez ralentit peu à peu au lieu de buter.
