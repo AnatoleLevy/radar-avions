@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Comparer les fonds de carte — Radar Avions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { overflow: auto; }
+    .wrap { max-width: 1400px; margin: 0 auto; padding: 24px 18px 60px; }
+    h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+    .intro { color: var(--text-2); margin: 0 0 18px; max-width: 80ch; }
+    .intro a { color: var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .card .m { height: 340px; background: #ccc; }
+    .card .m.dark-filter .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.86) saturate(.3); }
+    .card .m.dark-filter { background: #22231f; }
+    .card .info { padding: 10px 14px 12px; }
+    .card h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .card h2 .num { font: 500 12px var(--mono); color: var(--bg); background: var(--accent); border-radius: 5px; padding: 1px 6px; }
+    .card p { margin: 4px 0 0; font-size: 12.5px; color: var(--text-2); }
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .t { font-size: 11px; padding: 2px 7px; border-radius: 5px; background: var(--surface-3); color: var(--text-2); }
+    .t.ok { background: rgba(60,207,122,.15); color: #6fe0a0; }
+    .t.no { background: rgba(255,90,69,.12); color: #ff9a8c; }
+    #map-sync-note { font-size: 12px; color: var(--muted); margin: 0 0 12px; }
+    /* avions posés sur les aperçus */
+    .preview-plane { background: none; border: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Comparer les fonds de carte</h1>
+    <p class="intro">Chaque carte montre la même zone avec les avions réellement en vol en ce moment.
+      Les cartes sont synchronisées : déplacez ou zoomez sur l'une, toutes suivent.
+      Rien n'est encore changé dans l'application. <a href="./">← Retour à la carte</a></p>
+    <p id="map-sync-note">Chargement des avions…</p>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="shapes.js"></script>
+  <script>
+    const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+    const IGN = (layer, fmt) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=${fmt}`;
+    // Fonds proposés : nom, description, couches (fond + éventuellement noms), étiquettes
+    const BASEMAPS = [
+      { id: 'osmfr-dark', name: 'Actuel : OSM France assombri', desc: 'Votre fond actuel en mode sombre : la carte claire, inversée.',
+        layers: [['https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', { subdomains: 'abc' }]], darkFilter: true, planes: '#f4c430',
+        tags: [['Noms en français', 'ok'], ['Sombre', ''], ['Gratuit, sans clé', 'ok']] },
+      { id: 'osmfr', name: 'Actuel : OSM France clair', desc: 'Votre fond actuel en mode clair : détaillé, beaucoup d\'informations.',
+        layers: [['https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', { subdomains: 'abc' }]], planes: '#f4c430',
+        tags: [['Noms en français', 'ok'], ['Clair', ''], ['Gratuit, sans clé', 'ok']] },
+      { id: 'esri-light', name: 'Gris clair (Esri)', desc: 'Fond gris très clair et épuré : la carte s\'efface derrière les avions.',
+        layers: [[`${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {}], [`${ESRI}/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, {}]], planes: '#f4c430',
+        tags: [['Noms en anglais', 'no'], ['Clair', ''], ['Gratuit avec mention d\'Esri', 'ok']] },
+      { id: 'hot', name: 'Humanitaire (OSM France)', desc: 'Style plus coloré et contrasté, routes et villes bien visibles.',
+        layers: [['https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', { subdomains: 'abc' }]], planes: '#f4c430',
+        tags: [['Noms en langue locale', 'no'], ['Clair', ''], ['Gratuit, sans clé', 'ok']] },
+      { id: 'esri-sat', name: 'Satellite (Esri)', desc: 'Vue satellite réelle, avec les frontières et les noms de lieux par-dessus.',
+        layers: [[`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, {}], [`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, {}]], planes: '#f4c430',
+        tags: [['Noms en anglais', 'no'], ['Photo', ''], ['Gratuit avec mention d\'Esri', 'ok']] },
+      { id: 'esri-gray', name: 'Gris foncé (Esri)', desc: 'Fond gris anthracite très sobre, noms discrets.',
+        layers: [[`${ESRI}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {}], [`${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, {}]], planes: '#f4c430',
+        tags: [['Noms en anglais', 'no'], ['Sombre', ''], ['Gratuit avec mention d\'Esri', 'ok']] },
+      { id: 'ign-plan', name: 'Plan IGN (France)', desc: 'Carte officielle française : très soignée sur la France, plus simple ailleurs.',
+        layers: [[IGN('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png'), {}]], planes: '#f4c430',
+        tags: [['Noms en français', 'ok'], ['Clair', ''], ['Gratuit, sans clé (IGN)', 'ok']] },
+      { id: 'ign-photo', name: 'Photos aériennes IGN (France)', desc: 'Photos aériennes très détaillées de la France (pas de noms).',
+        layers: [[IGN('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg'), {}]], planes: '#f4c430',
+        tags: [['France uniquement', 'no'], ['Photo', ''], ['Gratuit, sans clé (IGN)', 'ok']] },
+      { id: 'topo', name: 'OpenTopoMap (relief)', desc: 'Relief, forêts et courbes de niveau : très « carte de randonnée ».',
+        layers: [['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { subdomains: 'abc' }]], planes: '#f4c430',
+        tags: [['Noms en langue locale', 'no'], ['Clair', ''], ['Gratuit, sans clé', 'ok']] },
+    ];
+
+    const grid = document.getElementById('grid');
+    const maps = [];
+    const START = [48.95, 2.45];
+    const ZOOM = 9;
+    BASEMAPS.forEach((b, i) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<div class="m${b.darkFilter ? ' dark-filter' : ''}" id="m-${b.id}"></div>
+        <div class="info"><h2><span class="num">${i + 1}</span>${b.name}</h2><p>${b.desc}</p>
+        <div class="tags">${b.tags.map(([t, c]) => `<span class="t ${c}">${t}</span>`).join('')}</div></div>`;
+      grid.appendChild(card);
+      const m = L.map(`m-${b.id}`, { zoomControl: false, attributionControl: false }).setView(START, ZOOM);
+      m._stats = { load: 0, error: 0 };
+      for (const [url, opts] of b.layers) {
+        const layer = L.tileLayer(url, { maxZoom: 19, ...opts }).addTo(m);
+        layer.on('tileload', () => m._stats.load++);
+        layer.on('tileerror', () => m._stats.error++);
+      }
+      m._id = b.id;
+      maps.push(m);
+    });
+
+    // Synchronisation : déplacer une carte déplace toutes les autres
+    let syncing = false;
+    maps.forEach((m) => m.on('move', () => {
+      if (syncing) return;
+      syncing = true;
+      maps.forEach((o) => { if (o !== m) o.setView(m.getCenter(), m.getZoom(), { animate: false }); });
+      syncing = false;
+    }));
+
+    // Les vrais avions du moment, posés sur chaque carte
+    const S = window.PLANE_SHAPES;
+    fetch(`/api/aircraft?lat=${START[0]}&lon=${START[1]}&dist=80`).then((r) => r.json()).then((d) => {
+      const list = (d.aircraft || []).filter((a) => typeof a.lat === 'number');
+      document.getElementById('map-sync-note').textContent = `${list.length} avions réels affichés sur chaque carte (source ${d.source || '?'}).`;
+      for (const m of maps) {
+        for (const a of list) {
+          const shape = S.shapeOf(a);
+          const s = S.size(shape);
+          const rot = Math.round(a.track ?? a.true_heading ?? 0);
+          const color = a.alt_baro === 'ground' ? '#9aa0a6' : '#f4c430';
+          L.marker([a.lat, a.lon], { interactive: false, icon: L.divIcon({ className: 'preview-plane', iconSize: [s, s], iconAnchor: [s / 2, s / 2],
+            html: `<div class="plane" style="width:${s}px;height:${s}px;color:${color}"><div style="width:100%;height:100%;transform:rotate(${rot}deg)">${S.svgOf(shape)}</div></div>` }) }).addTo(m);
+        }
+      }
+    }).catch(() => { document.getElementById('map-sync-note').textContent = 'Avions indisponibles (serveur arrêté ?) : seuls les fonds de carte sont affichés.'; });
+    window.__maps = maps;
+  </script>
+</body>
+</html>
