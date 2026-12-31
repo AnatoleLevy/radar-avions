@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30T20:03:52+01:00",
+  "updated": "2026-12-31T11:11:40+01:00",
   "airports": {
     "EBBR": [
       {
@@ -109,9 +109,9 @@
     ],
     "KMIA": [
       {
-        "date": "2026-12-29T23:01:00+00:00",
+        "date": "2026-12-30T17:01:00+00:00",
         "title": "Miami : vols vers Cuba annulés après les frappes américaines sur La Havane",
-        "summary": "American Airlines suspend ses vols vers Cuba jusqu'au 1er janvier et espère reprendre le 2. L'interdiction de survol américaine ne concerne plus que l'est de l'île.",
+        "summary": "American Airlines suspend ses vols vers Cuba jusqu'au 1er janvier et espère reprendre le 2. La Havane n'est plus dans la zone interdite de survol par les États-Unis.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/flights-to-cuba-cancelled-after-us-strikes-on-havana-2026-12-28/",
         "severity": 1,
