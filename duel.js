@@ -59,7 +59,7 @@ window.DUEL = (() => {
       C.but = but; C.n = n;
     }
     let but = C.but || f, nMax = C.n; const marge = moi.ve / moi.vs;
-    if (marge < 2.3) nMax = Math.min(nMax, lerp(1.6, nMax, clamp((marge - 1.4) / 0.9, 0, 1))); // lent : il détend pour reprendre de la vitesse
+    if (marge < 2.9) nMax = Math.min(nMax, lerp(1.6, nMax, clamp((marge - 1.6) / 1.3, 0, 1))); // virer serré coûte cher en vitesse : plus il ralentit, plus il détend
     if (marge < 1.7) but = norme(plus([but[0], but[1], Math.min(but[2], 0)], -0.25, [0, 0, 1]));
 
     // Ne pas se toucher : si l'on va passer trop près, il s'écarte

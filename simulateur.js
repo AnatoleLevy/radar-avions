@@ -676,7 +676,7 @@ window.SIMULATEUR = (function () {
   // Des ondes lentes et petites (quelques pixels au plus) : un tirage au hasard à chaque image ferait sauter tout l'écran
   const secousse = [0, 0, 0]; let effets = null, sang = 0, passe = 0, force = 0;
   function tremble(dt) {
-    const M = vol.mach, k = pause || attente || bilan?.arret ? 0 : Math.min(1, 0.7 * vol.secoue + (vol.sol ? FL * 0.35 * doux(0, 40, vol.V + 20) : 0.6 * doux(4.2, 8.8, Math.abs(vol.n)) + 0.5 * doux(0.93, 0.98, M) * (1 - doux(1.0, 1.04, M)) + 0.22 * (1 - doux(40, 160, vol.h)) * doux(140, 280, vol.V)));
+    const M = vol.mach, k = pause || attente || bilan?.arret ? 0 : Math.min(1, 0.7 * vol.secoue + (vol.sol ? FL * 0.35 * doux(0, 40, vol.V + 20) : 0.6 * Math.max(doux(4.2, 8.8, Math.abs(vol.n)), vol.a.g > 5 ? 0.7 * doux(0.55, 0.85, ((vol.al - vol.al0) * vol.a.cla) / (1.1 * vol.clm)) : 0) + 0.5 * doux(0.93, 0.98, M) * (1 - doux(1.0, 1.04, M)) + 0.22 * (1 - doux(40, 160, vol.h)) * doux(140, 280, vol.V)));
     force = lerp(force, k, part(dt, k > force ? 0.08 : 0.25));
     const t = performance.now() / 1000;
     for (let i = 0; i < 3; i++) secousse[i] = force * (Math.sin(t * 26 + i * 2.1) * 0.6 + Math.sin(t * 41 + i * 4.7) * 0.4) * (0.75 + 0.25 * Math.sin(t * 3.1 + i));
@@ -850,7 +850,7 @@ window.SIMULATEUR = (function () {
     if (!vol.franc) { leconLibre.tenu = Math.abs(vol.sx) > 0.9 && Math.abs(vol.roulis) > vol.a.bank * 0.9 ? (leconLibre.tenu || 0) + dt : 0; if (leconLibre.tenu > 0.8 && !fixe && vol.train && vol.aide && leconLibre.retient < 3) note('retient', `Rentre le train${touche(' (G)', '')} pour avoir le contrôle total`, 4); return; }
     if (defi || duel) return;
     if (vol.a.g > 5 && !leconLibre.dit && vol.h > 200) return note('dit', `Contrôle total : garde ${touche('→', 'le manche à droite')} pour un tonneau, ${touche(choix.inverse ? '↓' : '↑', 'tire')} pour un looping, les deux pour une barrique`, 8);
-    if (vol.a.g > 5 && leconLibre.dit && !leconLibre.vire && !vol.vire && !vol.tonneau && !vol.remet && Math.abs(vol.sx) < 0.1 && Math.abs(vol.roulis) > 30 && Math.abs(vol.roulis) < 100 && vol.h > 200) { leconLibre.penche = (leconLibre.penche || 0) + dt; if (leconLibre.penche > 1.5) return note('vire', `Penché : garde ${touche(choix.inverse ? '↓' : '↑', 'le manche tiré')} pour serrer le virage. L'avion garde sa hauteur`, 5); }
+    if (vol.a.g > 5 && leconLibre.dit && !leconLibre.vire && !vol.vire && !vol.tonneau && !vol.remet && Math.abs(vol.sx) < 0.1 && Math.abs(vol.roulis) > 30 && Math.abs(vol.roulis) < 100 && vol.h > 200) { leconLibre.penche = (leconLibre.penche || 0) + dt; if (leconLibre.penche > 1.5) return note('vire', Math.abs(vol.roulis) < 55 ? `Pour virer serré : penche-toi presque sur la tranche, puis garde ${touche(choix.inverse ? '↓' : '↑', 'le manche tiré')}. Peu penché, tirer fait surtout monter` : `Garde ${touche(choix.inverse ? '↓' : '↑', 'le manche tiré')} pour serrer le virage. Si tu ne tires pas, le nez descend`, 6); }
     if (Math.abs(vol.roulis) > 100 && Math.abs(vol.sx) < 0.1 && Math.abs(vol.sy) < 0.1 && !vol.tonneau && !vol.remet && leconLibre.dos < 2) { leconLibre.surDos = (leconLibre.surDos || 0) + dt; if (leconLibre.surDos > 2.5) { leconLibre.surDos = 0; note('dos', `Tu voles sur le dos. ${touche('E', 'Le bouton « À plat »')} remet l'avion à l'endroit`, 5); } } else leconLibre.surDos = 0;
   }
   // Première fois qu'on vire en avion de combat : deux conseils, au bon moment

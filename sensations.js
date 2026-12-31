@@ -139,11 +139,12 @@ window.SENSATIONS = (function () {
         if (!ancre || Math.hypot(ancre.x - v.x, ancre.y - v.y) / s > 15000 || Math.abs(ancre.z - v.z) > 12000) { ancre = { x: v.x, y: v.y, z: v.z }; A.nait.array.fill(-1e6); A.nait.needsUpdate = true; for (const f of filets) f.P.length = 0; }
         for (const o of [grains, ...filets.map((f) => f.m)]) o.position.set((ancre.x - v.x) / s, -(ancre.y - v.y) / s, ancre.z - v.z);
         if (fige || !dt) return;
-        const chasse = v.a.g > 5, bas = 1 - doux(3000, 7500, v.z), charge = Math.abs(v.n), g0 = chasse ? 4.4 : v.a.g * 0.72; // l'air sec d'altitude ne fait presque pas de vapeur
-        kv = lerp(kv, v.sol ? 0 : doux(g0, g0 * 1.75, charge) * bas * (0.75 + 0.25 * humide), part(dt, 0.12)); uv.k.value = kv; vapeur.visible = kv > 0.02;
+        const chasse = v.a.g > 5, bas = 1 - doux(3000, 7500, v.z), charge = Math.abs(v.n), g0 = chasse ? 4.4 : v.a.g * 0.72, // l'air sec d'altitude ne fait presque pas de vapeur
+          porte = doux(250, 700, (charge * v.a.m) / v.a.S); // kilos portés par mètre carré d'aile : un petit avion léger n'en porte jamais assez pour faire de la vapeur
+        kv = lerp(kv, v.sol ? 0 : porte * doux(g0, g0 * 1.75, charge) * bas * (0.75 + 0.25 * humide), part(dt, 0.12)); uv.k.value = kv; vapeur.visible = kv > 0.02;
         const pres = v.a.cdw || v.a.mach > 0.93 ? doux(0.925, 0.975, v.mach) * (1 - doux(1.01, 1.06, v.mach)) * (1 - doux(4000, 11000, v.z)) : 0;
         kc = lerp(kc, pres, part(dt, 0.2)); uc.k.value = kc; cone.visible = kc > 0.02;
-        const kf = v.sol ? 0 : Math.max(doux(g0 * 0.62, g0 * 1.2, charge) * bas, humide > 0.4 && v.voletsK > 0.9 && v.vi < v.a.vref * 1.5 ? 0.35 * humide : 0);
+        const kf = v.sol ? 0 : Math.max(porte * doux(g0 * 0.62, g0 * 1.2, charge) * bas, humide > 0.4 && v.voletsK > 0.9 && v.vi < v.a.vref * 1.5 ? 0.35 * humide * porte : 0);
         for (const f of filets) file(f, monde(v, f.cote * W.bord[0], W.bord[1], W.bord[2]), kf * 0.75);
         // Eau soulevée par les roues sur une piste mouillée, embruns au ras de la mer
         reste = Math.min(reste + dt * 60, 6);
