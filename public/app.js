@@ -817,6 +817,7 @@ async function refresh() {
   const qLat = zone ? zone.lat : c.lat;
   const lon = zone ? zone.lon : L.Util.wrapNum(c.lng, [-180, 180], true);
   if (!lastData) setStatus('loading', 'connexion');
+  const reveil = lastData || IS_LOCAL ? 0 : setTimeout(annonceReveil, 3000);
 
   try {
     const ctrl = new AbortController();
@@ -838,6 +839,7 @@ async function refresh() {
     failures++;
     handleError(err);
   } finally {
+    clearTimeout(reveil);
     inFlight = false;
     scheduleRefresh(failures ? retryDelay(failures) : zone ? ZONE_GAP_MS : REFRESH_MS);
   }
@@ -1024,6 +1026,13 @@ function applyZoneData(zone, data, b) {
 const retryDelay = (n) => Math.min(30000, 4000 * n); // 4 s, 8 s, 12 s… 30 s au plus
 const IS_LOCAL = /^(localhost|127\.0\.0\.1|.*\.localhost)$/.test(location.hostname);
 let errorShown = false; // un message de panne est affiché : à retirer dès que les données reviennent
+// La page est là (gardée par le navigateur ou copiée ailleurs, voir sw.js), mais le serveur gratuit dormait : il met une douzaine de secondes à repartir
+function annonceReveil() {
+  setStatus('loading', 'réveil du serveur');
+  if (!els.toast.hidden) return; // un lien partagé affiche déjà son message
+  errorShown = true;
+  showToast('info', '<b>Les avions arrivent.</b>', 'Personne n\'était passé depuis un moment : le serveur gratuit se réveille. Il lui faut environ 15 secondes.');
+}
 const QUIET_FAIL_MS = 60000; // coupure courte : pas de message d'erreur, les avions restent affichés
 
 function handleError(err) {
@@ -2230,7 +2239,7 @@ map.on('dragstart', () => { if (following) setFollow(false); }); // on reprend l
 // ---------------------------------------------------------------------
 const shareName = (ac) => callsignOf(ac) || ac.r || ac.hex.toUpperCase();
 function shareUrl(p) {
-  const site = location.protocol === 'https:' ? location.origin : CFG.siteUrl || location.origin;
+  const site = location.protocol === 'https:' ? location.origin + location.pathname.replace(/[^/]*$/, '') : CFG.siteUrl || location.origin;
   const vol = shareName(p.ac).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10);
   return `${site.replace(/\/+$/, '')}/?avion=${p.hex}${vol ? `&vol=${vol}` : ''}`;
 }
@@ -3836,3 +3845,6 @@ if (new URLSearchParams(location.search).has('pilote')) { // adresse « ?pilote 
 }
 setTimeout(pollAlerts, 2500); // après le premier chargement de la carte
 setTimeout(() => pollMilitary(), 4000); // vols remarquables (« À la une »)
+
+// Ouverture rapide (sw.js) : en ligne, le navigateur garde la page pour l'afficher tout de suite la prochaine fois
+if (location.protocol === 'https:' && 'serviceWorker' in navigator) window.addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 2000));

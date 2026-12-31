@@ -11,6 +11,8 @@
       if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.dataset.theme = t;
     })();
+    // Copie rapide chez GitHub : on réveille tout de suite le serveur qui donne les avions (voir config.js, « apiBase »)
+    if (/\.github\.io$/.test(location.hostname)) fetch('https://radar-avions.onrender.com/api/status', { mode: 'no-cors' }).catch(function () {});
   </script>
   <title>Radar Avions</title>
   <meta name="description" content="Tous les avions du monde en direct, avec une vue 3D, un cockpit et un hublot. Gratuit et sans compte." />

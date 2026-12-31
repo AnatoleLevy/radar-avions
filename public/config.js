@@ -29,9 +29,9 @@ window.RADAR_CONFIG = {
   // Couleur des avions : 'uniform' (jaunes) ou 'altitude' (selon l'altitude).
   colorMode: 'uniform',
 
-  // Adresse du serveur relais. Laisse vide quand tu lances le serveur
-  // fourni (node server.js). Ne change que si tu héberges le relais ailleurs.
-  apiBase: '',
+  // Adresse du serveur relais. Vide quand la page et le serveur sont au même endroit (node server.js, Render).
+  // La copie rapide de la page chez GitHub (outils/copie-rapide.sh) n'a pas de serveur : elle demande les avions à Render.
+  apiBase: /\.github\.io$/.test(location.hostname) ? 'https://radar-avions.onrender.com' : '',
 
   // Adresse publique du site : c'est elle que « Partager » met dans les liens quand tu
   // utilises la version de ton ordinateur, que les autres ne peuvent pas ouvrir.

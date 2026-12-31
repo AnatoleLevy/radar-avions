@@ -85,9 +85,9 @@ window.SIMULATEUR = (function () {
   // ---------------------------------------------------------------------
   const VENTS = [['reel', 'Réel'], ['calme', 'Calme'], ['fort', 'Fort']];
   const TEMPS = [['reel', 'Réelle'], ['beau', 'Beau temps'], ['nuages', 'Nuages'], ['pluie', 'Pluie'], ['orage', 'Orage'], ['brouillard', 'Brouillard'], ['neige', 'Neige'], ['hiver', 'Soleil d\'hiver']], MOMENTS = [['reel', 'Réelle'], ['jour', 'Jour'], ['soir', 'Coucher'], ['nuit', 'Nuit']];
-  // Dernier bulletin de l'aéroport (METAR), demandé à notre serveur. « null » s'il n'y en a pas.
+  // Dernier bulletin de l'aéroport (METAR), demandé à notre serveur. « null » s'il n'y en a pas. Aucun avion reçu : le serveur se réveille, on l'attend plus longtemps
   async function bulletin(code) {
-    try { const r = await fetch(`/api/metar?icao=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(4500) }); return r.ok ? (await r.json()).metar || null : null; } catch { return null; }
+    try { const r = await fetch(`${API}/api/metar?icao=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(lastData ? 4500 : 15000) }); return r.ok ? (await r.json()).metar || null : null; } catch { return null; }
   }
   // Ce qu'on voit : nuages, pluie, brume. Choisi par la personne, ou lu dans le bulletin
   const cielDe = (m) => (choix.temps === 'reel' ? METEO3D.lis(m) || METEO3D.choisi('beau') : METEO3D.choisi(choix.temps));

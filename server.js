@@ -34,6 +34,8 @@ const isLocalAddress = (a = '') => a === '::1' || a.startsWith('127.') || a.star
 // Version en ligne (hébergeur comme Render, qui définit RENDER=true tout seul,
 // ou HOSTED=1 ailleurs) : le site accepte les visiteurs d'Internet.
 const ONLINE = Boolean(process.env.RENDER) || process.env.HOSTED === '1';
+// Copies de la page hébergées ailleurs (outils/copie-rapide.sh) : elles seules peuvent demander les avions à ce serveur depuis leur adresse
+const COPIES = (process.env.COPIES || 'https://anatolelevy.github.io').split(',');
 // Code d'accès facultatif (fortement conseillé en ligne) : ACCESS_CODE=...
 // Sans le bon code, la page demande de le saisir une fois, puis s'en souvient.
 // Le code est comparé sans tenir compte des majuscules, des accents ni des espaces
@@ -815,6 +817,7 @@ const server = http.createServer(async (req, res) => {
     return res.end('Accès réservé à l\'ordinateur qui fait tourner Radar Avions.');
   }
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  if (url.pathname.startsWith('/api/')) { res.setHeader('Vary', 'Origin'); if (COPIES.includes(req.headers.origin)) res.setHeader('Access-Control-Allow-Origin', req.headers.origin); }
 
   // Code d'accès (seulement si ACCESS_CODE est défini)
   if (ACCESS_CODE) {
@@ -989,8 +992,10 @@ const server = http.createServer(async (req, res) => {
     if (full === path.join(PUBLIC_DIR, 'index.html')) data = sharedTitle(data, url);
     const glb = full.endsWith('.glb'); // modèles 3D : gardés un jour par le navigateur, et envoyés compressés (deux fois plus légers)
     const head = { 'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream', 'Cache-Control': glb ? 'max-age=86400' : 'no-cache' };
-    if (!glb || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, head); return res.end(data); }
     const key = crypto.createHash('sha1').update(data).digest('hex');
+    head.ETag = `"${key}"`; // le navigateur a déjà ce fichier et il n'a pas changé : on ne le renvoie pas
+    if (String(req.headers['if-none-match'] || '').includes(key)) { res.writeHead(304, head); return res.end(); }
+    if (!glb || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, head); return res.end(data); }
     const send = (small) => { res.writeHead(200, { ...head, Vary: 'Accept-Encoding', ...(small ? { 'Content-Encoding': 'gzip' } : {}) }); res.end(small || data); };
     if (packed.has(key)) return send(packed.get(key));
     zlib.gzip(data, { level: 6 }, (e, small) => {

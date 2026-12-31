@@ -3,7 +3,8 @@
 ## 👉 [Ouvrir le site : radar-avions.onrender.com](https://radar-avions.onrender.com)
 
 Sur ordinateur, iPad ou iPhone. Projet personnel en cours d'évolution. Le premier chargement
-prend parfois une minute (le site se réveille).
+prend parfois 15 secondes (le site se réveille). Pour une première visite, cette adresse s'affiche tout de suite :
+[anatolelevy.github.io/radar-avions](https://anatolelevy.github.io/radar-avions/).
 
 ---
 
@@ -54,6 +55,11 @@ petit serveur local.
 **➡️ [https://radar-avions.onrender.com](https://radar-avions.onrender.com)**
 
 C'est l'adresse à utiliser sur iPad, iPhone ou n'importe quel ordinateur.
+
+**Adresse rapide, à donner aux nouveaux visiteurs : [https://anatolelevy.github.io/radar-avions/](https://anatolelevy.github.io/radar-avions/)**
+
+C'est le même site. La page s'affiche tout de suite, même quand le serveur dort ; les avions arrivent quand il est réveillé.
+Le carnet de vols et les étoiles du simulateur restent dans le navigateur, à part pour chaque adresse : garde toujours la même.
 
 ### Sur ton ordinateur (localhost) : double-clic
 
@@ -756,8 +762,15 @@ Ce qui est déjà prêt dans le projet :
    écran, comme une vraie appli.
 
 ### Limites de l'offre gratuite de Render
-- **Mise en veille** : après 15 minutes sans visite, le site s'endort. La première
-  ouverture suivante prend alors **30 à 60 secondes**, puis tout est normal.
+- **Mise en veille** : après 15 minutes sans visite, le site s'endort. Il met ensuite une douzaine de secondes à repartir
+  (mesuré en décembre 2026), parfois plus. Deux choses cachent cette attente :
+  - **`public/sw.js`** : dès la première visite, le navigateur garde la page. La fois suivante, si le serveur ne répond pas en
+    une seconde, la page gardée s'affiche, et les avions arrivent au réveil. Aucune position d'avion n'est gardée. Quand le
+    serveur répond vite, c'est toujours la dernière version du site qui s'ouvre.
+  - **La copie rapide** (`outils/copie-rapide.sh`) : le dossier `public/` est aussi posé chez GitHub Pages, gratuit et jamais
+    endormi, sur la branche `gh-pages`. Cette page demande les avions au serveur de Render (`apiBase` dans `config.js`), qui
+    n'accepte que cette adresse-là (`COPIES` dans `server.js`). Relance `sh outils/copie-rapide.sh` après chaque mise à jour.
+    La copie ne marche pas si un code d'accès est réglé.
 - **Historique remis à zéro** à chaque mise en veille ou mise à jour. Le **replay** et
   les traces des avions ne remontent donc qu'au dernier réveil, au lieu de 12 h sur le Mac.
 - 750 heures gratuites par mois : assez pour un seul site allumé en permanence.
@@ -797,6 +810,7 @@ Pour tester le basculement de source, tu peux simuler une panne d'adsb.fi :
 ```
 server.js            le serveur local (relais + affichage de la page)
 public/index.html    la structure de la page
+public/sw.js         l'ouverture rapide : la page gardée par le navigateur
 public/style.css     l'apparence (thème sombre, fiche de vol, téléphone…)
 public/app.js        le programme de la carte (avions, panneau, filtres…)
 public/config.js     TES RÉGLAGES (zone de départ, fréquence…)
@@ -839,6 +853,7 @@ public/modeles/      les avions et les cockpits en 3D (glTF, libres de droits)
 outils/modeles3d.mjs   le programme qui fabrique ces avions en 3D (avec formes.mjs, ligne.mjs, jets.mjs, reacteurs.mjs et trains.mjs)
 outils/chasseurs.mjs   celui des avions de combat (avec chasse/, sculpture.mjs, pieces.mjs et atelier.mjs)
 outils/cabines3d.mjs   le programme qui fabrique les cockpits (avec atelier-cabine.mjs)
+outils/copie-rapide.sh  la copie de la page chez GitHub Pages, qui ne s'endort jamais
 public/manifest.webmanifest + icon-*.png   l'icône et le nom de l'appli sur l'écran d'accueil (iPad)
 render.yaml          la recette pour l'hébergeur gratuit Render (version en ligne)
 ```
