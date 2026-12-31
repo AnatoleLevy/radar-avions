@@ -85,7 +85,7 @@ window.SIMULATEUR = (function () {
   // ---------------------------------------------------------------------
   const VENTS = [['reel', 'Réel'], ['calme', 'Calme'], ['fort', 'Fort']];
   const TEMPS = [['reel', 'Réelle'], ['beau', 'Beau temps'], ['nuages', 'Nuages'], ['pluie', 'Pluie'], ['orage', 'Orage'], ['brouillard', 'Brouillard'], ['neige', 'Neige'], ['hiver', 'Soleil d\'hiver']], MOMENTS = [['reel', 'Réelle'], ['jour', 'Jour'], ['soir', 'Coucher'], ['nuit', 'Nuit']];
-  // Dernier bulletin de l'aéroport (METAR), demandé à notre serveur. « null » s'il n'y en a pas
+  // Dernier bulletin de l'aéroport (METAR), demandé à notre serveur. « null » s'il n'y en a pas.
   async function bulletin(code) {
     try { const r = await fetch(`/api/metar?icao=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(4500) }); return r.ok ? (await r.json()).metar || null : null; } catch { return null; }
   }
@@ -512,25 +512,28 @@ window.SIMULATEUR = (function () {
   const touches = new Set(), doigt = { x: 0, y: 0, on: false, frein: false };
 
   // Flamme de la postcombustion des chasseurs : elle s'allume au-delà de 90 % de régime, comme la poussée dans vol.js
-  // Tuyères : [écart à l'axe, hauteur, distance derrière le centre, rayon], en mètres, d'après les plans d'outils/chasse/
-  const TUYERES = { delta: [0.738, 0.115, 5.39, 0.33], fighter2: [0.5, -0.155, 6.8, 0.33], f15: [0.7, -0.33, 7.04, 0.44], mirage2000: [0, 0.432, 5.86, 0.44], fighter: [0, 0.01, 5.76, 0.4], typhoon: [0.5, 0.09, 5.62, 0.3], f35: [0, 0.02, 5.16, 0.42], f22: [1.64, 0.07, 7.3, 0.34], t38: [0.238, -0.068, 5.75, 0.18] };
+  // Tuyères : [écart à l'axe (un par réacteur d'un même côté), hauteur, distance derrière le centre, rayon], en mètres, d'après les plans d'outils/chasse/
+  // et d'outils/modeles3d.mjs (B-1). Celles du F-22 sont plates : [demi-largeur, demi-hauteur] au lieu du rayon. Si un modèle change, vérifier ici
+  const TUYERES = { delta: [0.738, 0.115, 5.39, 0.33], fighter2: [0.5, -0.155, 6.8, 0.33], f15: [0.7, -0.33, 7.04, 0.44], mirage2000: [0, 0.432, 5.86, 0.44], fighter: [0, 0.01, 5.76, 0.4], typhoon: [0.5, 0.09, 5.62, 0.3], f35: [0, -0.04, 5.16, 0.42], f22: [0.715, -0.13, 5.66, [0.5, 0.185]], t38: [0.238, -0.068, 5.75, 0.18], b1: [[2.95, 4.45], -1.65, 9.65, 0.5] };
   let flamme = null, FL = 0;
   function creeFlamme(THREE, modele, a, root) {
     const q = TUYERES[modele]; if (!q || !a.Tpc) return null;
-    const [x, y, z, R] = q, g = new THREE.Group(), l = R * 15, geo = new THREE.CylinderGeometry(1, 1, 1, 24, 24, true).translate(0, 0.5, 0).rotateX(-Math.PI / 2);
-    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, t: { value: 0 }, nuit: { value: 0 }, R: { value: R }, l: { value: l } },
-      vertexShader: `uniform float R, l, k, t; varying float u; varying vec3 n, d;
-        void main() { u = -position.z; float r = R * mix(.92, .12, pow(u, 1.25)) * (1. + .1 * sin(u * 34.) * (1. - u) + .05 * sin(t * 61. + u * 40.)); vec4 q = modelViewMatrix * vec4(position.xy * r, -u * l * (.55 + .45 * k) * (1. + .05 * sin(t * 47.)), 1.);
-          n = normalize(normalMatrix * vec3(position.xy, 0.)); d = normalize(q.xyz); gl_Position = projectionMatrix * q; }`,
+    const [x, y, z, taille] = q, [A, B] = [taille].flat().length > 1 ? taille : [taille, taille], plat = A !== B, R = (A + B) / 2, carre = plat ? 0.4 : 1; // carre : 1 pour un rond, plus petit pour un rectangle aux coins ronds
+    const places = [x].flat().flatMap((e) => (e ? [e, -e] : [0])), g = new THREE.Group(), l = R * 15, geo = new THREE.CylinderGeometry(1, 1, 1, 24, 24, true).translate(0, 0.5, 0).rotateX(-Math.PI / 2);
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, t: { value: 0 }, nuit: { value: 0 }, R: { value: R }, AB: { value: [A, B] }, carre: { value: carre }, l: { value: l } },
+      vertexShader: `uniform float R, l, k, t, carre; uniform vec2 AB; varying float u; varying vec3 n, d;
+        void main() { u = -position.z; vec2 r = mix(AB, vec2(R), u) * mix(.92, .12, pow(u, 1.25)) * (1. + .1 * sin(u * 34.) * (1. - u) + .05 * sin(t * 61. + u * 40.)); vec2 p = sign(position.xy) * pow(abs(position.xy), vec2(mix(carre, 1., u))); vec4 q = modelViewMatrix * vec4(p * r, -u * l * (.55 + .45 * k) * (1. + .05 * sin(t * 47.)), 1.);
+          n = normalize(normalMatrix * vec3(position.xy / mix(AB, vec2(R), u), 0.)); d = normalize(q.xyz); gl_Position = projectionMatrix * q; }`,
       fragmentShader: `uniform float k, t, nuit; varying float u; varying vec3 n, d;
         void main() { float c = pow(abs(dot(normalize(n), d)), 1.4), choc = pow(.5 + .5 * cos(u * 34.), 3.) * smoothstep(.75, .1, u);
           vec3 f = mix(vec3(.55, .6, 1.), vec3(1., .5, .2), smoothstep(.02, .4, u)) + vec3(1., .75, .45) * choc * 1.3;
           gl_FragColor = vec4(f * c * pow(1. - u, 1.5) * smoothstep(0., .1, k) * (.5 + .5 * k) * mix(.75, 1.15, nuit), 1.); }` });
-    for (const s of x ? [1, -1] : [1]) { const m = new THREE.Mesh(geo, mat); m.position.set(s * x, y, -z); m.frustumCulled = false; m.renderOrder = 6; g.add(m); }
+    for (const e of places) { const m = new THREE.Mesh(geo, mat); m.position.set(e, y, -z); m.frustumCulled = false; m.renderOrder = 6; g.add(m); }
     // Lueur au fond de la tuyère, visible de derrière
-    const fond = new THREE.CircleGeometry(R * 0.95, 24).rotateY(Math.PI), rouge = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const fond = new THREE.CircleGeometry(1, 24).rotateY(Math.PI), rouge = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     fond.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: fond.attributes.position.count }, (_, i) => (i ? [0.62, 0.16, 0.04] : [1, 0.8, 0.5])).flat(), 3)); // plus clair au centre
-    for (const s of x ? [1, -1] : [1]) { const m = new THREE.Mesh(fond, rouge); m.position.set(s * x, y, -z + 0.05); m.renderOrder = 5; g.add(m); }
+    { const P = fond.attributes.position, coin = (v) => Math.sign(v) * Math.abs(v) ** carre; for (let i = 0; i < P.count; i++) P.setXY(i, coin(P.getX(i)) * A * 0.95, coin(P.getY(i)) * B * 0.95); }
+    for (const e of places) { const m = new THREE.Mesh(fond, rouge); m.position.set(e, y, -z + (plat ? 0.5 : 0.05)); m.renderOrder = 5; g.add(m); }
     root.add(g);
     return { g, mat, rouge, jette: [geo, mat, fond, rouge] };
   }
