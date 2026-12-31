@@ -819,13 +819,14 @@ window.Suivi3D = (function () {
     focus.k += ((focus.on ? 1 : 0) - focus.k) * part(dt, 0.3); if (focus.k < 0.001) focus.k = 0;
     const q = pilote.recule(); let e = [0, 0, 0];
     if (view.engine && focus.k) { const [a, b, f] = planeAxes(THREE), g = view.engine; e = ['x', 'y', 'z'].map((k) => focus.k * (a[k] * g.x + b[k] * g.y + f[k] * g.z)); }
-    const vise = new THREE.Vector3(e[0] + q[0], e[1] + q[1], e[2] + q[2]), fov = pilote.champ(), D = (cam.dist * Math.tan((FOV_OUT * RAD) / 2)) / Math.tan((fov * RAD) / 2);
-    const az = cam.az * RAD, an = cam.angle * RAD, look0 = d.clone().multiplyScalar(Math.cos(az)).addScaledVector(new THREE.Vector3().crossVectors(d, u), Math.sin(az));
+    const vise = new THREE.Vector3(e[0] + q[0], e[1] + q[1], e[2] + q[2]), fov = pilote.champ(), [leve, plus, loin] = pilote.degage?.() || [0, 0, 1], D = (loin * cam.dist * Math.tan((FOV_OUT * RAD) / 2)) / Math.tan((fov * RAD) / 2);
+    const az = cam.az * RAD, an = (cam.angle + plus) * RAD, look0 = d.clone().multiplyScalar(Math.cos(az)).addScaledVector(new THREE.Vector3().crossVectors(d, u), Math.sin(az));
     const pos = vise.clone().addScaledVector(look0, -D * Math.cos(an)).addScaledVector(u, D * Math.sin(an));
     // Jamais sous le sol ni dans une montagne
     const s0 = perMetre(pose.lat), under = m.getTerrain() ? m.queryTerrainElevation([lonOf(pose.x + pos.x * s0), latOf(pose.y - pos.y * s0)]) || 0 : 0;
     const need = Math.max(0, under + Math.max(focus.on ? 0.6 : 2.5, D * 0.04) - pose.z - pos.z), cs = cam.suite;
     cs.haut += (need - cs.haut) * part(dt, need > cs.haut ? 0.12 : 0.8); pos.z += Math.max(cs.haut, need * 0.98);
+    vise.addScaledVector(u, D * leve); // l'avion plus bas dans l'image : le centre reste libre pour le viseur d'un duel
     const vers = vise.sub(pos).normalize(), v2 = u.clone().addScaledVector(vers, -u.dot(vers));
     moveFree(0, { suite: true, pos: pos.toArray(), fwd: vers.toArray(), up: v2.length() > 0.05 ? v2.normalize().toArray() : d.toArray(), fov, sol: under });
   }
@@ -1279,6 +1280,7 @@ window.Suivi3D = (function () {
       0, 0, (far + near) / (near - far), (2 * far * near) / (near - far),
       0, 0, -1, 0);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    pilote?.image?.(camera); // repères posés sur l'image par le simulateur
 
     const [left, up, fwd] = planeAxes(THREE);
     // Vu de très loin, l'avion garde une taille minimale à l'écran

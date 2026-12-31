@@ -501,6 +501,14 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   `B` train, `X` et `LB` volets, `Y` vue, `RB` vitesse automatique, `Start` pause.
 - **Six vues** : extérieur, cockpit, hublot, dérive (une caméra en haut de la queue), passage (l'avion passe devant toi) et tour
   de contrôle.
+- **Duel aérien** (`duel.js`) : dans l'onglet « Duel », un adversaire mené par l'ordinateur. Reste derrière lui, à moins de
+  1 300 m (1 200 m au dernier niveau), et garde-le dans le cercle du viseur : l'anneau se remplit et tu marques une touche. Lui aussi peut te viser. Le
+  premier à trois touches gagne, en six minutes au plus. C'est un duel d'entraînement : les tirs sont simulés, et de face ça ne
+  compte pas. Huit avions de combat au choix pour chacun, trois lieux (Côte d'Azur, Mont-Blanc, New York), trois niveaux : au
+  premier tu pars derrière lui, au deuxième vous vous croisez face à face, au troisième il serre ses virages à fond. Il vole avec
+  le même modèle de vol que toi (`vol.js`) : mêmes ailes, mêmes moteurs, mêmes limites. Une flèche montre où il est quand il
+  sort de l'image ; la touche B (ou le bouton « Adversaire ») tourne la caméra vers lui. Il apparaît aussi sur le radar du
+  cockpit. Sa fumée est ajoutée pour le retrouver plus facilement. Les résultats restent dans le navigateur (`radar-duel`).
 - **Défis** (`defis.js`) : douze missions à trois étoiles, dans l'onglet « Défis ». Anneaux entre Nice et Monaco, vol au ras des
   vagues, décollage sur alerte, amerrissage sur l'Hudson moteurs coupés, appontage, pistes difficiles (Lukla, Megève, Madère,
   London City, Saint-Martin, Innsbruck). Le ciel, l'heure et le vent sont les mêmes à chaque essai. Les étoiles restent dans le
@@ -594,7 +602,7 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   Courchevel manque : OurAirports ne donne pas les deux bouts de sa piste.
 - Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».
 - Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/meteo3d.js`, `public/ville.js`,
-  `public/ville-atelier.js`, `public/trafic.js`, `public/sensations.js`, `public/porteavions.js`, `public/altiport.js`, `public/defis.js`, `public/flotte.js` et `public/pistes.json`,
+  `public/ville-atelier.js`, `public/trafic.js`, `public/sensations.js`, `public/porteavions.js`, `public/altiport.js`, `public/defis.js`, `public/duel.js`, `public/flotte.js` et `public/pistes.json`,
   chargés seulement à l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
 
 ### Écouter le contrôle aérien (ATC)
@@ -810,6 +818,7 @@ public/sensations.js  la vapeur, les filets, le mur du son, les embruns et la fu
 public/porteavions.js  le porte-avions du simulateur : navire, catapulte et câbles d'arrêt
 public/altiport.js   l'altiport de Megève : piste, chalet, hangars, télésiège
 public/defis.js      les douze défis du simulateur, leurs trois niveaux et leurs étoiles
+public/duel.js       le duel aérien du simulateur : le pilote adverse, ses trois niveaux, le viseur et les touches
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
 public/flotte.js     la liste des avions du hangar et du simulateur
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations

@@ -70,6 +70,9 @@ body.simu-page { overflow: hidden; }
 .su [hidden] { display: none !important; }
 .su-onglets { width: min(320px, 100%); margin: 0 0 20px; }
 .su-niveaux { width: min(480px, 100%); margin: 0 0 14px; } .su-niveaux button { height: 46px; } .su-niveaux button small { display: block; font: 500 12px var(--mono); opacity: .75; }
+.su-duel { margin-bottom: 20px; } .su-duel h2 { margin: 18px 0 10px; } .su-duel .su-avions { grid-template-columns: repeat(4, 1fr); } .su-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; } .su-nv { margin: 0; font-size: 14px; color: var(--text-2); } .su-duel .su-lieux { margin-top: 0; }
+.su-duel .su-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 32px; margin: 18px 0 8px; }
+@media (max-width: 860px) { .su-deux, .su-duel .su-opts { grid-template-columns: 1fr; } }
 .su-total { margin: 0 0 14px; font-size: 14px; color: var(--text-2); } .su-total b { color: var(--accent-text, var(--accent)); font: 600 17px var(--mono); }
 .su-cartes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .su-cartes button { display: grid; grid-template-columns: 40px 1fr auto; gap: 1px 12px; align-content: start; padding: 13px 14px; border: 1px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
@@ -115,10 +118,18 @@ body.simu-page { overflow: hidden; }
 .sm-conseil, .sm-alerte { margin: 0; padding: 9px 16px; border-radius: 10px; font-size: 15px; font-weight: 500; text-align: center; max-width: 560px; }
 .sm-conseil { background: rgba(244,196,48,.94); color: #15181c; }
 .sm-alerte { background: #d8301f; color: #fff; }
+/* Duel : le viseur, le cadre de l'adversaire et la flèche vers lui */
+.sm-duel { --c: rgba(255,255,255,.75); position: absolute; inset: 0; overflow: hidden; } .sm-duel[data-etat="portee"] { --c: #f4c430; } .sm-duel[data-etat="tient"] { --c: #4cf08a; }
+.sd-viseur, .sd-lui, .sd-vers { position: absolute; left: 0; top: 0; will-change: transform; }
+.sd-viseur { overflow: visible; fill: none; stroke: var(--c); stroke-width: .8; } .sd-viseur * { vector-effect: non-scaling-stroke; } .sd-viseur circle { stroke-width: 1.5px; opacity: .6; } .sd-viseur path { stroke-width: 2px; } .sd-viseur .tient { stroke: #4cf08a; stroke-width: 6px; opacity: 1; stroke-dasharray: 0 100; }
+.sd-lui i { position: absolute; transform: translate(-50%, -50%); border: 2px solid var(--c); border-radius: 5px; box-shadow: 0 0 0 1px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.25); }
+.sd-lui b { position: absolute; top: 26px; left: 0; transform: translateX(-50%); } .sd-lui b, .sd-vers b { font: 600 13px var(--mono); color: #fff; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.sd-vers svg { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; fill: #ff6a4d; stroke: rgba(0,0,0,.45); stroke-width: .8; } .sd-vers svg { transform-origin: 50% 50%; } .sd-vers b { position: absolute; top: 26px; left: 0; transform: translateX(-50%); }
 .sm-outils { position: absolute; top: calc(12px + var(--safe-t)); right: 12px; display: flex; gap: 6px; pointer-events: auto; }
 .sm-outils button { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 11px; border: 0; border-radius: 10px; background: var(--fond); font-size: 13px; cursor: pointer; }
 .sm-outils svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sm-outils button[hidden] { display: none; }
+@media (max-width: 1290px) { .sm-outils [data-a="lui"] span { display: none; } }
 .sm-outils button:hover, .sm-cmds button:hover { background: rgba(30,37,47,.92); }
 .sm-outils .muet { color: #8d98a5; } .sm-outils .muet .on { display: none; }
 .sm-gauche { position: absolute; left: 14px; bottom: calc(26px + var(--safe-b)); display: flex; align-items: flex-end; gap: 12px; }

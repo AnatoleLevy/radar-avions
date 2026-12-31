@@ -7,6 +7,7 @@
 //  Au loin, on ne voit que leurs feux ; les plus proches ont leur modèle 3D.
 //
 //  Ils sont dessinés avec les immeubles (ville.js) : un immeuble ou une colline peut donc les cacher.
+//  Pendant un duel (duel.js), l'adversaire est dessiné ici aussi : c'est le seul avion qui n'est pas un vrai.
 // =====================================================================
 'use strict';
 
@@ -125,10 +126,10 @@ window.TRAFIC = (function () {
 
     async function monte(a) {
       a.etat = 'attend';
-      const p = { hex: a.hex, ac: a.ac, shape: SHAPES.shapeOf(a.ac) }, nom = Suivi3D.modelFor(p);
+      const p = a.vol ? null : { hex: a.hex, ac: a.ac, shape: SHAPES.shapeOf(a.ac) }, nom = a.vol ? a.nom : Suivi3D.modelFor(p);
       try {
-        const F = await forme(nom); if (fini || !avions.has(a.hex)) return;
-        const { cat, spec } = O.peinture(THREE, F.gltf, p, false), base = F.base, kl = spec && base.longueur ? spec.len / base.longueur : 1, kw = spec && base.envergure ? spec.span / base.envergure : 1, kh = (kl + kw) / 2;
+        const F = await forme(nom); if (fini || !(a.vol ? menes.has(a) : avions.has(a.hex))) return;
+        const { cat, spec } = a.vol ? { cat: 'military', spec: a.spec } : O.peinture(THREE, F.gltf, p, false), base = F.base, kl = spec && base.longueur ? spec.len / base.longueur : 1, kw = spec && base.envergure ? spec.span / base.envergure : 1, kh = (kl + kw) / 2;
         const g = new THREE.Group(), avion = new THREE.Group(); g.add(avion); avion.matrixAutoUpdate = false; avion.scale.set(kw, kh, kl);
         const mats = new Map(), sorte = ([n, m]) => { if (!mats.has(n)) { const q = matiere(n === 'verre' || n === 'cadre'); q.uniforms.uC.value.copy(m.color).convertLinearToSRGB(); mats.set(n, q); } return mats.get(n); };
         const maille = (f) => { if (!f) return null; const m = new THREE.Mesh(f.G, f.noms.map(sorte)); m.renderOrder = 2; avion.add(m); return m; };
@@ -142,10 +143,18 @@ window.TRAFIC = (function () {
       for (const [n, m] of a.mats) { if (couleurs[n]) m.uniforms.uC.value.set(couleurs[n]).convertLinearToSRGB(); if (images[n]) { m.uniforms.uI.value = images[n]; m.uniforms.uA.value = 1; } }
     }
     function peint(a) { // peinture de la compagnie : une à la fois, c'est le plus long
-      const { livery, colors } = O.peinture(THREE, a.F.gltf, a.p, true);
+      const { livery, colors } = a.vol ? a.habits(a.F.gltf) : O.peinture(THREE, a.F.gltf, a.p, true);
       a.peint = livery || { jette() {} }; teinte(a, colors, livery?.images);
     }
     function demonte(a) { a.g?.removeFromParent(); for (const m of a.mats?.values() || []) m.dispose(); a.peint?.jette?.(); a.ombre?.material.dispose(); Object.assign(a, { ombre: null, g: null, avion: null, mats: null, peint: null, etat: 'loin' }); }
+
+    // -------------------------------------------------------------------
+    // Avion mené par le simulateur (l'adversaire d'un duel) : { nom (modèle), vol (vol.js), spec, habits(gltf), devant (scène dessinée après les nuages) }. Sa place et ses axes viennent
+    // de son vol, image par image. Rend l'objet dessiné : g (centré sur lui), avion (son modèle), dx, dy, dz (écarts avec nous, en mètres)
+    // -------------------------------------------------------------------
+    const menes = new Set();
+    function mene(o) { const a = { hex: 'a1', etat: 'loin', g: null, haut: 9999, ...o }; menes.add(a); return a; }
+    function renvoie(a) { if (menes.delete(a) && a.g) demonte(a); }
 
     // -------------------------------------------------------------------
     // Avions garés d'un aéroport dessiné à la main (altiport.js) : [{ nom, x, y, z (sol), cap, couleurs }]. Rend de quoi les enlever
@@ -215,23 +224,27 @@ window.TRAFIC = (function () {
         if (d < (taille + (a.demi || 18)) * 0.9 || couvert(z)) a.d = Infinity; // jamais dans notre avion ; et caché par les nuages
         L.push(a);
       }
-      L.sort((a, b) => a.d - b.d); vus = L.filter((a) => a.d < VUE).length;
+      vus = L.filter((a) => a.d < VUE).length;
+      for (const a of menes) { const v = a.vol, dx = (v.x - moi.x) / s, dy = -(v.y - moi.y) / s, dz = v.z - moi.z; L.push(Object.assign(a, { dx, dy, dz, d: Math.hypot(dx, dy, dz), haut: v.h, q: { cap: v.cap, vs: v.vz, gs: v.V, roll: v.roulis, sol: false } })); }
+      L.sort((a, b) => a.d - b.d);
       let n = 0;
       L.forEach((a, i) => {
-        const pres = i < max && a.d < 14000;
+        const pres = a.vol || (i < max && a.d < 14000);
         if (pres && a.etat === 'loin') monte(a);
-        if (a.g && (i >= max + 2 || a.d > 16000)) demonte(a);
+        if (a.g && !a.vol && (i >= max + 2 || a.d > 16000)) demonte(a);
         if (a.g) a.g.visible = Number.isFinite(a.d);
         if (!Number.isFinite(a.d)) return;
         const { q } = a, c = q.cap * RAD, vsol = Math.max(q.gs, 1), th = q.sol ? 0 : clamp(Math.atan2(q.vs, vsol) + (a.haut < 900 && q.vs < 0 ? 0.085 : 0.035), -0.2, 0.3), r = (q.roll || 0) * RAD; // en approche, le nez est un peu relevé
         Z.set(Math.sin(c) * Math.cos(th), Math.cos(c) * Math.cos(th), Math.sin(th)); X.crossVectors(H, Z).normalize(); Y.crossVectors(Z, X); // axes du modèle : gauche, haut, avant
         const x0 = X.clone(), y0 = Y.clone(); X.copy(x0).multiplyScalar(Math.cos(r)).addScaledVector(y0, Math.sin(r)); Y.copy(y0).multiplyScalar(Math.cos(r)).addScaledVector(x0, -Math.sin(r));
+        if (a.vol) { const [F, R, U] = a.vol.ax; Z.set(...F); Y.set(...U); X.set(-R[0], -R[1], -R[2]); }
         if (a.avion) {
+          if (a.vol) { const S = derriere(a.vol.z) ? scene : a.devant; if (a.g.parent !== S) S.add(a.g); }
           a.g.position.set(a.dx, a.dy, a.dz); M.makeBasis(X, Y, Z); a.avion.matrix.copy(M).scale(W.set(...a.k)); a.avion.matrixWorldNeedsUpdate = true;
           const h = Math.max(0, a.haut), S = communs.mSoleil.value, k = h / Math.max(S[2], 0.2); a.ombre.visible = h < 420;
           a.ombre.position.set(-S[0] * k, -S[1] * k, -h - a.pattes + 0.15); a.ombre.rotation.z = -c; a.ombre.material.uniforms.uH.value = h;
-          const bas = q.sol || a.haut < 750; if (a.sorti) a.sorti.visible = bas; if (a.rentre) a.rentre.visible = !bas;
-          if (!a.peint && a.d < 6000 && i < peints && performance.now() - dernierPeint > 1500) { dernierPeint = performance.now(); peint(a); }
+          const bas = a.vol ? a.vol.trainK > 0.5 : q.sol || a.haut < 750; if (a.sorti) a.sorti.visible = bas; if (a.rentre) a.rentre.visible = !bas;
+          if (!a.peint && (a.vol || (a.d < 6000 && i < peints && performance.now() - dernierPeint > 1500))) { dernierPeint = performance.now(); peint(a); }
         }
         if (n + NF > 200 * NF) return;
         const e = a.demi || 17, l = a.long || 37, T = performance.now() / 1000 + (parseInt(a.hex, 16) % 97) / 37, bout = (k, u, v, w, C, R) => { PF.set([a.dx + X.x * u + Y.x * v + Z.x * w, a.dy + X.y * u + Y.y * v + Z.y * w, a.dz + X.z * u + Y.z * v + Z.z * w], (n + k) * 3); CF.set([...C, R], (n + k) * 4); };
@@ -243,15 +256,20 @@ window.TRAFIC = (function () {
       });
       GF.setDrawRange(0, n); GF.attributes.position.needsUpdate = GF.attributes.aC.needsUpdate = true;
     }
+    // De l'autre côté d'une couche de nuages, elle passe devant lui ; du même côté que nous, il se dessine par-dessus
+    function derriere(z) {
+      const { mNa, mNb, mMa, mMb, mOeil } = communs, moi = mOeil.value[2];
+      return [[mNa.value, mMa.value], [mNb.value, mMb.value]].some(([n, m]) => m[3] > 0 && (moi > (n[0] + n[1]) / 2 ? z < n[0] : z > n[1]));
+    }
     // Sous une couche de nuages épaisse, on ne voit pas les avions qui sont au-dessus (et inversement)
     function couvert(z) {
       const { mNa, mNb, mMa, mMb, mOeil } = communs, moi = mOeil.value[2];
       return [[mNa.value, mMa.value], [mNb.value, mMb.value]].some(([n, m]) => m[3] > 0 && m[0] > 0.55 && ((moi < n[0] && z > (n[0] + n[1]) / 2) || (moi > n[1] && z < (n[0] + n[1]) / 2)));
     }
-    function jette() { fini = true; clearTimeout(minuterie); for (const a of avions.values()) if (a.g) demonte(a); avions.clear(); for (const j of formes.values()) j.then((f) => { for (const k of ['corps', 'sorti', 'rentre']) f[k]?.G.dispose(); }).catch(() => {}); formes.clear(); GF.dispose(); MF.dispose(); GO.dispose(); feux.removeFromParent(); }
+    function jette() { fini = true; clearTimeout(minuterie); for (const a of [...avions.values(), ...menes]) if (a.g) demonte(a); avions.clear(); menes.clear(); for (const j of formes.values()) j.then((f) => { for (const k of ['corps', 'sorti', 'rentre']) f[k]?.G.dispose(); }).catch(() => {}); formes.clear(); GF.dispose(); MF.dispose(); GO.dispose(); feux.removeFromParent(); }
     // Pour le radar du cockpit : tous les avions en vol captés autour, même cachés par les nuages. Écarts en mètres et en pieds
     const voisins = () => (reponse ? [...avions.values()].filter((a) => a.q && !a.q.sol && a.dx != null).map((a) => ({ nom: callsignOf(a.ac) || a.ac.r || '', e: a.dx, n: a.dy, dh: a.dz / FT, vs: a.q.vs / FT * 60, cap: a.q.cap })) : null);
-    return { place, gare, jette, voisins, combien: () => vus, liste: () => [...avions.values()].filter((a) => Number.isFinite(a.d)).sort((a, b) => a.d - b.d).map((a) => ({ hex: a.hex, nom: callsignOf(a.ac) || a.ac.r || a.hex, type: a.ac.t || '', d: a.d, dx: a.dx, dy: a.dy, dz: a.dz, vs: a.q.vs, sol: a.q.sol, etat: a.etat, peint: Boolean(a.peint) })) };
+    return { place, gare, mene, renvoie, jette, voisins, combien: () => vus, liste: () => [...avions.values()].filter((a) => Number.isFinite(a.d)).sort((a, b) => a.d - b.d).map((a) => ({ hex: a.hex, nom: callsignOf(a.ac) || a.ac.r || a.hex, type: a.ac.t || '', d: a.d, dx: a.dx, dy: a.dy, dz: a.dz, vs: a.q.vs, sol: a.q.sol, etat: a.etat, peint: Boolean(a.peint) })) };
   }
   return { cree };
 })();

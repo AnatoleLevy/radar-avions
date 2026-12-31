@@ -678,6 +678,7 @@ globalThis.VOL = (function () {
     const agile = a.roulis * (combat ? clamp(marge / 2, 0.3, 1) * (1 - 0.35 * doux(3.5, 8, Math.abs(v.n))) : 1);
     const debout = Math.abs(F[2]) > 0.72; // nez presque à la verticale : « inclinaison » n'y veut plus rien dire
     v.tientC = null; v.monte = v.monte && v.haut < 120;
+    if (v.ordre) { v.tient = v.tientR = v.vire = null; return { P: clamp(v.ordre.P, -agile, agile), n: clamp(v.ordre.n, -2.5, a.g) }; } // avion mené par l'ordinateur (duel.js) : il demande un roulis et une charge, et vole avec les mêmes limites que les autres
     if (combat && (v.remet || v.tonneau)) { v.qs = v.lq = 0; v.rouleA = false; v.vire = null; }
     if (v.remet) return redresse(v, dt, agile, parDeg);
     if (combat && !v.tonneau) return chasse(v, dt, c, agile, parDeg);
