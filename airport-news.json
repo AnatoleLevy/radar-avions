@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T11:11:40+01:00",
+  "updated": "2026-12-31T11:54:40+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,9 +15,9 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-29T11:01:00+00:00",
+        "date": "2026-12-31T05:01:00+00:00",
         "title": "Riyad : trafic très perturbé, la menace de missiles et de drones continue",
-        "summary": "Trois drones ont encore été interceptés, selon la coalition le 28 décembre. Plusieurs compagnies restent absentes : Air France jusqu'au 4 janvier, British Airways jusqu'au 11, IndiGo jusqu'au 15, Etihad jusqu'au 20, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
+        "summary": "Riyad reste sous la menace de drones et de missiles. Plusieurs compagnies sont absentes : Air France jusqu'au 4 janvier, British Airways jusqu'au 11, IndiGo jusqu'au 15, Etihad jusqu'au 20, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 2,
@@ -63,9 +63,9 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-30T10:45:00+00:00",
+        "date": "2026-12-31T05:01:00+00:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "La grève a commencé. easyJet a annulé 280 vols à l'avance et pense assurer environ 61 % de ses vols prévus au Portugal.",
+        "summary": "La grève continue, sans annonce d'arrêt. easyJet a annulé 280 vols à l'avance et pense assurer environ 61 % de ses vols prévus au Portugal.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/easyjet-cabin-crew-strike-at-lisbon-porto-and-faro-30-dec3-jan-2026-12-30/",
         "severity": 2,
@@ -97,7 +97,7 @@
     ],
     "OMAA": [
       {
-        "date": "2026-12-25T11:01:00+00:00",
+        "date": "2026-12-31T05:01:00+00:00",
         "title": "Abou Dabi : vols Etihad vers Riyad et Dammam annulés jusqu'au 20 janvier",
         "summary": "Etihad a prolongé l'annulation, prévue au départ jusqu'au 31 décembre. Ses autres vols vers l'Arabie saoudite, dont Djeddah, sont assurés.",
         "source": "Airspace Times",
@@ -109,9 +109,9 @@
     ],
     "KMIA": [
       {
-        "date": "2026-12-30T17:01:00+00:00",
+        "date": "2026-12-31T05:01:00+00:00",
         "title": "Miami : vols vers Cuba annulés après les frappes américaines sur La Havane",
-        "summary": "American Airlines suspend ses vols vers Cuba jusqu'au 1er janvier et espère reprendre le 2. La Havane n'est plus dans la zone interdite de survol par les États-Unis.",
+        "summary": "American Airlines suspend ses vols vers Cuba et espère reprendre le 2 janvier. La plus grande partie de l'espace aérien cubain est rouverte aux compagnies américaines, sauf l'est de l'île, fermé jusqu'au 1er janvier.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/flights-to-cuba-cancelled-after-us-strikes-on-havana-2026-12-28/",
         "severity": 1,
@@ -129,11 +129,11 @@
     ],
     "KSFO": [
       {
-        "date": "2026-12-30T12:00:00+01:00",
-        "title": "San Francisco : 592 vols retardés et 84 annulés le 29 décembre",
-        "summary": "Les autorités américaines ont limité les arrivées, avec plus de 3 heures de retard en moyenne pour les vols concernés.",
+        "date": "2026-12-31T12:00:00+01:00",
+        "title": "San Francisco : tempête, 628 vols retardés le 30 décembre",
+        "summary": "Près d'un vol sur deux a été retardé, avec environ 100 minutes d'attente en moyenne au départ. Les limitations de trafic devaient se poursuivre jeudi matin.",
         "source": "Travel Tourister",
-        "url": "https://www.traveltourister.com/news/us-flight-cancellations-december-30-2026/",
+        "url": "https://www.traveltourister.com/news/california-winter-storm-travel-december-31-2026-sfo-delays-100-minutes-sierra-blizzard-warning-us-50-closed-i-80-chain-controls-rose-parade-guide/",
         "severity": 1
       }
     ]
