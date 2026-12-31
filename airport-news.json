@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T15:56:13+01:00",
+  "updated": "2026-12-31T20:18:57+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,9 +15,9 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-31T05:01:00+00:00",
+        "date": "2026-12-31T10:10:00+00:00",
         "title": "Riyad : trafic très perturbé, la menace de missiles et de drones continue",
-        "summary": "Riyad reste sous la menace de drones et de missiles. Plusieurs compagnies sont absentes : Air France jusqu'au 4 janvier, British Airways jusqu'au 11, IndiGo jusqu'au 15, Etihad jusqu'au 20, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
+        "summary": "Riyad reste sous la menace de drones et de missiles. Plusieurs compagnies sont absentes : British Airways jusqu'au 11 janvier, IndiGo jusqu'au 15, Etihad jusqu'au 20, Air France jusqu'au 28 février, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 2,
@@ -109,7 +109,7 @@
     ],
     "KMIA": [
       {
-        "date": "2026-12-31T05:01:00+00:00",
+        "date": "2026-12-31T17:01:00+00:00",
         "title": "Miami : vols American Airlines vers Cuba annulés après les frappes sur La Havane",
         "summary": "American Airlines suspend ses vols vers Cuba et espère reprendre le 2 janvier. La plus grande partie de l'espace aérien cubain est rouverte aux compagnies américaines, sauf l'est de l'île, fermé jusqu'au 1er janvier.",
         "source": "Airspace Times",
