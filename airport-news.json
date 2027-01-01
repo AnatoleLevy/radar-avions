@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01T19:53:17+01:00",
+  "updated": "2027-01-01T19:55:24+01:00",
   "airports": {
     "EBBR": [
       {
@@ -139,6 +139,18 @@
         "severity": 1,
         "start": "2027-01-15T00:00:00+01:00",
         "end": "2027-01-15T23:59:00+01:00"
+      }
+    ],
+    "LEBL": [
+      {
+        "date": "2027-01-01T13:00:00+01:00",
+        "title": "Barcelone : grève des contrôles de sécurité les 1er, 5, 6 et 7 janvier",
+        "summary": "La grève a repris le 1er janvier, avec un service minimum de 90 %. Les files d'attente peuvent s'allonger aux contrôles ; aucune annulation de vol n'est signalée.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/05/strikes-christmas-2026-europe-flights",
+        "severity": 1,
+        "start": "2027-01-01T00:00:00+01:00",
+        "end": "2027-01-07T23:59:00+01:00"
       }
     ]
   }
