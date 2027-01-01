@@ -819,8 +819,8 @@ window.Suivi3D = (function () {
     focus.k += ((focus.on ? 1 : 0) - focus.k) * part(dt, 0.3); if (focus.k < 0.001) focus.k = 0;
     const q = pilote.recule(); let e = [0, 0, 0];
     if (view.engine && focus.k) { const [a, b, f] = planeAxes(THREE), g = view.engine; e = ['x', 'y', 'z'].map((k) => focus.k * (a[k] * g.x + b[k] * g.y + f[k] * g.z)); }
-    const vise = new THREE.Vector3(e[0] + q[0], e[1] + q[1], e[2] + q[2]), fov = pilote.champ(), [leve, plus, loin] = pilote.degage?.() || [0, 0, 1], D = (loin * cam.dist * Math.tan((FOV_OUT * RAD) / 2)) / Math.tan((fov * RAD) / 2);
-    const az = cam.az * RAD, an = (cam.angle + plus) * RAD, look0 = d.clone().multiplyScalar(Math.cos(az)).addScaledVector(new THREE.Vector3().crossVectors(d, u), Math.sin(az));
+    const vise = new THREE.Vector3(e[0] + q[0], e[1] + q[1], e[2] + q[2]), fov = pilote.champ(), [leve, plus, loin, biais = 0] = pilote.degage?.() || [0, 0, 1], D = (loin * cam.dist * Math.tan((FOV_OUT * RAD) / 2)) / Math.tan((fov * RAD) / 2);
+    const az = (cam.az + biais) * RAD, an = (cam.angle + plus) * RAD, look0 = d.clone().multiplyScalar(Math.cos(az)).addScaledVector(new THREE.Vector3().crossVectors(d, u), Math.sin(az));
     const pos = vise.clone().addScaledVector(look0, -D * Math.cos(an)).addScaledVector(u, D * Math.sin(an));
     // Jamais sous le sol ni dans une montagne
     const s0 = perMetre(pose.lat), under = m.getTerrain() ? m.queryTerrainElevation([lonOf(pose.x + pos.x * s0), latOf(pose.y - pos.y * s0)]) || 0 : 0;
