@@ -24,7 +24,12 @@
 //
 //  Masses, surfaces, poussées et vitesses : chiffres publics des constructeurs, arrondis. Le reste (stabilité,
 //  amortissement) vient d'ordres de grandeur connus par famille d'avions. C'est fait pour ressentir et comprendre,
-//  pas pour apprendre à piloter un vrai avion. Pas de carburant qui baisse, pas de givre, pas de pannes.
+//  pas pour apprendre à piloter un vrai avion. Pas de carburant qui baisse, pas de givre.
+//
+//  Pannes (pannes.js les déclenche, ici on en calcule l'effet), dans v.ko :
+//   - moteurs : ce qu'il reste de chaque moteur, de 0 à 1. Un moteur mort d'un côté, et l'autre fait tourner le nez ;
+//   - hydrau : force et vitesse des gouvernes, des freins et des volets ; volets, train : bloqués là où ils sont ;
+//   - secours : le train descend par son seul poids ; pneu : 1 à gauche, 2 à droite ; vibre : moteur abîmé qui secoue l'avion.
 //
 //  axe : { cap, cote }, donné par simulateur.js quand l'avion est presque aligné avec la piste visée ; cote en
 //  mètres à droite de l'axe. Avec l'aide, l'avion y reste tout seul quand on lâche le manche.
@@ -242,18 +247,26 @@ globalThis.VOL = (function () {
     const m = Math.min(M, 1.1), l = a.famille === 'ecole' || a.moteurs * a.T0 < 60000 ? 1 - 0.65 * m + 0.35 * m * m : 1 - m + 0.43 * m * m;
     return a.T0 * Math.pow(sigma, 0.75) * l;
   }
+  // Où est chaque moteur, de gauche à droite, en part de la demi-envergure
+  function bras(a) {
+    const n = a.moteurs || 1, k = /ligne|gros|turbo|rapide/.test(a.famille) ? 0.33 : a.famille === 'affaires' ? 0.13 : 0.06; if (n < 2) return [0];
+    const d = n === 3 ? [k] : Array.from({ length: n >> 1 }, (_, i) => (n < 4 ? k : 0.34 + (0.3 * i) / Math.max((n >> 1) - 1, 1)));
+    return [...d.map((x) => -x).reverse(), ...(n % 2 ? [0] : []), ...d];
+  }
+  // Abîme ou répare les moteurs : m, ce qu'il reste de chacun. vie : part de la poussée ; asym : bras de levier qui fait tourner le nez, en mètres
+  function regleMoteurs(v, m) { const b = bras(v.a), n = m.length; v.ko.moteurs = m; v.vie = m.reduce((t, q) => t + q, 0) / n; v.asym = (m.reduce((t, q, i) => t + q * b[i], 0) / n) * v.a.b * 0.5; if (v.vie < 0.02) v.panne = true; }
   const RALENTI = 0.06;
   // Poussée pour un régime N (0 à 1). Chasseurs : la postcombustion s'allume au-dessus de 90 %
   function poussee(v, N = v.N) {
     if (v.panne) return 0;
-    const { a } = v, sec = pousseeMax(a, v.mach, v.sigma, v.ta, false);
-    if (a.Tpc) return N <= 0.9 ? sec * lerp(RALENTI, 1, N / 0.9) : lerp(sec, pousseeMax(a, v.mach, v.sigma, v.ta, true), (N - 0.9) / 0.1);
+    const { a } = v, sec = pousseeMax(a, v.mach, v.sigma, v.ta, false) * v.vie;
+    if (a.Tpc) return N <= 0.9 ? sec * lerp(RALENTI, 1, N / 0.9) : lerp(sec, pousseeMax(a, v.mach, v.sigma, v.ta, true) * v.vie, (N - 0.9) / 0.1);
     const montee = (a.famille === 'ligne' || a.famille === 'gros') && !v.sol ? lerp(1, 0.88, doux(350, 600, v.haut)) : 1; // après le décollage, l'ordinateur de bord réduit un peu la poussée
     return sec * lerp(a.wn ? 0.02 : RALENTI, 1, N) * montee;
   }
   // Régime qui donne la poussée voulue
   function regimePour(v, T) {
-    const { a } = v, sec = pousseeMax(a, v.mach, v.sigma, v.ta, false), r = a.wn ? 0.02 : RALENTI, u = clamp((T / Math.max(sec, 1) - r) / (1 - r), 0, 1.0001);
+    T /= Math.max(v.vie, 0.1); const { a } = v, sec = pousseeMax(a, v.mach, v.sigma, v.ta, false), r = a.wn ? 0.02 : RALENTI, u = clamp((T / Math.max(sec, 1) - r) / (1 - r), 0, 1.0001);
     if (!a.Tpc) return clamp(u, 0, 1);
     return u < 1 ? u * 0.9 : clamp(0.9 + (0.1 * (T - sec)) / Math.max(1, pousseeMax(a, v.mach, v.sigma, v.ta, true) - sec), 0.9, 1);
   }
@@ -308,6 +321,7 @@ globalThis.VOL = (function () {
       a, monde, x, y, z, meteo: M, vent: { raf: 0, u: 0, v: 0, w: 0, p: 0, relief: 0, monde: [0, 0, 0], e: 0, n: 0 },
       vel: [0, 0, 0], ax: null, w: [0, 0, 0], N: gaz, gaz, sol: Boolean(sol), volets, voletsK: volets, train, trainK: train ? 1 : 0, frein: false, freinK: 0, aero: 0, inverse: 0,
       sx: 0, sy: 0, sp: 0, piedsAuto: false, libre, franc: false, remet: false, tr: 0, de: 0, da: 0, dr: 0, braque: 0, nat: [0, 0, 0], aide, auto: null, axe: null, fini: null, contact: null, plein: false, tropLent: false, posee: false, rebonds: 0,
+      ko: { moteurs: null, hydrau: 1, volets: false, train: false, secours: false, pneu: 0, vibre: 0 }, vie: 1, asym: 0, asymVu: 0, panne: false,
       secoue: 0, roule: 0, airT: sol ? 0 : 9, n: 1, nl: 1, cote: 0, g: 1, gx: 0, gy: 0, comp: sol ? [1, 1, 1] : [0, 0, 0], haut: 0, nz: 1, pr: 0, qs: 0, lq: 0, serre: 0, tireT: 0, garde2: 1, pretT: false, avantT: 0, rouleT: 0, lance: 0, remetT: 0, vire: null, syA: 0, lache: false, roA: null, porteMax: 1, relache: false, tVire: 0, sensV: 0, penche: false, pente: null, garde: null, retouche: false, tonneau: 0, tourne: 0, arrondi: false, iL: 0, cale: Boolean(sol), decr: 0, h: 0, ta: 0, perdu: 0,
     };
     v.sous = monde.sol(x, y); if (sol) v.z = z = v.sous.h + a.pattes; v.h = sol ? 0 : z - v.sous.h - a.pattes; v.haut = sol ? 0 : v.h;
@@ -373,7 +387,7 @@ globalThis.VOL = (function () {
   }
   function cd(v) { // tout ce qui freine, sauf la traînée due à la portance
     const { a } = v, M = v.mach;
-    let c = a.cd0 + entre(a.tv, v.voletsK) + (a.fixe ? 0 : a.tt * v.trainK) + 0.045 * v.aero + 0.6 * Math.sin(v.be) ** 2;
+    let c = a.cd0 + (v.panne ? 0 : 0.005 * (1 - v.vie)) + entre(a.tv, v.voletsK) + (a.fixe ? 0 : a.tt * v.trainK) + 0.045 * v.aero + 0.6 * Math.sin(v.be) ** 2;
     if (a.cdw) c += a.cdw * doux(0.88, 1.12, M) * (1 + 0.35 * Math.exp(-(((M - 1.08) / 0.12) ** 2)));
     else { const x = Math.max(0, M - (a.mach - 0.07)); c += 20 * x ** 4 + 1.2 * Math.max(0, M - a.mach - 0.01) ** 2; }
     return c;
@@ -386,10 +400,11 @@ globalThis.VOL = (function () {
     if (v.fini) return;
     const { a } = v, S = v.sol, [F, R, U] = v.ax, D = [-U[0], -U[1], -U[2]];
     // Pièces lentes : volets, train, aérofreins, inverseurs
-    v.voletsK += clamp(v.volets - v.voletsK, -dt * 0.16, dt * 0.16) * (a.famille === 'leger' ? 1.6 : 1);
-    v.trainK = a.fixe ? 1 : v.trainK + clamp((v.train ? 1 : 0) - v.trainK, -dt * 0.13, dt * 0.13);
+    const { ko } = v, hy = ko.hydrau;
+    if (!ko.volets) v.voletsK += clamp(v.volets - v.voletsK, -dt * 0.16, dt * 0.16) * (a.famille === 'leger' ? 1.6 : 1) * lerp(0.3, 1, hy);
+    v.trainK = a.fixe ? 1 : ko.secours ? Math.min(1, v.trainK + dt * 0.1) : ko.train || hy < 0.5 ? v.trainK : v.trainK + clamp((v.train ? 1 : 0) - v.trainK, -dt * 0.13, dt * 0.13); // secours : les portes s'ouvrent et le train tombe tout seul
     v.freinK += ((v.frein ? 1 : 0) - v.freinK) * part(dt, S ? 0.5 : 0.35);
-    const sorti = S && v.posee && v.gaz < 0.1 && a.aero ? 1 : !S && v.frein && a.aero ? 0.6 : 0;
+    const sorti = (S && v.posee && v.gaz < 0.1 && a.aero ? 1 : !S && v.frein && a.aero ? 0.6 : 0) * hy;
     v.aero += clamp(sorti - v.aero, -dt * 1.2, dt * 1.6);
     v.inverse += clamp((S && v.posee && v.gaz < 0.05 && v.frein && v.V > (a.wn ? 11 : 28) && (a.famille === 'ligne' || a.famille === 'gros' || a.famille === 'turbo' || a.famille === 'rapide') ? 1 : 0) - v.inverse, -dt * 0.8, dt * 0.6);
 
@@ -432,6 +447,7 @@ globalThis.VOL = (function () {
       qc * (cma * (al - entre(a.al1, v.voletsK)) + a.cmq * qq * c2 - 0.35 * perdu - 0.03 * (1 - sol)) + T * a.zt * a.L,
       qb * (Cn + a.cnb * tb + a.cnr * r * b2 - 0.05 * p * b2 * CL + a.cna * v.da * CL),
     ];
+    const tire = v.asym ? (-T / Math.max(v.vie, 0.05)) * v.asym : 0; nat[2] += tire; // un moteur mort : l'autre pousse le nez de son côté
     if (a.mono) { const k = clamp(1.3 - V / (a.vref * 0.66), -0.12, 1); nat[2] -= 0.026 * T * a.b * k; nat[0] -= (a.P / a.eta) * v.N * 0.004 * k; } // souffle de l'hélice et couple du moteur : l'avion tire à gauche, surtout lent et plein gaz ; il est réglé pour voler droit en croisière
 
     // ----- Forces, dans le monde -----
@@ -450,10 +466,11 @@ globalThis.VOL = (function () {
 
     // ----- Gouvernes : ce que demande le pilote, ou l'ordinateur de bord -----
     const f = part(dt, 0.1);
-    for (let i = 0; i < 3; i++) v.nat[i] += (mo[i] - v.nat[i]) * f; // l'ordinateur sent les forces avec un léger retard
+    v.asymVu += (tire - v.asymVu) * part(dt, v.aide ? 1 : 2.5); // le pilote met un moment à comprendre quel moteur a lâché : le nez part d'abord de côté
+    for (let i = 0; i < 3; i++) v.nat[i] += (mo[i] - (i === 2 ? tire - v.asymVu : 0) - v.nat[i]) * f; // l'ordinateur sent les forces avec un léger retard
     const C = gouvernes(v, dt, { q, qS, V, CL, cla, sol, mCom });
-    const vif = v.franc && a.g > 5, vite = vif ? 14 : a.famille === 'gros' ? 2 : a.famille === 'ligne' ? 2.6 : 4; // en contrôle total, les gouvernes d'un avion de combat sont plus vives et plus fortes que les vraies : il répond au doigt
-    for (const [k, veut, m] of [['da', C.da, 1], ['de', C.de, -0.75], ['dr', C.dr, 1]]) v[k] = clamp(v[k] + clamp((clamp(veut, k === 'de' ? m : -1, 1) - v[k]) * part(dt, vif ? 0.02 : 0.05), -vite * dt, vite * dt), -1, 1);
+    const vif = v.franc && a.g > 5, vite = (vif ? 14 : a.famille === 'gros' ? 2 : a.famille === 'ligne' ? 2.6 : 4) * lerp(0.22, 1, hy), bout = lerp(0.45, 1, hy); // en contrôle total, les gouvernes d'un avion de combat sont plus vives et plus fortes que les vraies : il répond au doigt
+    for (const [k, veut, m] of [['da', C.da, 1], ['de', C.de, -0.75], ['dr', C.dr, 1]]) v[k] = clamp(v[k] + clamp((clamp(veut, (k === 'de' ? m : -1) * bout, bout) - v[k]) * part(dt, vif ? 0.02 : 0.05), -vite * dt, vite * dt), -1, 1);
     mo[0] += mCom[0] * v.da; mo[1] += mCom[1] * v.de; mo[2] += mCom[2] * v.dr;
 
     // ----- Rotation, puis déplacement -----
@@ -479,7 +496,7 @@ globalThis.VOL = (function () {
     if (!v.sol) v.haut += v.vz * dt;
     evenements(v, roues, dt);
     v.secoue = v.secoue * Math.exp(-dt / 0.25);
-    const trem = clamp((perdu - 0.03) * 2.2, 0, 0.8) + (a.cdw ? 0 : clamp((M - a.mach - 0.005) * 14, 0, 0.7)) + (v.aero > 0.3 && !v.sol ? 0.12 : 0);
+    const trem = ko.vibre * (0.25 + 0.75 * v.N) * (v.panne ? 0 : 1) + (ko.pneu && v.sol ? clamp(v.V / 60, 0, 0.7) : 0) + clamp((perdu - 0.03) * 2.2, 0, 0.8) + (a.cdw ? 0 : clamp((M - a.mach - 0.005) * 14, 0, 0.7)) + (v.aero > 0.3 && !v.sol ? 0.12 : 0);
     if (trem > v.secoue) v.secoue = trem;
   }
 
@@ -503,8 +520,8 @@ globalThis.VOL = (function () {
       // Pneu : il roule vers l'avant, il accroche de côté
       const braque = i === 0 ? v.braque : 0, c = Math.cos(braque), si = Math.sin(braque);
       let t = [0, 1, 2].map((j) => F[j] * c + R[j] * si); t = norme(ajoute(t, -dot(t, n), n));
-      const co = croix(t, n), vl = dot(vp, t), vc = dot(vp, co), frein = i || !train ? a.frein * v.freinK * (herbe ? 0.65 : 1) * v.meteo.mu : 0;
-      let fl = -(train ? (herbe ? 0.05 : 0.014) + frein : 0.42) * clamp(vl / 0.3, -1, 1), fc = -(i ? 0.72 : 0.6) * (herbe ? 0.7 : 1) * (0.4 + 0.6 * v.meteo.mu) * clamp(vc / Math.max(0.35, 0.11 * Math.abs(vl)), -1, 1);
+      const co = croix(t, n), vl = dot(vp, t), vc = dot(vp, co), creve = i && i === v.ko.pneu && train, frein = i || !train ? a.frein * v.freinK * (herbe ? 0.65 : 1) * v.meteo.mu * lerp(0.4, 1, v.ko.hydrau) * (creve ? 0.3 : 1) : 0;
+      let fl = -(train ? (herbe ? 0.05 : 0.014) + frein + (creve ? 0.15 : 0) : 0.42) * clamp(vl / 0.3, -1, 1), fc = -(i ? 0.72 : 0.6) * (herbe ? 0.7 : 1) * (0.4 + 0.6 * v.meteo.mu) * clamp(vc / Math.max(0.35, 0.11 * Math.abs(vl)), -1, 1);
       const l = Math.hypot(fl, fc); if (l > 0.8) { fl *= 0.8 / l; fc *= 0.8 / l; }
       const fw = [0, 1, 2].map((j) => N[i] * (n[j] + fl * t[j] + fc * co[j])), m = croix(b, fw);
       for (let j = 0; j < 3; j++) Fo[j] += fw[j];
@@ -602,6 +619,7 @@ globalThis.VOL = (function () {
       else if (sage && Math.abs(ro) > 33) { P = -Math.sign(ro) * Math.min(a.roulis, (Math.abs(ro) - 32) * 0.8); v.tientR = null; } // au-delà de 33 degrés, il revient à 33 quand on lâche
       else { v.tientR ??= Math.abs(ro) < 1.5 ? 0 : ro + (v.w[0] / RAD) * 0.25; P = clamp(ecart(ro, v.tientR), -4, 4); }
     }
+    const mou = lerp(0.1, 1, v.ko.hydrau); P *= mou; // sans hydraulique, il roule et tire bien moins
     // Un avion ne se met pas à rouler d'un coup : il prend de l'élan, puis il en perd. Un gros porteur met plus d'une seconde
     // En contrôle total, l'ordinateur devance ce retard : le roulis part avec la flèche et s'arrête avec elle
     const freine = Math.abs(P) < Math.abs(v.pr) || P * v.pr < 0;
@@ -614,7 +632,7 @@ globalThis.VOL = (function () {
     const da = braquage(v, c, 0, a.Ix, a.kp, (v.pr + v.lance * (1 / a.kp + (a.g > 5 ? 0.04 : 0.05))) * RAD);
 
     // ----- Tangage : on demande une charge (en g), donc une courbe de la trajectoire -----
-    const nz = v.nz += ((franc ? franc.n : serre ? serre.n : v.aide ? chargeAide(v, dt) : chargeElec(v, dt)) - v.nz) * part(dt, franc ? detend(v, franc, parG) : serre ? 0.16 : sage ? 0.35 : 0.12);
+    const voulu = franc ? franc.n : serre ? serre.n : v.aide ? chargeAide(v, dt) : chargeElec(v, dt), nz = v.nz += ((mou < 1 ? clamp(voulu, 1 - 1.2 * mou, 1.08 + (a.g - 1) * mou * 0.8) : voulu) - v.nz) * part(dt, franc ? detend(v, franc, parG) : serre ? 0.16 : sage ? 0.35 : 0.12);
     const vise = clamp(v.al + clamp((nz - v.nl) * parG, -0.12, 0.12), -haut * 0.7, plafond);
     let Q = franc?.Q ?? (G / V) * (nz - U[2]) + a.kq * (franc && a.g > 5 ? 0.8 : 0.5) * (vise - v.al);
     if (v.al > plafond && franc?.Q == null) Q = Math.min(Q, (plafond - v.al) * a.kq);
@@ -950,5 +968,5 @@ globalThis.VOL = (function () {
   // Axes de l'avion dessiné : gauche, haut, avant
   const axes = (v) => [v.ax[1].map((q) => -q), v.ax[2], v.ax[0]];
 
-  return { fiche, cree, pas, axes, poussee, pousseeMax, trainee, densite, son, connus: Object.keys(AVIONS), KT, FT, G };
+  return { fiche, cree, pas, axes, poussee, pousseeMax, regime: regimePour, trainee, regleMoteurs, bras, densite, son, connus: Object.keys(AVIONS), KT, FT, G };
 })();
