@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T20:18:57+01:00",
+  "updated": "2027-01-01T19:53:17+01:00",
   "airports": {
     "EBBR": [
       {
@@ -23,18 +23,6 @@
         "severity": 2,
         "start": "2026-10-08T00:00:00+03:00",
         "end": "2027-03-26T23:59:00+03:00"
-      }
-    ],
-    "EHAM": [
-      {
-        "date": "2026-12-07T12:00:00+01:00",
-        "title": "KLM supprime 92 vols long-courriers à Amsterdam fin décembre",
-        "summary": "Par manque d'avions, KLM retire 46 arrivées et 46 départs à Schiphol dans la seconde moitié de décembre.",
-        "source": "Airspace Times",
-        "url": "https://airspacetimes.com/en/disruptions/klm-cancels-92-long-haul-flights-at-schiphol-in-late-december-2026-12-16/",
-        "severity": 1,
-        "start": "2026-12-16T00:00:00+01:00",
-        "end": "2026-12-31T23:59:00+01:00"
       }
     ],
     "LEMD": [
@@ -63,9 +51,9 @@
     ],
     "LPPT": [
       {
-        "date": "2026-12-31T05:01:00+00:00",
+        "date": "2027-01-01T05:01:00+00:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
-        "summary": "La grève continue, sans annonce d'arrêt. easyJet a annulé 280 vols à l'avance et pense assurer environ 61 % de ses vols prévus au Portugal.",
+        "summary": "La grève continue jusqu'au 3 janvier, sans annonce d'arrêt. easyJet a annulé 280 vols à l'avance et pense assurer environ 61 % de ses vols prévus au Portugal.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/easyjet-cabin-crew-strike-at-lisbon-porto-and-faro-30-dec3-jan-2026-12-30/",
         "severity": 2,
@@ -109,32 +97,48 @@
     ],
     "KMIA": [
       {
-        "date": "2026-12-31T17:01:00+00:00",
+        "date": "2027-01-01T05:01:00+00:00",
         "title": "Miami : vols American Airlines vers Cuba annulés après les frappes sur La Havane",
-        "summary": "American Airlines suspend ses vols vers Cuba et espère reprendre le 2 janvier. La plus grande partie de l'espace aérien cubain est rouverte aux compagnies américaines, sauf l'est de l'île, fermé jusqu'au 1er janvier.",
+        "summary": "American Airlines suspend ses vols vers Cuba jusqu'au 1er janvier inclus et pense les reprendre le 2 janvier.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/flights-to-cuba-cancelled-after-us-strikes-on-havana-2026-12-28/",
         "severity": 1,
         "start": "2026-12-28T00:00:00-05:00",
         "end": "2027-01-01T23:59:00-05:00"
-      },
-      {
-        "date": "2026-12-30T12:00:00+01:00",
-        "title": "Miami : une centaine de vols annulés et 369 retardés le 29 décembre",
-        "summary": "Ces perturbations sont liées aux restrictions américaines dans l'espace aérien de Cuba, levées depuis sur la plus grande partie de l'île.",
-        "source": "Travel Tourister",
-        "url": "https://www.traveltourister.com/news/us-flight-cancellations-december-30-2026/",
-        "severity": 1
       }
     ],
     "KSFO": [
       {
-        "date": "2026-12-31T12:00:00+01:00",
-        "title": "San Francisco : tempête, 628 vols retardés le 30 décembre",
-        "summary": "Près d'un vol sur deux a été retardé, avec environ 100 minutes d'attente en moyenne au départ. Les limitations de trafic devaient se poursuivre jeudi matin.",
-        "source": "Travel Tourister",
-        "url": "https://www.traveltourister.com/news/california-winter-storm-travel-december-31-2026-sfo-delays-100-minutes-sierra-blizzard-warning-us-50-closed-i-80-chain-controls-rose-parade-guide/",
+        "date": "2027-01-01T17:01:00+00:00",
+        "title": "San Francisco : aéroport ouvert, retour progressif à la normale après la tempête",
+        "summary": "L'aéroport a été touché par une inondation le 29 décembre. Le 30 décembre, on comptait 404 retards et 55 annulations en 24 heures.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/san-francisco-airport-hit-by-storm-flooding-and-long-ground-delays-2026-12-28/",
         "severity": 1
+      }
+    ],
+    "LIRF": [
+      {
+        "date": "2026-12-23T12:00:00+01:00",
+        "title": "Rome : grève nationale des contrôleurs aériens prévue le 15 janvier",
+        "summary": "Grève de 24 heures annoncée dans toute l'Italie, avec des départs protégés de 7 h à 10 h et de 18 h à 21 h. Elle peut encore être modifiée ou annulée. Le centre de contrôle de Rome est aussi appelé à s'arrêter de 13 h à 17 h.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/23/italy-air-traffic-control-strike-15-january-2027",
+        "severity": 1,
+        "start": "2027-01-15T00:00:00+01:00",
+        "end": "2027-01-15T23:59:00+01:00"
+      }
+    ],
+    "LIMC": [
+      {
+        "date": "2026-12-23T12:00:00+01:00",
+        "title": "Milan : grève nationale des contrôleurs aériens prévue le 15 janvier",
+        "summary": "Grève de 24 heures annoncée dans toute l'Italie, avec des départs protégés de 7 h à 10 h et de 18 h à 21 h. Elle peut encore être modifiée ou annulée.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/23/italy-air-traffic-control-strike-15-january-2027",
+        "severity": 1,
+        "start": "2027-01-15T00:00:00+01:00",
+        "end": "2027-01-15T23:59:00+01:00"
       }
     ]
   }
