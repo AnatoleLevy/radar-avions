@@ -4,7 +4,8 @@
 //   - vapeur sur les ailes et filets blancs aux bouts d'ailes quand on tire fort sur le manche ;
 //   - cône de vapeur près de la vitesse du son ;
 //   - fumée des pneus au toucher, eau soulevée sur une piste mouillée, embruns au ras de la mer ;
-//   - vapeur de la catapulte et gerbe d'eau (porte-avions, amerrissage).
+//   - vapeur de la catapulte et gerbe d'eau (porte-avions, amerrissage) ;
+//   - la fumée bleu, blanc, rouge d'une patrouille (patrouille3d.js).
 //
 //  Repère de la scène : l'avion est au centre ; x vers l'est, y vers le nord, z vers le haut, en mètres.
 //  Repère de l'avion (view.root) : x vers la gauche, y vers le haut, z vers l'avant.
@@ -34,35 +35,57 @@ window.SENSATIONS = (function () {
     return { bout, L, bord: [bout, fin.y - 0.05, (fin.av + fin.ar) / 2] };
   }
 
-  function cree(THREE, view, { O, mobile }) {
+  // nb : nombre de grains ; seul : seulement les grains, sans la vapeur des ailes (fumée d'une patrouille, accident)
+  function cree(THREE, view, { O, mobile, nb, seul }) {
     const scene = view.scene, root = view.root, jette = [];
     const garde = (...L) => { jette.push(...L); return L[0]; };
     const lum = { value: 1 }, px = { value: 0.001 }, heure = { value: 0 };
     let ancre = null, t = 0; // point fixe du monde auquel les grains et les filets sont accrochés
 
     // ----- Grains : fumée, embruns, vapeur -----
-    const NB = mobile ? 500 : 1400, g = new THREE.BufferGeometry(), A = {};
+    const NB = nb || (mobile ? 500 : 1400), g = new THREE.BufferGeometry(), A = {};
     for (const [n, k] of [['position', 3], ['vit', 3], ['nait', 4], ['teinte', 4]]) { A[n] = new THREE.BufferAttribute(new Float32Array(NB * k), k); A[n].setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, A[n]); }
     A.nait.array.fill(-1e6);
-    // nait : heure de naissance, durée, taille au départ, taille à la fin. teinte : couleur et force
+    // nait : heure de naissance, durée, taille au départ, taille à la fin. teinte : couleur et force.
+    // Force + 2 : une flamme. Elle éclaire aussi la nuit, passe du jaune au rouge, puis devient fumée, de la couleur donnée (blanc : elle s'éteint sans fumée)
+    // Force + 4 : une fumée chaude. Elle garde sa vitesse et monte en colonne, au lieu de s'arrêter vite dans l'air
+    // Chaque grain compte comme s'il était un peu plus près de l'œil : sinon, le sol ou la mer le coupe en ligne droite
     const matG = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: { t: heure, px, lum },
-      vertexShader: `attribute vec3 vit; attribute vec4 nait, teinte; uniform float t, px; varying vec4 c; varying float u, s;
-        void main() { float a = t - nait.x; u = a / nait.y; vec3 p = position + vit * (1. - exp(-a * 1.6)) / 1.6; vec4 q = modelViewMatrix * vec4(p, 1.);
-          float r = mix(nait.z, nait.w, sqrt(clamp(u, 0., 1.))); c = teinte; s = fract(nait.x * 7.31 + position.x);
-          gl_Position = u < 0. || u > 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * q; gl_PointSize = clamp(2. * r / (max(-q.z, .3) * px), 1., 500.); }`,
-      fragmentShader: `uniform float lum; varying vec4 c; varying float u, s; ${BRUIT}
-        void main() { vec2 p = gl_PointCoord * 2. - 1.; float d = dot(p, p); if (d > 1.) discard; float n = fum(p * 1.7 + s * 40.);
-          gl_FragColor = vec4(c.rgb * lum * (.82 + .3 * n), c.a * (1. - d) * smoothstep(.15, .7, n + .35 * (1. - d)) * smoothstep(0., .08, u) * (1. - u) * (1. - u)); }`,
+      vertexShader: `attribute vec3 vit; attribute vec4 nait, teinte; uniform float t, px; varying vec4 c; varying float u, s, e, f, l;
+        void main() { float a = t - nait.x; l = step(3.5, teinte.a); float fr = mix(1.6, .13, l); u = a / nait.y; e = smoothstep(0., min(.08 * nait.y, ${seul ? '.05' : '.2'}), a); vec3 p = position + vit * (1. - exp(-a * fr)) / fr; vec4 q = modelViewMatrix * vec4(p, 1.);
+          float r = mix(nait.z, nait.w, sqrt(clamp(u, 0., 1.))); c = teinte; c.a -= 4. * l; f = step(1.5, c.a); c.a -= 2. * f; s = fract(nait.x * 7.31 + position.x);
+          gl_Position = u < 0. || u > 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * q; ${seul ? 'if (u >= 0. && u <= 1.) { vec4 w = projectionMatrix * vec4(q.xy, min(q.z + .9 * r, -.3), 1.); gl_Position.z = w.z / w.w * gl_Position.w; }' : ''} if (f > .5 && nait.w < .3) l = -1.; gl_PointSize = clamp(2. * r / (max(-q.z, .3) * px), l < 0. ? 2.6 : 1., 500.); }`, // l = -1 : flamme minuscule, donc une étincelle
+      fragmentShader: `uniform float lum; varying vec4 c; varying float u, s, e, f, l; ${BRUIT}
+        void main() { vec2 p = gl_PointCoord * 2. - 1.; float d = dot(p, p); if (d > 1.) discard; if (l < -.5) { gl_FragColor = vec4(mix(vec3(1., .96, .78), vec3(1., .5, .1), u * u), (1. - d * d) * (1. - u * u)); return; } float n = fum(p * 1.7 + s * 40.);
+          vec3 g = mix(mix(vec3(1., .93, .68), vec3(1., .5, .12), smoothstep(.0, .3, u + .25 * (n - .5))), vec3(.85, .2, .03), smoothstep(.25, .5, u)); g = mix(g * (.75 + .6 * n), c.rgb * lum * (.7 + .5 * n), smoothstep(.35, .62, u + .35 * (.5 - n)) * step(.01, 1. - c.r));
+          gl_FragColor = vec4(mix(c.rgb * lum * (.82 + .3 * n), g, f), c.a * (1. - d) * smoothstep(.15, .7, n + .35 * (1. - d)) * e * (1. - u) * mix(1. - u, 1., max(f * .6, l * .7))); }`,
     });
     const grains = new THREE.Points(g, matG); grains.frustumCulled = false; grains.renderOrder = 7; scene.add(grains); garde(g, matG);
-    let k = 0, sale = false;
+    let k = 0, sale = 0; // sale : grains à envoyer à la carte graphique
     // p : position dans la scène (l'avion est à zéro) ; v : vitesse en m/s ; vie en secondes ; tailles en mètres
     function grain(p, v, vie, r0, r1, teinte, force) {
       if (!ancre) return;
       const o = grains.position, i = k++ % NB;
-      A.position.setXYZ(i, p[0] - o.x, p[1] - o.y, p[2] - o.z); A.vit.setXYZ(i, ...v); A.nait.setXYZW(i, t, vie, r0, r1); A.teinte.setXYZW(i, ...teinte, force); sale = true;
+      A.position.setXYZ(i, p[0] - o.x, p[1] - o.y, p[2] - o.z); A.vit.setXYZ(i, ...v); A.nait.setXYZW(i, t, vie, r0, r1); A.teinte.setXYZW(i, ...teinte, force); sale++;
     }
+
+    // Gerbe : n grains lancés en rond autour d'un point
+    function gerbe(p, n, { v = 10, haut = 6, vie = 2, r0 = 0.6, r1 = 4, teinte = [1, 1, 1], force = 0.6, avance = [0, 0, 0] } = {}) {
+      for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, q = v * Math.sqrt(Math.random()); grain([p[0] + alea(0.6), p[1] + alea(0.6), p[2]], [Math.cos(a) * q + avance[0], Math.sin(a) * q + avance[1], haut * Math.random() + avance[2]], vie * (0.6 + Math.random() * 0.6), r0, r1 * (0.7 + Math.random() * 0.6), teinte, force); }
+    }
+    // Le temps passe ; le point d'accroche recule quand l'avion avance. Trop loin, on repart de l'avion
+    function avance(v, dt, { fige, nuit = 0 }, suite = []) {
+      const s = O.perMetre(O.latOf(v.y)); t += fige ? 0 : dt; heure.value = t; lum.value = lerp(1, 0.05, nuit); px.value = O.pixel() / view.m.getPixelRatio(); let neuf = false;
+      if (!ancre || Math.hypot(ancre.x - v.x, ancre.y - v.y) / s > 15000 || Math.abs(ancre.z - v.z) > 12000) { ancre = { x: v.x, y: v.y, z: v.z }; A.nait.array.fill(-1e6); sale = NB + 1; neuf = true; }
+      for (const o of [grains, ...suite]) o.position.set((ancre.x - v.x) / s, -(ancre.y - v.y) / s, ancre.z - v.z);
+      return neuf;
+    }
+    const envoie = () => { // seulement les grains nouveaux, sauf quand la file vient de repartir du début
+      if (!sale) return; const fin = k % NB || NB, tout = sale > fin;
+      for (const n in A) { const a = A[n]; a.clearUpdateRanges(); if (!tout) a.addUpdateRange((fin - sale) * a.itemSize, sale * a.itemSize); a.needsUpdate = true; } sale = 0;
+    };
+    if (seul) return { grain, gerbe, maj(v, dt, o) { envoie(); avance(v, dt, o); }, vide() { ancre = null; }, jette() { for (const j of jette) j.dispose(); grains.removeFromParent(); } };
 
     // ----- Vapeur sur les ailes : une nappe de grains qui coule du bord avant vers l'arrière -----
     const W = aile(THREE, root, view.size || 60), NV = mobile ? 90 : 240, pv = new Float32Array(NV * 3), qv = new Float32Array(NV * 3), gv = new THREE.BufferGeometry();
@@ -128,16 +151,9 @@ window.SENSATIONS = (function () {
     const monde = (v, x, y, z) => { const [F, R, U] = v.ax; return [0, 1, 2].map((i) => -R[i] * x + U[i] * y + F[i] * z); }; // du repère de l'avion à la scène
     return {
       grain,
-      // Gerbe : n grains lancés en rond autour d'un point
-      gerbe(p, n, { v = 10, haut = 6, vie = 2, r0 = 0.6, r1 = 4, teinte = [1, 1, 1], force = 0.6, avance = [0, 0, 0] } = {}) {
-        for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, q = v * Math.sqrt(Math.random()); grain([p[0] + alea(0.6), p[1] + alea(0.6), p[2]], [Math.cos(a) * q + avance[0], Math.sin(a) * q + avance[1], haut * Math.random() + avance[2]], vie * (0.6 + Math.random() * 0.6), r0, r1 * (0.7 + Math.random() * 0.6), teinte, force); }
-      },
+      gerbe,
       maj(v, dt, { fige, nuit = 0, humide = 0 }) {
-        const s = O.perMetre(O.latOf(v.y));
-        t += fige ? 0 : dt; heure.value = t; lum.value = lerp(1, 0.05, nuit); px.value = O.pixel() / view.m.getPixelRatio();
-        // Le point d'accroche recule quand l'avion avance ; trop loin, on repart de l'avion
-        if (!ancre || Math.hypot(ancre.x - v.x, ancre.y - v.y) / s > 15000 || Math.abs(ancre.z - v.z) > 12000) { ancre = { x: v.x, y: v.y, z: v.z }; A.nait.array.fill(-1e6); A.nait.needsUpdate = true; for (const f of filets) f.P.length = 0; }
-        for (const o of [grains, ...filets.map((f) => f.m)]) o.position.set((ancre.x - v.x) / s, -(ancre.y - v.y) / s, ancre.z - v.z);
+        if (avance(v, dt, { fige, nuit }, filets.map((f) => f.m))) for (const f of filets) f.P.length = 0;
         if (fige || !dt) return;
         const chasse = v.a.g > 5, bas = 1 - doux(3000, 7500, v.z), charge = Math.abs(v.n), g0 = chasse ? 4.4 : v.a.g * 0.72, // l'air sec d'altitude ne fait presque pas de vapeur
           porte = doux(250, 700, (charge * v.a.m) / v.a.S); // kilos portés par mètre carré d'aile : un petit avion léger n'en porte jamais assez pour faire de la vapeur
@@ -154,7 +170,7 @@ window.SENSATIONS = (function () {
           const ras = v.sous.eau && !v.sous.piste && !v.sol ? (1 - doux(12, 38, v.h)) * doux(80, 190, v.V) : 0;
           if (ras > 0.03) for (const c of [1, -1]) { const q = v.V * 0.12; grain([-v.f[0] * q * 3 + v.f[1] * c * (3 + Math.random() * 4), -v.f[1] * q * 3 - v.f[0] * c * (3 + Math.random() * 4), v.sous.h - v.z + 0.4], [v.f[0] * 14 + v.f[1] * c * 7 + alea(3), v.f[1] * 14 - v.f[0] * c * 7 + alea(3), 3 + Math.random() * 7], 1.2 + Math.random(), 0.8, 7, [0.93, 0.96, 1], 0.42 * ras); }
         }
-        if (sale) { for (const n in A) A[n].needsUpdate = true; sale = false; }
+        envoie();
       },
       // Les pneus brûlent en touchant la piste
       pneus(v, force) {
