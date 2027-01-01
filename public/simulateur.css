@@ -68,7 +68,7 @@ body.simu-page { overflow: hidden; }
 
 /* Défis */
 .su [hidden] { display: none !important; }
-.su-onglets { width: min(320px, 100%); margin: 0 0 20px; }
+.su-onglets { width: min(430px, 100%); margin: 0 0 20px; }
 .su-niveaux { width: min(480px, 100%); margin: 0 0 14px; } .su-niveaux button { height: 46px; } .su-niveaux button small { display: block; font: 500 12px var(--mono); opacity: .75; }
 .su-duel { margin-bottom: 20px; } .su-duel h2 { margin: 18px 0 10px; } .su-duel .su-avions { grid-template-columns: repeat(4, 1fr); } .su-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; } .su-nv { margin: 0; font-size: 14px; color: var(--text-2); } .su-duel .su-lieux { margin-top: 0; }
 .su-duel .su-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 32px; margin: 18px 0 8px; }
@@ -118,6 +118,18 @@ body.simu-page { overflow: hidden; }
 .sm-conseil, .sm-alerte { margin: 0; padding: 9px 16px; border-radius: 10px; font-size: 15px; font-weight: 500; text-align: center; max-width: 560px; }
 .sm-conseil { background: rgba(244,196,48,.94); color: #15181c; }
 .sm-alerte { background: #d8301f; color: #fff; }
+.sm-secours { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 18px; border: 0; border-radius: 12px; background: #d8301f; color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; pointer-events: auto; animation: sm-bat 1.1s ease-in-out infinite alternate; }
+.sm-secours[hidden] { display: none; } .sm-secours:hover { background: #ec3d2a; } .sm-secours kbd { background: rgba(0,0,0,.28); color: #fff; } @media (pointer: coarse) { .sm-secours kbd { display: none; } }
+@keyframes sm-bat { to { box-shadow: 0 0 0 6px rgba(216,48,31,.34); } } @media (prefers-reduced-motion: reduce) { .sm-secours { animation: none; } }
+/* Pendant l'animation d'un accident, l'image reste seule */
+.sm-passe { display: none; position: absolute; right: 18px; bottom: calc(34px + var(--safe-b)); align-items: center; gap: 9px; height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--fond); color: inherit; font: inherit; font-size: 14px; cursor: pointer; pointer-events: auto; }
+.sm-passe kbd { font: 500 11px var(--mono); color: #aab4c0; } @media (pointer: coarse) { .sm-passe kbd { display: none; } }
+#sm.accident > :not(.sm-passe, .sm-simule, .sm-carte) { visibility: hidden; } #sm.accident .sm-passe { display: flex; } #sm.accident::before { opacity: 0; }
+#sm.epave :is(.sm-vals, .sm-gauche, .sm-cmds) { visibility: hidden; } /* plus rien à lire sur une épave */
+.sm-brume { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(circle, rgba(236,242,247,.82), rgba(236,242,247,1)); }
+#sm.noir .sm-vals b, #sm.noir .sm-vals small, #sm.noir .sm-horizon, #sm.noir .sm-piste { visibility: hidden; }
+.su-ciel .su-k { grid-column: 1 / -1; } .sm-secours kbd { font: 500 12px var(--mono); padding: 3px 7px; border-radius: 6px; }
+.su-dit { color: #98a3b0; font-size: 13px; } .su-dit:empty { display: none; } .su-pannes button:disabled { opacity: .4; cursor: default; }
 /* Duel : le viseur, le cadre de l'adversaire et la flèche vers lui */
 .sm-duel { --c: rgba(255,255,255,.75); position: absolute; inset: 0; overflow: hidden; } .sm-duel[data-etat="portee"] { --c: #f4c430; } .sm-duel[data-etat="tient"] { --c: #4cf08a; }
 .sd-viseur, .sd-lui, .sd-vers { position: absolute; left: 0; top: 0; will-change: transform; }
@@ -125,6 +137,13 @@ body.simu-page { overflow: hidden; }
 .sd-lui i { position: absolute; transform: translate(-50%, -50%); border: 2px solid var(--c); border-radius: 5px; box-shadow: 0 0 0 1px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.25); }
 .sd-lui b { position: absolute; top: 26px; left: 0; transform: translateX(-50%); } .sd-lui b, .sd-vers b { font: 600 13px var(--mono); color: #fff; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
 .sd-vers svg { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; fill: #ff6a4d; stroke: rgba(0,0,0,.45); stroke-width: .8; } .sd-vers svg { transform-origin: 50% 50%; } .sd-vers b { position: absolute; top: 26px; left: 0; transform: translateX(-50%); }
+/* Patrouille : le rond de ta place, et la jauge des écarts */
+.sm-pat { --c: #ff6a4d; } .sm-pat[data-etat="pres"] { --c: #f4c430; } .sm-pat[data-etat="tient"] { --c: #4cf08a; }
+.sm-pat .sd-viseur circle { stroke-width: 2px; opacity: .85; stroke-dasharray: 10 7; } .sm-pat[data-etat="tient"] .sd-viseur { opacity: .35; }
+.sp-jauge { position: absolute; right: 14px; bottom: calc(56px + var(--safe-b)); width: 185px; overflow: visible; }
+@media (pointer: coarse) { .sp-jauge { width: 120px; bottom: auto; top: 40%; } }
+.sp-jauge .fond { fill: rgba(14,18,24,.62); } .sp-jauge .but { fill: rgba(76,240,138,.2); stroke: #4cf08a; stroke-width: 1; } .sp-jauge .axe { stroke: rgba(255,255,255,.16); stroke-width: 1; fill: none; }
+.sp-jauge .toi { fill: var(--c); stroke: var(--c); stroke-width: 2.6; stroke-linecap: round; will-change: transform; } .sp-jauge .toi path { fill: none; }
 .sm-outils { position: absolute; top: calc(12px + var(--safe-t)); right: 12px; display: flex; gap: 6px; pointer-events: auto; }
 .sm-outils button { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 11px; border: 0; border-radius: 10px; background: var(--fond); font-size: 13px; cursor: pointer; }
 .sm-outils svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

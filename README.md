@@ -500,8 +500,8 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
 - **Prendre les commandes d'un vrai avion** : pendant la vue « Suivre cet avion », le bouton « Piloter » reprend l'avion là où
   il est, avec sa vitesse et sa peinture. Le vrai vol continue sans toi.
 - **Clavier** : `↑ ↓` monter et descendre, `← →` tourner, `Z S` gaz, `W X` palonnier (la direction), `I K` compensateur,
-  `F D` volets, `G` train, `Espace` freins (aérofreins en vol), `A` vitesse automatique, `L` guide d'atterrissage, `C` vue
-  suivante (ou `1` à `6`), `V` regarder les commandes (dans le cockpit), `M` son, `R` recommencer, `P` pause.
+  `F D` volets, `G` train, `Espace` freins (aérofreins en vol), `A` vitesse automatique, `L` guide d'atterrissage, `J` réagir à
+  une panne, `C` vue suivante (ou `1` à `6`), `V` regarder les commandes (dans le cockpit), `M` son, `R` recommencer, `P` pause.
 - **Téléphone et tablette** : manche à droite, gaz à gauche, et un bouton pour chaque commande.
 - **Manette de jeu ou joystick** : branche-le, puis appuie sur un bouton. Manche à gauche, gâchettes pour les gaz, `A` freins,
   `B` train, `X` et `LB` volets, `Y` vue, `RB` vitesse automatique, `Start` pause.
@@ -515,6 +515,25 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   le même modèle de vol que toi (`vol.js`) : mêmes ailes, mêmes moteurs, mêmes limites. Une flèche montre où il est quand il
   sort de l'image ; la touche B (ou le bouton « Adversaire ») tourne la caméra vers lui. Il apparaît aussi sur le radar du
   cockpit. Sa fumée est ajoutée pour le retrouver plus facilement. Les résultats restent dans le navigateur (`radar-duel`).
+- **Patrouille** (`patrouille.js`, `patrouille3d.js`) : dans l'onglet « Patrouille », huit Alpha Jet aux couleurs de la Patrouille
+  de France. L'ordinateur en mène sept, et le huitième, au bout à droite, c'est toi. Le meneur annonce chaque geste par écrit,
+  trois secondes avant : virages, montées, grande flèche, losange, croix, et une boucle complète au troisième niveau. Un anneau
+  montre ta place, et le score est la part du vol passée dedans : 45 % pour une étoile, 65 % pour deux, 82 % pour trois. Les flèches
+  déplacent l'avion dans la formation, `Z S` l'avancent ou le reculent, et `H` coupe ou rallume ta fumée. « Calé sur le meneur »
+  (allumé au départ) fait les mêmes gestes que lui à ta place ; sans lui, tu voles tout à la main. Trois lieux : la baie des Anges,
+  les Champs-Élysées et Salon-de-Provence. Les figures sont simplifiées : ce n'est pas le vrai programme de la Patrouille. Les
+  résultats restent dans le navigateur (`radar-patrouille`).
+- **Pannes** (`pannes.js`) : en vol libre, au départ ou pendant la pause. Oiseaux, moteur arrêté, moteur en feu, plus d'essence,
+  train ou volets bloqués, hydraulique, vitesse fausse, écrans éteints, pneu éclaté, dépressurisation, ou « Surprise », qui en tire une
+  au hasard, à un moment que tu ne connais pas. Le vol d'oiseaux se voit de loin et s'évite. Une alerte dit ce qui se passe, et la touche `J` (ou le
+  bouton rouge) sert à réagir : rallumer, éteindre, sortir le train de secours. Chaque panne change vraiment le vol : un moteur mort
+  fait tourner le nez, un avion sans hydraulique répond mollement, une sonde bouchée affiche une vitesse fausse. Les chances de
+  réussite et les délais sont inventés.
+- **Accidents** (`accident.js`) : l'animation dépend de la vitesse, de l'angle et de ce qui est touché. Une aile qui racle, un train
+  qui casse et l'avion glisse sur le ventre dans les étincelles ; à pleine vitesse, il se disloque ; dans la mer, une gerbe monte, puis
+  les morceaux flottent et coulent ; touché en vol, il perd une aile et tombe en vrille. Le modèle 3D est vraiment coupé en morceaux, et
+  chacun suit les lois de la physique. Personne n'est montré. `Espace` passe directement à la suite. Le feu et la façon de casser
+  sont estimés.
 - **Défis** (`defis.js`) : douze missions à trois étoiles, dans l'onglet « Défis ». Anneaux entre Nice et Monaco, vol au ras des
   vagues, décollage sur alerte, amerrissage sur l'Hudson moteurs coupés, appontage, pistes difficiles (Lukla, Megève, Madère,
   London City, Saint-Martin, Innsbruck). Le ciel, l'heure et le vent sont les mêmes à chaque essai. Les étoiles restent dans le
@@ -563,7 +582,7 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   réacteurs, les rebonds, la queue qui frotte. Dans le cockpit, la tête bouge avec les accélérations.
 - **Sensations** (`sensations.js`) : vapeur sur les ailes et filets blancs quand on tire fort, nuage en cône près du mur du son,
   voile gris au-delà de ce qu'un pilote supporte, embruns près de l'eau, fumée des pneus. Un avion qui touche l'eau tout
-  doucement, à plat et train rentré, glisse et flotte ; sinon, il casse.
+  doucement, à plat et train rentré, glisse et flotte ; sinon, il casse. Posé doucement sur le ventre, il glisse sur la piste.
 - **Vent** : « Réel » prend le dernier bulletin de l'aéroport (METAR) et choisit le bout de piste face au vent ; « Calme »
   l'éteint ; « Fort » souffle de travers à 24 nœuds, avec des rafales à 36. Le vent forcit en montant et secoue l'avion.
 - **Météo visible** (`meteo3d.js`) : « Réelle » montre le ciel du dernier bulletin de l'aéroport (nuages, pluie, neige, brume,
@@ -603,13 +622,14 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   calculées à partir de chiffres publics et de formules générales, pas des données secrètes des constructeurs ; le vent en
   altitude est estimé ; les façades, la place de chaque arbre et les hauteurs inconnues sont inventées ; les autres
   monuments restent des blocs simples ; il y a cinq cockpits types, un par famille d'avions, et leurs boutons ne se cliquent
-  pas ; les petits cadrans d'huile et de carburant montrent une valeur normale ; le carburant ne baisse pas et rien ne tombe
-  en panne, sauf les moteurs dans le défi de l'Hudson. C'est fait pour s'amuser, pas pour apprendre à piloter.
+  pas ; les petits cadrans d'huile et de carburant montrent une valeur normale ; le carburant ne baisse pas ; rien ne tombe en
+  panne si tu ne l'as pas demandé, sauf les moteurs dans le défi de l'Hudson. C'est fait pour s'amuser, pas pour apprendre à piloter.
 - La peinture au sol des pistes et leurs lumières sont dessinées sur un modèle commun : le détail peut différer du vrai.
   Courchevel manque : OurAirports ne donne pas les deux bouts de sa piste.
 - Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».
 - Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/meteo3d.js`, `public/ville.js`,
-  `public/ville-atelier.js`, `public/trafic.js`, `public/sensations.js`, `public/porteavions.js`, `public/altiport.js`, `public/defis.js`, `public/duel.js`, `public/flotte.js` et `public/pistes.json`,
+  `public/ville-atelier.js`, `public/trafic.js`, `public/sensations.js`, `public/porteavions.js`, `public/altiport.js`, `public/defis.js`, `public/duel.js`, `public/patrouille.js`,
+  `public/patrouille3d.js`, `public/pannes.js`, `public/accident.js`, `public/flotte.js` et `public/pistes.json`,
   chargés seulement à l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
 
 ### Écouter le contrôle aérien (ATC)
@@ -829,11 +849,15 @@ public/meteo3d.js    la météo visible du simulateur : nuages, brume, pluie, ne
 public/ville.js       les immeubles, aérogares, arbres et voies d'aéroport du simulateur (OpenFreeMap)
 public/ville-atelier.js  leur fabrication, à part, pour ne pas ralentir l'image
 public/trafic.js      les vrais avions autour de toi au simulateur
-public/sensations.js  la vapeur, les filets, le mur du son, les embruns et la fumée des pneus
+public/sensations.js  la vapeur, les filets, le mur du son, les embruns, la fumée des pneus et les grains de feu et de fumée
 public/porteavions.js  le porte-avions du simulateur : navire, catapulte et câbles d'arrêt
 public/altiport.js   l'altiport de Megève : piste, chalet, hangars, télésiège
 public/defis.js      les douze défis du simulateur, leurs trois niveaux et leurs étoiles
 public/duel.js       le duel aérien du simulateur : le pilote adverse, ses trois niveaux, le viseur et les touches
+public/patrouille.js  la patrouille du simulateur : trajet du meneur, figures, place de chacun et score
+public/patrouille3d.js  la patrouille en 3D : les sept équipiers, leurs fumées et l'anneau de ta place
+public/pannes.js     les pannes et les oiseaux du simulateur : ce qui arrive, quoi faire, et ce qu'on en voit
+public/accident.js   l'accident au simulateur : l'avion coupé en morceaux, leur chute, le feu, l'eau et la caméra
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
 public/flotte.js     la liste des avions du hangar et du simulateur
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
