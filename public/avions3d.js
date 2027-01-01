@@ -152,7 +152,7 @@ window.AVIONS3D = (function () {
   function turnEngines(v, goal, dt, dedans) {
     v.power = v.power == null ? goal : v.power + (goal - v.power) * (1 - Math.exp(-dt / 1.8)); // ils accélèrent et ralentissent en douceur
     const speed = v.power < 0.01 ? 0 : 20 * v.power; // tours ralentis exprès : à la vraie vitesse, on ne verrait rien tourner
-    for (const o of v.spinning) o.rotation[o.userData.axe || 'z'] += dt * speed * (o.userData.sens || 1);
+    for (const o of v.spinning) o.rotation[o.userData.axe || 'z'] += dt * speed * (o.userData.sens || 1) * (o.userData.vie ?? 1); // vie : moteur en panne (pannes.js)
     if (v.props) { // vu de l'intérieur, l'œil ne suit plus les pales : il reste un disque presque transparent
       const on = dedans && v.power > 0.25;
       v.props.cut.value = on ? 0.18 : 9;

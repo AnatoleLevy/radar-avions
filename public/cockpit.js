@@ -144,10 +144,10 @@ window.COCKPIT = (function () {
   }
   // Écran des moteurs, dans le simulateur : poussée, volets, train, aérofreins et messages
   function moteurs(x, d) { // 640 × 640
-    const c = d.cmd, n = c.moteurs, r = n > 2 ? 62 : 84, pas = n > 2 ? 150 : 230, v = c.helice === 1 ? Math.round((700 + 2000 * c.N) / 10) * 10 : Math.round(20 + 80 * c.N), k = c.helice === 1 ? v / 2700 : v / 100;
+    const c = d.cmd, n = c.moteurs, r = n > 2 ? 62 : 84, pas = n > 2 ? 150 : 230, tours = (i) => { const q = c.vies ? lerp(0.1, 1, c.vies[i] ?? 1) : 1; return c.helice === 1 ? Math.round(((700 + 2000 * c.N) * q) / 10) * 10 : Math.round((20 + 80 * c.N) * q); };
     noir(x);
     for (let i = 0; i < n; i++) { // un cadran par moteur
-      const cx = 320 + (i - (n - 1) / 2) * pas, cy = 132, a0 = Math.PI * 0.78, a1 = Math.PI * 1.92, a = lerp(a0, a1, clamp(k, 0, 1.04)), g = lerp(a0, a1, clamp(c.helice === 1 ? c.gazN : 0.2 + 0.8 * c.gazN, 0, 1));
+      const v = tours(i), k = c.helice === 1 ? v / 2700 : v / 100, cx = 320 + (i - (n - 1) / 2) * pas, cy = 132, a0 = Math.PI * 0.78, a1 = Math.PI * 1.92, a = lerp(a0, a1, clamp(k, 0, 1.04)), g = lerp(a0, a1, clamp(c.helice === 1 ? c.gazN : 0.2 + 0.8 * c.gazN, 0, 1));
       x.lineWidth = 4; x.strokeStyle = B; x.beginPath(); x.arc(cx, cy, r, a0, a1); x.stroke(); x.strokeStyle = '#ff4a3a'; x.beginPath(); x.arc(cx, cy, r, a1, a1 + 0.16); x.stroke();
       trait(x, C, 4, [cx + Math.cos(g) * (r + 2), cy + Math.sin(g) * (r + 2)], [cx + Math.cos(g) * (r + 15), cy + Math.sin(g) * (r + 15)]); // poussée demandée
       trait(x, V, 6, [cx, cy], [cx + Math.cos(a) * (r + 4), cy + Math.sin(a) * (r + 4)]); x.strokeStyle = G; x.lineWidth = 3; x.strokeRect(cx - 4, cy + 18, r + 16, 38); texte(x, v, cx + r + 6, cy + 38, 30, V, 'right');
@@ -427,7 +427,7 @@ window.COCKPIT = (function () {
     const soleil = new THREE.DirectionalLight('#fff1d8', 1); soleil.castShadow = true; soleil.shadow.mapSize.set(petit ? 1024 : 2048, petit ? 1024 : 2048);
     Object.assign(soleil.shadow.camera, { left: -1.75, right: 1.75, top: 1.75, bottom: -1.75, near: 0.1, far: 9 }); soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.006; soleil.shadow.autoUpdate = false; soleil.shadow.radius = 2.5;
     groupe.add(soleil, soleil.target);
-    const fait = {}, dernier = new THREE.Vector3(), poste = racine.children.find((o) => o.userData.ecrans)?.name || racine.name; let reflet = null, avant = null;
+    const fait = {}, dernier = new THREE.Vector3(), poste = racine.children.find((o) => o.userData.ecrans)?.name || racine.name; let reflet = null, avant = null, eteint = false;
     return {
       groupe, poste, // Coups d'œil : nom, direction (gauche, haut), grossissement ; pour le radar, la hauteur et la largeur de l'écran vues d'ici, en degrés
       get regards() { return [...((innerWidth < innerHeight * 0.8 && DEBOUT[poste]) || REGARDS[poste] || []), ...(radars.length ? [radars[0].vu] : [])]; }, radar: radars[0]?.vu,
@@ -449,12 +449,13 @@ window.COCKPIT = (function () {
         const j = 1 - nuit, entre = vitres.length ? vitres.reduce((s, v) => s + Math.max(0, -v.n.dot(dir)) * v.aire, 0) : 1.2;
         U.uSol.value.copy(dir); U.uNuit.value = nuit; U.uCiel.value.set('#f4f8ff').multiplyScalar((E.ouvert ? 1.3 : 4.9) * (E.lum || 1) * j * force + (E.ouvert ? 0.06 : 0.26) * nuit); if (helice) helice.material.uniforms.k.value = j + 0.15; U.uRebond.value.set(couleur).multiplyScalar(1.1 * entre * j * force);
         soleil.color.set(couleur); soleil.intensity = 9 * j * force; soleil.position.copy(dir).multiplyScalar(4.5); soleil.visible = j > 0.02;
-        for (const i of Object.values(images)) if (i.mat.isMeshStandardMaterial) i.mat.emissiveIntensity = 1.6 * j + 1.15 * nuit; else i.mat.color.setScalar(1 - 0.45 * nuit); verre.envMapIntensity = 0.4 * j + 0.5 * nuit;
+        for (const i of Object.values(images)) if (i.mat.isMeshStandardMaterial) { i.lum = 1.6 * j + 1.15 * nuit; i.mat.emissiveIntensity = eteint ? 0 : i.lum; } else i.mat.color.setScalar(1 - 0.45 * nuit); verre.envMapIntensity = 0.4 * j + 0.5 * nuit;
         for (const m of mats) m.envMapIntensity = 0.9 * j + 0.12 * nuit;
         if (dernier.distanceToSquared(dir) > 1e-5) { dernier.copy(dir); soleil.shadow.needsUpdate = true; }
       },
       maj(d, ts) {
         if (bouge({ train: d.train > 0.5 ? 1 : 0, ...d.cmd }, avant == null ? 0 : Math.min(1, (ts - avant) / 1000))) soleil.shadow.needsUpdate = true; avant = ts;
+        if (Boolean(d.cmd?.noir) !== eteint) { eteint = !eteint; for (const i of Object.values(images)) if (i.mat.isMeshStandardMaterial) i.mat.emissiveIntensity = eteint ? 0 : i.lum ?? 1; else i.mat.visible = !eteint; } // panne électrique : écrans noirs
         if (helice) { helice.visible = !d.arrete; helice.material.uniforms.a.value = (ts * 0.00041 * E.helice.tours * 6) % (2 * Math.PI); } for (const [nom, i] of aRafraichir) { if (fait[nom] && ts - fait[nom] < i.D[3]) continue; fait[nom] = ts; if (i.D[0](i.x, d) !== false) i.t.needsUpdate = true; } },
       jette() { for (const j of jetables) j.dispose(); soleil.shadow.map?.dispose(); reflet?.dispose(); },
     };
