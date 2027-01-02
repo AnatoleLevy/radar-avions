@@ -345,13 +345,15 @@ window.VILLE = (function () {
       const X = x * NB, Y = y * NB, C = carres.get(`${Math.floor(X)}/${Math.floor(Y)}`); if (!C?.eau) return false;
       const n = C.cases; return C.eau[Math.min(n - 1, Math.floor((Y - Math.floor(Y)) * n)) * n + Math.min(n - 1, Math.floor((X - Math.floor(X)) * n))] === 1;
     }
-    function touche(x, y, z) {
-      const X = x * NB, Y = y * NB, C = carres.get(`${Math.floor(X)}/${Math.floor(Y)}`); if (!C?.hauts) return false;
+    // La hauteur du toit à cet endroit, au-dessus de la mer (-Infinity s'il n'y a pas d'immeuble)
+    function toit(x, y) {
+      const X = x * NB, Y = y * NB, C = carres.get(`${Math.floor(X)}/${Math.floor(Y)}`); if (!C?.hauts) return -Infinity;
       const n = C.cases, t = C.hauts[Math.min(n - 1, Math.floor((Y - Math.floor(Y)) * n)) * n + Math.min(n - 1, Math.floor((X - Math.floor(X)) * n))];
-      return t > 0 && z < C.zero + t / 10;
+      return t > 0 ? C.zero + t / 10 : -Infinity;
     }
+    const touche = (x, y, z) => z < toit(x, y);
     function jette() { fini = true; atelier?.terminate(); atelier = null; attente.clear(); for (const C of carres.values()) jetteCarre(C); carres.clear(); lignes.dispose(); points.dispose(); }
-    return { atelier: { scene, communs, LUMIERE, AIRV: `${sansPrecision(REGLAGES)} ${AIR}` }, maj, place, dessine, sous, touche, eau, jette, pret, commence: () => { ouvert = true; }, finesse: (q) => { qualite = clamp(q, 0.3, 1); }, etat: () => ({ carres: [...carres.values()].map((C) => [C.x, C.y, C.niveau, C.v, Math.round(C.d), Boolean(C.tex)]), qualite, panne }) };
+    return { atelier: { scene, communs, LUMIERE, AIRV: `${sansPrecision(REGLAGES)} ${AIR}` }, maj, place, dessine, sous, touche, toit, eau, jette, pret, commence: () => { ouvert = true; }, finesse: (q) => { qualite = clamp(q, 0.3, 1); }, etat: () => ({ carres: [...carres.values()].map((C) => [C.x, C.y, C.niveau, C.v, Math.round(C.d), Boolean(C.tex)]), qualite, panne }) };
   }
   return { cree, COPIE };
 })();
