@@ -12,7 +12,8 @@
 //   - duel.js      : le duel aérien, un adversaire mené par l'ordinateur ;
 //   - patrouille.js, patrouille3d.js : voler en formation avec sept autres Alpha Jet ;
 //   - pannes.js    : les pannes et les oiseaux, au choix ou par surprise ;
-//   - accident.js  : ce qui arrive à l'avion dans un accident, avant la carte de fin ;
+//   - chocs.js     : la physique d'un accident : ce qui s'écrase, ce qui casse, ce qui glisse ;
+//   - accident.js  : l'accident à l'écran, avant la carte de fin ;
 //   - pistes.json  : les pistes et leurs deux bouts (OurAirports, domaine public), chargé à l'ouverture.
 //  Ici : l'écran de choix, les commandes, les pistes dessinées, les instruments, les sons et les conseils.
 //  Le vent et le ciel sont ceux du dernier bulletin de l'aéroport (METAR), demandé à notre serveur. Rien d'autre ne quitte l'appareil, et le vol simulé n'apparaît jamais sur la carte en direct.
@@ -53,7 +54,7 @@ window.SIMULATEUR = (function () {
   let aeros = null, parCode = null;
   async function chargePistes() {
     if (aeros) return;
-    const [r] = await Promise.all([fetch('pistes.json'), window.PORTEAVIONS || AVIONS3D.loadScript('porteavions.js').catch(() => {}), window.ALTIPORT || AVIONS3D.loadScript('altiport.js').catch(() => {}), window.PANNES || AVIONS3D.loadScript('pannes.js').catch(() => {}), window.ACCIDENT || AVIONS3D.loadScript('accident.js').catch(() => {}), window.DEFIS || AVIONS3D.loadScript('defis.js').catch(() => {}), window.DUEL || AVIONS3D.loadScript('duel.js').catch(() => {}), window.PATROUILLE3D || AVIONS3D.loadScript('patrouille.js').then(() => AVIONS3D.loadScript('patrouille3d.js')).catch(() => {})]);
+    const [r] = await Promise.all([fetch('pistes.json'), window.PORTEAVIONS || AVIONS3D.loadScript('porteavions.js').catch(() => {}), window.ALTIPORT || AVIONS3D.loadScript('altiport.js').catch(() => {}), window.PANNES || AVIONS3D.loadScript('pannes.js').catch(() => {}), window.ACCIDENT || AVIONS3D.loadScript('chocs.js').then(() => AVIONS3D.loadScript('accident.js')).catch(() => {}), window.DEFIS || AVIONS3D.loadScript('defis.js').catch(() => {}), window.DUEL || AVIONS3D.loadScript('duel.js').catch(() => {}), window.PATROUILLE3D || AVIONS3D.loadScript('patrouille.js').then(() => AVIONS3D.loadScript('patrouille3d.js')).catch(() => {})]);
     if (!r.ok) throw new Error(`pistes.json : ${r.status}`);
     const d = await r.json();
     aeros = d.aeroports.map((a) => ({ code: a[0], iata: a[1], ville: a[2], nom: a[3], pays: a[4], taille: a[5], alt: a[6], pistes: a[7], lat: (a[7][0][2] + a[7][0][4]) / 2, lon: (a[7][0][3] + a[7][0][5]) / 2, t: ` ${plat(a[2])} ${plat(a[3])} ` }));
@@ -970,7 +971,7 @@ window.SIMULATEUR = (function () {
     if (raison === 'amerri') return defi ? finDefi() : montreAmerri();
     bilan = { arret: true };
     if (window.ACCIDENT && vue?.root && !accident) { // l'accident se joue d'abord ; la carte de fin vient après
-      try { O.setMode('dehors'); accident = ACCIDENT.cree({ THREE: vue.THREE, vue, O, vol, raison, sol: monde.sol, grains: braises, moteurs: dessin?.sorties || [], bruits, pont: raison === 'navire', mur: (x, y, z) => ville?.touche(x, y, z), mobile: Math.min(innerWidth, innerHeight) < 600 }); accident.raison = raison === 'relief' && accident.mer ? 'eau' : raison; ui.r.classList.add('accident'); marqueVue(); return; } catch (e) { console.warn('Animation de l\'accident impossible :', e); finiAccident(); }
+      try { O.setMode('dehors'); accident = ACCIDENT.cree({ THREE: vue.THREE, vue, O, vol, raison, sol: monde.sol, grains: braises, moteurs: dessin?.sorties || [], bruits, pont: raison === 'navire', toit: (x, y) => ville?.toit(x, y) ?? -Infinity, mobile: Math.min(innerWidth, innerHeight) < 600 }); accident.raison = raison === 'relief' && accident.mer ? 'eau' : raison; ui.r.classList.add('accident'); marqueVue(); return; } catch (e) { console.warn('Animation de l\'accident impossible :', e); finiAccident(); }
     }
     bruits.choc(); carteFin(raison);
   }

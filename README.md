@@ -529,11 +529,17 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
   bouton rouge) sert à réagir : rallumer, éteindre, sortir le train de secours. Chaque panne change vraiment le vol : un moteur mort
   fait tourner le nez, un avion sans hydraulique répond mollement, une sonde bouchée affiche une vitesse fausse. Les chances de
   réussite et les délais sont inventés.
-- **Accidents** (`accident.js`) : l'animation dépend de la vitesse, de l'angle et de ce qui est touché. Une aile qui racle, un train
-  qui casse et l'avion glisse sur le ventre dans les étincelles ; à pleine vitesse, il se disloque ; dans la mer, une gerbe monte, puis
-  les morceaux flottent et coulent ; touché en vol, il perd une aile et tombe en vrille. Le modèle 3D est vraiment coupé en morceaux, et
-  chacun suit les lois de la physique. Personne n'est montré. `Espace` passe directement à la suite. Le feu et la façon de casser
-  sont estimés.
+- **Accidents** (`chocs.js` pour le calcul, `accident.js` pour l'image) : rien n'est décidé d'avance. L'avion est fait de sections (nez,
+  fuselage, queue, ailes, moteurs, train) tenues par des attaches. 240 fois par seconde, on calcule le poids, l'air, le sol, l'eau ou le
+  mur, ce que chaque section peut encaisser avant de s'écraser, et la charge de chaque attache : quand elle est trop forte, l'avion se
+  casse à cet endroit. Le même calcul donne une glissade sur le ventre, une aile arrachée, un avion qui flotte ou un avion détruit.
+  À l'écran, la tôle se froisse, l'avion laisse un sillon dans la terre, et le feu part quand un réservoir s'ouvre. Personne n'est
+  montré. `Espace` passe directement à la suite.
+- **Ce que vaut ce calcul** : les résistances sont des ordres de grandeur, réglés sur de vrais accidents et de vrais essais. Londres
+  2008 (Boeing 777) : environ 380 m de glissade au lieu de 372, et près de 3 g au lieu de 2,9. Houston 1996 (DC-9 sur le ventre) :
+  environ 2 040 m au lieu de 2 089. Un F-4 lancé contre un mur à 215 m/s : écrasé en moins d'un dixième de seconde, comme à l'essai
+  de 1988. Le calcul se trompe encore : le Boeing 720 de la NASA (1984) a pivoté bien plus que le nôtre, l'A320 de l'Hudson a perdu
+  un seul moteur et non deux, et le DC-10 de Sioux City (1989) s'est brisé bien davantage.
 - **Défis** (`defis.js`) : douze missions à trois étoiles, dans l'onglet « Défis ». Anneaux entre Nice et Monaco, vol au ras des
   vagues, décollage sur alerte, amerrissage sur l'Hudson moteurs coupés, appontage, pistes difficiles (Lukla, Megève, Madère,
   London City, Saint-Martin, Innsbruck). Le ciel, l'heure et le vent sont les mêmes à chaque essai. Les étoiles restent dans le
@@ -629,7 +635,7 @@ directement, et `?pilote=a350&peinture=KLM` choisit l'avion et sa peinture.
 - Le vol simulé reste sur l'appareil. Il n'apparaît jamais sur la carte en direct, et la page porte « ce vol n'est pas réel ».
 - Fichiers : `public/simulateur.js`, `public/vol.js`, `public/gouvernes.js`, `public/meteo3d.js`, `public/ville.js`,
   `public/ville-atelier.js`, `public/trafic.js`, `public/sensations.js`, `public/porteavions.js`, `public/altiport.js`, `public/defis.js`, `public/duel.js`, `public/patrouille.js`,
-  `public/patrouille3d.js`, `public/pannes.js`, `public/accident.js`, `public/flotte.js` et `public/pistes.json`,
+  `public/patrouille3d.js`, `public/pannes.js`, `public/chocs.js`, `public/accident.js`, `public/flotte.js` et `public/pistes.json`,
   chargés seulement à l'ouverture. Les sons sont fabriqués par le navigateur, sans fichier et sans voix.
 
 ### Écouter le contrôle aérien (ATC)
@@ -857,7 +863,8 @@ public/duel.js       le duel aérien du simulateur : le pilote adverse, ses troi
 public/patrouille.js  la patrouille du simulateur : trajet du meneur, figures, place de chacun et score
 public/patrouille3d.js  la patrouille en 3D : les sept équipiers, leurs fumées et l'anneau de ta place
 public/pannes.js     les pannes et les oiseaux du simulateur : ce qui arrive, quoi faire, et ce qu'on en voit
-public/accident.js   l'accident au simulateur : l'avion coupé en morceaux, leur chute, le feu, l'eau et la caméra
+public/chocs.js      la physique d'un accident au simulateur : ce qui s'écrase, ce qui casse, ce qui glisse, ce qui flotte
+public/accident.js   l'accident à l'écran : le modèle 3D coupé en morceaux, la tôle froissée, le feu, l'eau et la caméra
 public/pistes.json   les pistes du simulateur (OurAirports, domaine public)
 public/flotte.js     la liste des avions du hangar et du simulateur
 public/aircraft-types.js  caractéristiques typiques des modèles et pays des immatriculations
