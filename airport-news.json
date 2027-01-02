@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-02T11:24:04+01:00",
+  "updated": "2027-01-02T11:29:05+01:00",
   "airports": {
     "EBBR": [
       {
@@ -73,14 +73,22 @@
     ],
     "OMDB": [
       {
-        "date": "2026-12-24T15:42:00+11:00",
-        "title": "Dubaï : aéroport ouvert, mais plusieurs lignes du Golfe suspendues",
-        "summary": "Le trafic est presque normal. Les vols Emirates vers Riyad et Dammam et la ligne Dubaï-Koweït sont suspendus ; Cathay Pacific est absente jusqu'au 27 mars.",
-        "source": "IBTimes Australia",
-        "url": "https://www.ibtimes.com.au/gulf-airports-christmas-travel-flight-disruptions-1881738",
+        "date": "2027-01-02T08:29:00+00:00",
+        "title": "Dubaï : espace aérien en partie fermé, plus de 200 vols annulés",
+        "summary": "De nouvelles frappes sur l'Iran et des attaques iraniennes perturbent le trafic. À 11 h 20 à Dubaï, 120 départs et 96 arrivées étaient annulés ; Emirates a rouvert l'enregistrement.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/disruptions/uae-airspace-partly-closed-flights-cancelled-2027-01-02/",
+        "severity": 2
+      },
+      {
+        "date": "2027-01-02T07:30:00+00:00",
+        "title": "Dubaï : des compagnies étrangères absentes pour plusieurs mois",
+        "summary": "Cathay Pacific a annulé ses vols jusqu'au 27 mars et Singapore Airlines jusqu'au 30 avril.",
+        "source": "Airspace Times",
+        "url": "https://airspacetimes.com/en/live/airlines-flying-to-dubai/",
         "severity": 1,
         "start": "2026-10-25T00:00:00+04:00",
-        "end": "2027-03-27T23:59:00+04:00"
+        "end": "2027-04-30T23:59:00+04:00"
       },
       {
         "date": "2026-12-30T17:01:00+00:00",
@@ -95,9 +103,17 @@
     ],
     "OMAA": [
       {
+        "date": "2027-01-02T12:00:00+04:00",
+        "title": "Abou Dabi : vols annulés après la fermeture partielle de l'espace aérien",
+        "summary": "L'aéroport reste ouvert, avec des retards et des annulations. Etihad a annulé des vols, dont Amman, Beyrouth et Koweït samedi, et Tel-Aviv samedi et dimanche.",
+        "source": "The National",
+        "url": "https://www.thenationalnews.com/news/uae/2027/01/02/uae-wakes-up-to-further-turmoil-as-strikes-on-iran-resume/",
+        "severity": 2
+      },
+      {
         "date": "2026-12-31T05:01:00+00:00",
         "title": "Abou Dabi : vols Etihad vers Riyad et Dammam annulés jusqu'au 20 janvier",
-        "summary": "Etihad a prolongé l'annulation, prévue au départ jusqu'au 31 décembre. Ses autres vols vers l'Arabie saoudite, dont Djeddah, sont assurés.",
+        "summary": "Etihad a prolongé l'annulation de ces lignes, prévue au départ jusqu'au 31 décembre.",
         "source": "Airspace Times",
         "url": "https://airspacetimes.com/en/disruptions/riyadh-airport-hit-by-houthi-attacks-as-airlines-relocate-aircraft-2026-10-08/",
         "severity": 1,
@@ -188,6 +204,96 @@
         "date": "2027-01-01T13:35:00+01:00",
         "title": "Paris-CDG : retards et annulations possibles à cause de la tempête Éric",
         "summary": "L'aéroport reste ouvert. Air France a annulé des vols vers des villes touchées, comme Brest et Nantes.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2027/01/01/storm-eric-flight-cancelled-1-january-2027",
+        "severity": 1
+      }
+    ],
+    "LLBG": [
+      {
+        "date": "2027-01-02T12:00:00+04:00",
+        "title": "Tel-Aviv : espace aérien israélien fermé, vols civils suspendus",
+        "summary": "Israël a arrêté toute l'aviation civile après les nouvelles frappes sur l'Iran. Aucune date de reprise n'est donnée.",
+        "source": "The National",
+        "url": "https://www.thenationalnews.com/news/uae/2027/01/02/uae-wakes-up-to-further-turmoil-as-strikes-on-iran-resume/",
+        "severity": 2
+      }
+    ],
+    "OTHH": [
+      {
+        "date": "2027-01-02T12:00:00+04:00",
+        "title": "Doha : plusieurs compagnies suspendent leurs vols",
+        "summary": "Saudia ne dessert plus Doha jusqu'à dimanche midi et IndiGo jusqu'à dimanche 2 h. La cause est la reprise des frappes sur l'Iran et des attaques dans le Golfe.",
+        "source": "The National",
+        "url": "https://www.thenationalnews.com/news/uae/2027/01/02/uae-wakes-up-to-further-turmoil-as-strikes-on-iran-resume/",
+        "severity": 2
+      }
+    ],
+    "OBBI": [
+      {
+        "date": "2027-01-02T12:00:00+04:00",
+        "title": "Bahreïn : vols annulés par plusieurs compagnies",
+        "summary": "Saudia a suspendu ses vols jusqu'à dimanche midi et IndiGo jusqu'à dimanche 2 h. Etihad a au contraire ajouté deux allers-retours.",
+        "source": "The National",
+        "url": "https://www.thenationalnews.com/news/uae/2027/01/02/uae-wakes-up-to-further-turmoil-as-strikes-on-iran-resume/",
+        "severity": 2
+      }
+    ],
+    "OKKK": [
+      {
+        "date": "2027-01-02T12:00:00+04:00",
+        "title": "Koweït : vols annulés par plusieurs compagnies",
+        "summary": "EgyptAir a suspendu ses vols sans date de reprise, Saudia jusqu'à dimanche midi et IndiGo jusqu'à dimanche 2 h. Etihad a aussi annulé ses vols de samedi.",
+        "source": "The National",
+        "url": "https://www.thenationalnews.com/news/uae/2027/01/02/uae-wakes-up-to-further-turmoil-as-strikes-on-iran-resume/",
+        "severity": 2
+      }
+    ],
+    "OJAI": [
+      {
+        "date": "2027-01-02T12:00:00+04:00",
+        "title": "Amman : des compagnies annulent leurs vols",
+        "summary": "EgyptAir a suspendu ses vols sans date de reprise et Etihad a annulé ceux de samedi, après la reprise des frappes sur l'Iran.",
+        "source": "The National",
+        "url": "https://www.thenationalnews.com/news/uae/2027/01/02/uae-wakes-up-to-further-turmoil-as-strikes-on-iran-resume/",
+        "severity": 1
+      }
+    ],
+    "VIDP": [
+      {
+        "date": "2027-01-02T13:08:00+05:30",
+        "title": "Delhi : Air India annule des vols vers l'Europe et Dubaï",
+        "summary": "Les vols vers Paris, Londres, Francfort, Amsterdam et Zurich sont notamment touchés. D'autres ont été déroutés à cause de la situation au Moyen-Orient.",
+        "source": "The Week",
+        "url": "https://www.theweek.in/news/middle-east/2027/01/02/dubai-airport-operations-update-emirates-flight-check-ins.html",
+        "severity": 1
+      }
+    ],
+    "VABB": [
+      {
+        "date": "2027-01-02T13:08:00+05:30",
+        "title": "Bombay : Air India annule des vols vers Londres, Francfort et Dubaï",
+        "summary": "La situation au Moyen-Orient perturbe les lignes. Des vols venant de Londres et de Newark ont aussi été déroutés vers Rome et Vienne.",
+        "source": "The Week",
+        "url": "https://www.theweek.in/news/middle-east/2027/01/02/dubai-airport-operations-update-emirates-flight-check-ins.html",
+        "severity": 1
+      }
+    ],
+    "KLAX": [
+      {
+        "date": "2027-01-01T12:00:00+01:00",
+        "title": "Los Angeles : 711 retards et 21 annulations pendant la tempête",
+        "summary": "Ce bilan compte toutes les causes. La pluie devait faiblir, avec encore des averses prévues le 2 janvier.",
+        "source": "AirHelp",
+        "url": "https://www.airhelp.com/en/flight-disruptions/los-angeles-storm-lax-delays-cancellations-01012027/",
+        "severity": 1
+      }
+    ],
+    "LFPO": [
+      {
+        "date": "2027-01-01T13:35:00+01:00",
+        "title": "Paris-Orly : retards et annulations possibles à cause de la tempête Éric",
+        "summary": "L'aéroport reste ouvert, mais l'aviation civile s'attend à des perturbations.",
         "source": "Flight-Delayed",
         "url": "https://www.flight-delayed.com/en-gb/news/2027/01/01/storm-eric-flight-cancelled-1-january-2027",
         "severity": 1
