@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01T20:05:31+01:00",
+  "updated": "2027-01-02T11:24:04+01:00",
   "airports": {
     "EBBR": [
       {
@@ -15,7 +15,7 @@
     ],
     "OERK": [
       {
-        "date": "2026-12-31T10:10:00+00:00",
+        "date": "2027-01-02T05:01:00+00:00",
         "title": "Riyad : trafic très perturbé, la menace de missiles et de drones continue",
         "summary": "Riyad reste sous la menace de drones et de missiles. Plusieurs compagnies sont absentes : British Airways jusqu'au 11 janvier, IndiGo jusqu'au 15, Etihad jusqu'au 20, Air France jusqu'au 28 février, Lufthansa jusqu'au 3 mars et KLM jusqu'au 26 mars. Emirates n'a pas de date de reprise.",
         "source": "Airspace Times",
@@ -35,6 +35,16 @@
         "severity": 1,
         "start": "2026-12-01T00:00:00+01:00",
         "end": "2027-01-31T23:59:00+01:00"
+      },
+      {
+        "date": "2026-12-31T12:00:00+01:00",
+        "title": "Madrid : vols Air Europa vers La Havane annulés jusqu'au 4 janvier",
+        "summary": "Air Europa a annulé tous ses vols Madrid-La Havane après les frappes américaines du 28 décembre.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/31/cuba-flights-cancelled-december-2026",
+        "severity": 1,
+        "start": "2026-12-28T00:00:00+01:00",
+        "end": "2027-01-04T23:59:00+01:00"
       }
     ],
     "OEJN": [
@@ -51,7 +61,7 @@
     ],
     "LPPT": [
       {
-        "date": "2027-01-01T05:01:00+00:00",
+        "date": "2027-01-02T05:01:00+00:00",
         "title": "Lisbonne : grève des équipages easyJet du 30 décembre au 3 janvier",
         "summary": "La grève continue jusqu'au 3 janvier, sans annonce d'arrêt. easyJet a annulé 280 vols à l'avance et pense assurer environ 61 % de ses vols prévus au Portugal.",
         "source": "Airspace Times",
@@ -95,18 +105,6 @@
         "end": "2027-01-20T23:59:00+04:00"
       }
     ],
-    "KMIA": [
-      {
-        "date": "2027-01-01T05:01:00+00:00",
-        "title": "Miami : vols American Airlines vers Cuba annulés après les frappes sur La Havane",
-        "summary": "American Airlines suspend ses vols vers Cuba jusqu'au 1er janvier inclus et pense les reprendre le 2 janvier.",
-        "source": "Airspace Times",
-        "url": "https://airspacetimes.com/en/disruptions/flights-to-cuba-cancelled-after-us-strikes-on-havana-2026-12-28/",
-        "severity": 1,
-        "start": "2026-12-28T00:00:00-05:00",
-        "end": "2027-01-01T23:59:00-05:00"
-      }
-    ],
     "KSFO": [
       {
         "date": "2027-01-01T17:01:00+00:00",
@@ -127,6 +125,16 @@
         "severity": 1,
         "start": "2027-01-15T00:00:00+01:00",
         "end": "2027-01-15T23:59:00+01:00"
+      },
+      {
+        "date": "2026-12-31T12:00:00+01:00",
+        "title": "Rome : vols Neos vers La Havane annulés jusqu'au 4 janvier",
+        "summary": "Neos a annulé tous ses vols entre Fiumicino et La Havane après les frappes américaines du 28 décembre.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/31/cuba-flights-cancelled-december-2026",
+        "severity": 1,
+        "start": "2026-12-28T00:00:00+01:00",
+        "end": "2027-01-04T23:59:00+01:00"
       }
     ],
     "LIMC": [
@@ -139,6 +147,16 @@
         "severity": 1,
         "start": "2027-01-15T00:00:00+01:00",
         "end": "2027-01-15T23:59:00+01:00"
+      },
+      {
+        "date": "2026-12-31T12:00:00+01:00",
+        "title": "Milan : vols Neos vers La Havane annulés jusqu'au 4 janvier",
+        "summary": "Neos a annulé tous ses vols entre Malpensa et La Havane après les frappes américaines du 28 décembre.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2026/12/31/cuba-flights-cancelled-december-2026",
+        "severity": 1,
+        "start": "2026-12-28T00:00:00+01:00",
+        "end": "2027-01-04T23:59:00+01:00"
       }
     ],
     "LEBL": [
@@ -163,6 +181,16 @@
         "severity": 1,
         "start": "2026-10-26T00:00:00+01:00",
         "end": "2027-03-01T23:59:00+01:00"
+      }
+    ],
+    "LFPG": [
+      {
+        "date": "2027-01-01T13:35:00+01:00",
+        "title": "Paris-CDG : retards et annulations possibles à cause de la tempête Éric",
+        "summary": "L'aéroport reste ouvert. Air France a annulé des vols vers des villes touchées, comme Brest et Nantes.",
+        "source": "Flight-Delayed",
+        "url": "https://www.flight-delayed.com/en-gb/news/2027/01/01/storm-eric-flight-cancelled-1-january-2027",
+        "severity": 1
       }
     ]
   }
